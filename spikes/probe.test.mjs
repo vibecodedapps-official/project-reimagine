@@ -244,7 +244,7 @@ describe('probe.mjs output and log', () => {
     assert.equal(result.stderr, '');
     const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
     assert.equal(entry.case, '2b');
-    assert.equal(entry.logError, 'PROBE_LOG has no drive letter: \\probe-test-no-such-folder\\probe.jsonl');
+    assert.equal(entry.logError, 'PROBE_LOG does not start with a drive letter: \\probe-test-no-such-folder\\probe.jsonl');
   });
 
   test('a PROBE_LOG that starts with separators and has no drive is not written to and the line goes to the fallback with logError', { skip: noDriveRule }, async () => {
@@ -253,7 +253,7 @@ describe('probe.mjs output and log', () => {
     assert.equal(result.stderr, '');
     const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
     assert.equal(entry.case, '2b');
-    assert.equal(entry.logError, 'PROBE_LOG has no drive letter: \\\\\\probe-test-no-such-folder\\probe.jsonl');
+    assert.equal(entry.logError, 'PROBE_LOG does not start with a drive letter: \\\\\\probe-test-no-such-folder\\probe.jsonl');
   });
 
   const noFileModes = process.platform === 'win32' ? 'Windows keeps no owner-only file mode' : false;

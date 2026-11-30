@@ -80,7 +80,7 @@ const entry = {
   cwd: currentDirectory(),
   env: Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key] ?? null])),
 };
-// On Windows a path that starts with separators, such as \logs\x or a share path, is absolute to Node but names no drive letter.
+// On Windows a path that starts with separators, such as \logs\x or a share path, is absolute to Node but does not start with a drive letter.
 const hasDriveLetter = (path) => process.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(path);
 // The log holds whole payloads, so a file this script creates is readable by its owner only, where the system keeps file modes.
 const appendEntry = (path, value) => appendFileSync(path, JSON.stringify(value) + '\n', { mode: 0o600 });
@@ -91,7 +91,7 @@ function writeLog() {
   let firstError;
   try {
     if (!isAbsolute(logPath)) throw new Error(`PROBE_LOG is not an absolute path: ${logPath}`);
-    if (!hasDriveLetter(logPath)) throw new Error(`PROBE_LOG has no drive letter: ${logPath}`);
+    if (!hasDriveLetter(logPath)) throw new Error(`PROBE_LOG does not start with a drive letter: ${logPath}`);
     return appendEntry(logPath, entry);
   } catch (error) {
     firstError = error;
