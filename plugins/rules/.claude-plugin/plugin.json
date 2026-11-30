@@ -1,0 +1,8 @@
+{
+  "name": "rules",
+  "version": "0.1.0",
+  "description": "The outbound check of reimagine-engine's rules plugin for the Copilot harness: a hook that denies a commit, a push or a forge post whose text holds a string you listed, and a call of a tool the host names mcp__... whose input holds one.",
+  "author": { "name": "vibecodedapps.net" },
+  "repository": "https://github.com/vibecodedapps-official/project-reimagine",
+  "license": "Apache-2.0"
+}
