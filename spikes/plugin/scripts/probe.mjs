@@ -80,9 +80,9 @@ const entry = {
   cwd: currentDirectory(),
   env: Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key] ?? null])),
 };
-// On Windows a rooted path with no drive, such as \logs\x, is absolute to Node and lands on the current drive.
+// On Windows a path that starts with separators, such as \logs\x or a share path, is absolute to Node but names no drive letter.
 const isFullPath = (path) =>
-  isAbsolute(path) && (process.platform !== 'win32' || /^([A-Za-z]:[\\/]|[\\/]{2})/.test(path));
+  isAbsolute(path) && (process.platform !== 'win32' || /^[A-Za-z]:[\\/]/.test(path));
 // The log holds whole payloads, so a file this script creates is readable by its owner only.
 const appendEntry = (path, value) => appendFileSync(path, JSON.stringify(value) + '\n', { mode: 0o600 });
 function writeLog() {
