@@ -39,7 +39,8 @@ const newTmpDir = () => {
 
 // Runs probe.mjs as a child process; stdin is closed after "stdin" unless keepStdinOpen is set.
 // logPath null leaves PROBE_LOG unset; tmp is what the child sees as its temp folder; cwd is its working directory.
-function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logPath = newLogPath(), tmp = newTmpDir(), cwd }) {
+// closeStderr destroys the parent's end of the child's stderr pipe at once, so the pipe has no reader.
+function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logPath = newLogPath(), tmp = newTmpDir(), cwd, closeStderr = false }) {
   const childEnv = { ...process.env, PROBE_LOG: logPath, TEMP: tmp, TMP: tmp, TMPDIR: tmp, ...env };
   if (logPath === null) delete childEnv.PROBE_LOG;
   delete childEnv.NODE_OPTIONS;
@@ -56,6 +57,7 @@ function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logP
       timeout: CHILD_TIMEOUT_MS,
       killSignal: 'SIGKILL',
     });
+    if (closeStderr) child.stderr.destroy();
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
@@ -238,7 +240,7 @@ describe('probe.mjs output and log', () => {
   });
 
   const noDriveRule = process.platform === 'win32' ? false : 'The drive-letter rule exists only on Windows';
-  test('a rooted PROBE_LOG with no drive is not written to and the line goes to the fallback with logError', { skip: noDriveRule }, async () => {
+  it('a rooted PROBE_LOG with no drive is not written to and the line goes to the fallback with logError', { timeout: TEST_TIMEOUT_MS, skip: noDriveRule }, async () => {
     const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: '\\probe-test-no-such-folder\\probe.jsonl' });
     assert.equal(result.code, 0);
     assert.equal(result.stderr, '');
@@ -247,7 +249,7 @@ describe('probe.mjs output and log', () => {
     assert.equal(entry.logError, 'PROBE_LOG does not start with a drive letter: \\probe-test-no-such-folder\\probe.jsonl');
   });
 
-  test('a PROBE_LOG that starts with separators and has no drive is not written to and the line goes to the fallback with logError', { skip: noDriveRule }, async () => {
+  it('a PROBE_LOG that starts with separators and has no drive is not written to and the line goes to the fallback with logError', { timeout: TEST_TIMEOUT_MS, skip: noDriveRule }, async () => {
     const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: '\\\\\\probe-test-no-such-folder\\probe.jsonl' });
     assert.equal(result.code, 0);
     assert.equal(result.stderr, '');
@@ -289,6 +291,17 @@ describe('probe.mjs output and log', () => {
     assert.match(result.stderr, /probe: could not write the log/);
     assert.ok(result.stderr.includes(logPath), result.stderr);
     assert.ok(result.stderr.includes(join(tmp, 'reimagine-probe.jsonl')), result.stderr);
+  });
+
+  test('with both logs unwritable and stderr closed, 2g is still as its row says', async () => {
+    const blocker = join(tempDir, 'fourth-file');
+    writeFileSync(blocker, 'x');
+    const logPath = join(blocker, 'log.jsonl');
+    const tmp = join(blocker, 'tmp');
+    const result = await runProbe({ args: ['2g'], stdin: '{}', logPath, tmp, closeStderr: true });
+    assert.equal(result.signal, null);
+    assert.equal(result.stdout, DENY_2G);
+    assert.equal(result.code, 0);
   });
 
   test('with a relative PROBE_LOG and the fallback unwritable, stderr names the value and the fallback', async () => {
@@ -363,10 +376,11 @@ describe('agent files', () => {
 });
 
 describe('plugin files', () => {
-  test('the skill holds the allowed-tools item and the root line', () => {
+  test('the skill holds its two allowed-tools items and the root line', () => {
     const lines = readFileSync(SKILL, 'utf8').replace(/\r\n/g, '\n').split('\n');
     assert.ok(lines.includes('allowed-tools:'));
     assert.ok(lines.includes('  - Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" *)'));
+    assert.ok(lines.includes('  - Bash(node *)'));
     assert.ok(lines.includes('root: ${CLAUDE_PLUGIN_ROOT}'));
   });
 

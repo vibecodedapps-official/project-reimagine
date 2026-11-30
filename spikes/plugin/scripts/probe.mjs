@@ -105,7 +105,11 @@ function writeLog() {
 try {
   writeLog();
 } catch (error) {
-  await new Promise((resolve) => process.stderr.write(`probe: could not write the log: ${error.message}\n`, resolve));
+  // A stderr the host closed must not end the probe before it prints.
+  await new Promise((resolve) => {
+    process.stderr.on('error', resolve);
+    process.stderr.write(`probe: could not write the log: ${error.message}\n`, resolve);
+  });
 }
 
 const { out, exit = 0 } = OUTPUTS[caseName] ?? {};
