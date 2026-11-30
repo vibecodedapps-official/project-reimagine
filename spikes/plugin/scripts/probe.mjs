@@ -101,7 +101,7 @@ function writeLog() {
 try {
   writeLog();
 } catch (error) {
-  process.stderr.write(`probe: could not write the log: ${error.message}\n`);
+  await new Promise((resolve) => process.stderr.write(`probe: could not write the log: ${error.message}\n`, resolve));
 }
 
 const { out, exit = 0 } = OUTPUTS[caseName] ?? {};

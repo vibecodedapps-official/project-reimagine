@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -180,7 +180,7 @@ describe('probe.mjs output and log', () => {
   test('logs the working directory the process started in', async () => {
     const dir = newTmpDir();
     const result = await runProbe({ args: ['2b'], cwd: dir });
-    assert.equal(readLog(result.logPath).cwd, dir);
+    assert.equal(realpathSync(readLog(result.logPath).cwd), realpathSync(dir));
   });
 
   test('appends to an existing log', async () => {
