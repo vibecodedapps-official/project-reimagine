@@ -112,6 +112,7 @@ describe('probe.mjs output and log', () => {
     { name: '2g', stdout: '{"permissionDecision":"deny","permissionDecisionReason":"probe"}\n', exit: 0 },
     { name: '2h', stdout: '{"systemMessage":"probe shown"}\n', exit: 0 },
     { name: '2i', stdout: '{"additionalContext":"the probe word is heron"}\n', exit: 0 },
+    { name: '2k', stdout: '', exit: 0 },
     {
       name: '4a',
       stdout: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"probe"}}\n',
@@ -301,14 +302,15 @@ describe('case files', () => {
     '2g': { hooks: { PreToolUse: [{ matcher, hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 2g' }] }] } },
     '2h': { hooks: { SessionStart: [{ matcher: 'startup', hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 2h' }] }] } },
     '2i': { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 2i' }] }] } },
+    '2k': { version: 1, hooks: { preToolUse: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 2k' }] } },
     '4a': { hooks: { PreToolUse: [{ matcher, hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 4a' }] }] } },
     '4b': { hooks: { PreToolUse: [{ matcher, hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs" 4b' }] }] } },
   };
 
-  test('spikes/cases holds exactly the eleven files', () => {
+  test('spikes/cases holds exactly the twelve files', () => {
     assert.deepEqual(
       listing(CASES_DIR),
-      ['2a.json', '2b.json', '2c.json', '2d.json', '2e.json', '2f.json', '2g.json', '2h.json', '2i.json', '4a.json', '4b.json'],
+      ['2a.json', '2b.json', '2c.json', '2d.json', '2e.json', '2f.json', '2g.json', '2h.json', '2i.json', '2k.json', '4a.json', '4b.json'],
     );
   });
 
