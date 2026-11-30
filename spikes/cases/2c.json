@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "exec": "node",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/probe.mjs",
+              "2c"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

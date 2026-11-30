@@ -1,0 +1,6 @@
+{
+  "name": "spike",
+  "version": "0.0.1",
+  "description": "Scratch plugin for the acceptance spikes of project-reimagine. Not a part of the port.",
+  "license": "Apache-2.0"
+}
