@@ -1,6 +1,6 @@
 import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 const STDIN_LIMIT_MS = 2000;
 const ENV_KEYS = [
@@ -62,26 +62,44 @@ if (caseName !== 'skill') {
   stdin = await readStdin(STDIN_LIMIT_MS);
 }
 
+const currentDirectory = () => {
+  try {
+    return process.cwd();
+  } catch {
+    return null;
+  }
+};
+
 const entry = {
   time: new Date().toISOString(),
   case: caseName,
   args,
   stdin: stdin.text,
   stdinEnded: stdin.ended,
+  script: process.argv[1] ?? null,
+  cwd: currentDirectory(),
   env: Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key] ?? null])),
 };
 const appendEntry = (path, value) => appendFileSync(path, JSON.stringify(value) + '\n');
-try {
+function writeLog() {
   const fallbackPath = join(tmpdir(), 'reimagine-probe.jsonl');
-  if (process.env.PROBE_LOG) {
-    try {
-      appendEntry(process.env.PROBE_LOG, entry);
-    } catch (firstError) {
-      appendEntry(fallbackPath, { ...entry, logError: firstError.message });
-    }
-  } else {
-    appendEntry(fallbackPath, entry);
+  const logPath = process.env.PROBE_LOG;
+  if (!logPath) return appendEntry(fallbackPath, entry);
+  let firstError;
+  try {
+    if (!isAbsolute(logPath)) throw new Error(`PROBE_LOG is not an absolute path: ${logPath}`);
+    return appendEntry(logPath, entry);
+  } catch (error) {
+    firstError = error;
   }
+  try {
+    appendEntry(fallbackPath, { ...entry, logError: firstError.message });
+  } catch (error) {
+    throw new Error(`${logPath}: ${firstError.message}; ${fallbackPath}: ${error.message}`);
+  }
+}
+try {
+  writeLog();
 } catch (error) {
   process.stderr.write(`probe: could not write the log: ${error.message}\n`);
 }

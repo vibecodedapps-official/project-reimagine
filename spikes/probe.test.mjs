@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -38,8 +38,8 @@ const newTmpDir = () => {
 };
 
 // Runs probe.mjs as a child process; stdin is closed after "stdin" unless keepStdinOpen is set.
-// logPath null leaves PROBE_LOG unset; tmp is what the child sees as its temp folder.
-function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logPath = newLogPath(), tmp = newTmpDir() }) {
+// logPath null leaves PROBE_LOG unset; tmp is what the child sees as its temp folder; cwd is its working directory.
+function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logPath = newLogPath(), tmp = newTmpDir(), cwd }) {
   const childEnv = { ...process.env, PROBE_LOG: logPath, TEMP: tmp, TMP: tmp, TMPDIR: tmp, ...env };
   if (logPath === null) delete childEnv.PROBE_LOG;
   for (const key of ENV_KEYS) {
@@ -49,6 +49,7 @@ function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logP
     const started = Date.now();
     const child = spawn(process.execPath, [PROBE, ...args], {
       env: childEnv,
+      cwd,
       stdio: ['pipe', 'pipe', 'pipe'],
       timeout: CHILD_TIMEOUT_MS,
       killSignal: 'SIGKILL',
@@ -139,7 +140,8 @@ describe('probe.mjs output and log', () => {
         assert.equal(entry.stdin, sent);
         assert.equal(entry.stdinEnded, true);
       }
-      assert.deepEqual(Object.keys(entry).sort(), ['args', 'case', 'env', 'stdin', 'stdinEnded', 'time']);
+      assert.equal(entry.script, PROBE);
+      assert.deepEqual(Object.keys(entry).sort(), ['args', 'case', 'cwd', 'env', 'script', 'stdin', 'stdinEnded', 'time']);
     });
   }
 
@@ -173,6 +175,12 @@ describe('probe.mjs output and log', () => {
       'PLUGIN_DATA',
       'PLUGIN_ROOT',
     ]);
+  });
+
+  test('logs the working directory the process started in', async () => {
+    const dir = newTmpDir();
+    const result = await runProbe({ args: ['2b'], cwd: dir });
+    assert.equal(readLog(result.logPath).cwd, dir);
   });
 
   test('appends to an existing log', async () => {
@@ -213,6 +221,18 @@ describe('probe.mjs output and log', () => {
     assert.equal('logError' in entry, false);
   });
 
+  test('a relative PROBE_LOG is not written to and the line goes to the fallback with logError', async () => {
+    const dir = newTmpDir();
+    const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: 'relative-probe.jsonl', cwd: dir });
+    assert.equal(result.code, 0);
+    assert.equal(result.stderr, '');
+    assert.equal(existsSync(join(dir, 'relative-probe.jsonl')), false);
+    const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
+    assert.equal(entry.case, '2b');
+    assert.equal(entry.stdin, 'x');
+    assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: relative-probe.jsonl');
+  });
+
   test('an unwritable PROBE_LOG leaves 2g as its row says and logs to the fallback with logError', async () => {
     const blocker = join(tempDir, 'a-file');
     writeFileSync(blocker, 'x');
@@ -231,16 +251,25 @@ describe('probe.mjs output and log', () => {
   test('with the fallback unwritable too, 2g is as its row says and stderr reports the log', async () => {
     const blocker = join(tempDir, 'another-file');
     writeFileSync(blocker, 'x');
-    const result = await runProbe({
-      args: ['2g'],
-      stdin: '{}',
-      logPath: join(blocker, 'log.jsonl'),
-      tmp: join(blocker, 'tmp'),
-    });
+    const logPath = join(blocker, 'log.jsonl');
+    const tmp = join(blocker, 'tmp');
+    const result = await runProbe({ args: ['2g'], stdin: '{}', logPath, tmp });
     assert.equal(result.signal, null);
     assert.equal(result.stdout, DENY_2G);
     assert.equal(result.code, 0);
     assert.match(result.stderr, /probe: could not write the log/);
+    assert.ok(result.stderr.includes(logPath), result.stderr);
+    assert.ok(result.stderr.includes(join(tmp, 'reimagine-probe.jsonl')), result.stderr);
+  });
+
+  test('with a relative PROBE_LOG and the fallback unwritable, stderr names the value and the fallback', async () => {
+    const blocker = join(tempDir, 'third-file');
+    writeFileSync(blocker, 'x');
+    const tmp = join(blocker, 'tmp');
+    const result = await runProbe({ args: ['2b'], logPath: 'relative-probe.jsonl', tmp, cwd: newTmpDir() });
+    assert.equal(result.code, 0);
+    assert.ok(result.stderr.includes('PROBE_LOG is not an absolute path: relative-probe.jsonl'), result.stderr);
+    assert.ok(result.stderr.includes(join(tmp, 'reimagine-probe.jsonl')), result.stderr);
   });
 });
 
