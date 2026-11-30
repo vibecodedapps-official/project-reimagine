@@ -194,11 +194,12 @@ describe('probe.mjs output and log', () => {
   });
 
   for (const name of ['2b', 'skill']) {
-    test('case ' + name + ' ends within 5 seconds when stdin never closes', async () => {
+    test('case ' + name + (name === '2b' ? ' stops reading stdin after about 2 seconds' : ' ends within 4 seconds') + ' when stdin never closes', async () => {
       const result = await runProbe({ args: [name], stdin: 'partial', keepStdinOpen: true });
       assert.equal(result.signal, null);
       assert.equal(result.code, 0);
-      assert.ok(result.elapsedMs < CHILD_TIMEOUT_MS, 'took ' + result.elapsedMs + ' ms');
+      if (name === '2b') assert.ok(result.elapsedMs >= 1900, 'took ' + result.elapsedMs + ' ms');
+      assert.ok(result.elapsedMs < 4000, 'took ' + result.elapsedMs + ' ms');
       const entry = readLog(result.logPath);
       assert.equal(entry.stdinEnded, false);
       assert.equal(entry.stdin, name === 'skill' ? '' : 'partial');
@@ -236,22 +237,23 @@ describe('probe.mjs output and log', () => {
     assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: relative-probe.jsonl');
   });
 
-  test('a rooted PROBE_LOG with no drive is not written to and the line goes to the fallback with logError', async () => {
+  const noDriveRule = process.platform === 'win32' ? false : 'The drive-letter rule exists only on Windows';
+  test('a rooted PROBE_LOG with no drive is not written to and the line goes to the fallback with logError', { skip: noDriveRule }, async () => {
     const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: '\\probe-test-no-such-folder\\probe.jsonl' });
     assert.equal(result.code, 0);
     assert.equal(result.stderr, '');
     const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
     assert.equal(entry.case, '2b');
-    assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: \\probe-test-no-such-folder\\probe.jsonl');
+    assert.equal(entry.logError, 'PROBE_LOG has no drive letter: \\probe-test-no-such-folder\\probe.jsonl');
   });
 
-  test('a PROBE_LOG that starts with separators and has no drive is not written to and the line goes to the fallback with logError', async () => {
+  test('a PROBE_LOG that starts with separators and has no drive is not written to and the line goes to the fallback with logError', { skip: noDriveRule }, async () => {
     const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: '\\\\\\probe-test-no-such-folder\\probe.jsonl' });
     assert.equal(result.code, 0);
     assert.equal(result.stderr, '');
     const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
     assert.equal(entry.case, '2b');
-    assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: \\\\\\probe-test-no-such-folder\\probe.jsonl');
+    assert.equal(entry.logError, 'PROBE_LOG has no drive letter: \\\\\\probe-test-no-such-folder\\probe.jsonl');
   });
 
   const noFileModes = process.platform === 'win32' ? 'Windows keeps no owner-only file mode' : false;
