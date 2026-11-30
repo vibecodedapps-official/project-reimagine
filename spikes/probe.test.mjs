@@ -340,8 +340,9 @@ describe('agent files', () => {
   });
 
   for (const [name, want] of Object.entries(expected)) {
-    test(name + ' names its model and policy', () => {
+    test(name + ' holds its name, model and policy', () => {
       const fields = frontmatter(join(AGENTS_DIR, name + '.md'));
+      assert.equal(fields.name, name);
       assert.equal(fields.model, want.model);
       assert.equal(fields['model-policy'], want.policy);
     });
