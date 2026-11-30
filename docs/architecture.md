@@ -1,6 +1,6 @@
 # Architecture
 
-The decisions are in decisions.md and the hand-run checks in acceptance.md. The spikes of decision 4 ran on 2026-11-30 and their results are in acceptance.md. There is still no design, so this document holds only the host facts a design will rest on.
+The decisions are in decisions.md and the hand-run checks in acceptance.md. The spikes of decision 4 ran on 2026-11-30 and their results are in acceptance.md. The first piece built is the outbound check of `rules` as a hook, in `plugins/rules`, which rests on the Hooks section and on Plugins and catalogs. There is still no design for the rest of the port, so this document holds only the host facts a design will rest on.
 
 ## Host facts the design rests on
 
