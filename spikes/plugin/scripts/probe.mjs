@@ -80,14 +80,18 @@ const entry = {
   cwd: currentDirectory(),
   env: Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key] ?? null])),
 };
-const appendEntry = (path, value) => appendFileSync(path, JSON.stringify(value) + '\n');
+// On Windows a rooted path with no drive, such as \logs\x, is absolute to Node and lands on the current drive.
+const isFullPath = (path) =>
+  isAbsolute(path) && (process.platform !== 'win32' || /^([A-Za-z]:[\\/]|[\\/]{2})/.test(path));
+// The log holds whole payloads, so a file this script creates is readable by its owner only.
+const appendEntry = (path, value) => appendFileSync(path, JSON.stringify(value) + '\n', { mode: 0o600 });
 function writeLog() {
   const fallbackPath = join(tmpdir(), 'reimagine-probe.jsonl');
   const logPath = process.env.PROBE_LOG;
   if (!logPath) return appendEntry(fallbackPath, entry);
   let firstError;
   try {
-    if (!isAbsolute(logPath)) throw new Error(`PROBE_LOG is not an absolute path: ${logPath}`);
+    if (!isFullPath(logPath)) throw new Error(`PROBE_LOG is not an absolute path: ${logPath}`);
     return appendEntry(logPath, entry);
   } catch (error) {
     firstError = error;

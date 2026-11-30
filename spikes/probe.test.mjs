@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -231,6 +231,21 @@ describe('probe.mjs output and log', () => {
     assert.equal(entry.case, '2b');
     assert.equal(entry.stdin, 'x');
     assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: relative-probe.jsonl');
+  });
+
+  test('a rooted PROBE_LOG with no drive is not written to and the line goes to the fallback with logError', async () => {
+    const result = await runProbe({ args: ['2b'], stdin: 'x', logPath: '\\probe-test-no-such-folder\\probe.jsonl' });
+    assert.equal(result.code, 0);
+    assert.equal(result.stderr, '');
+    const entry = readLog(join(result.tmp, 'reimagine-probe.jsonl'));
+    assert.equal(entry.case, '2b');
+    assert.equal(entry.logError, 'PROBE_LOG is not an absolute path: \\probe-test-no-such-folder\\probe.jsonl');
+  });
+
+  const noFileModes = process.platform === 'win32' ? 'Windows keeps no owner-only file mode' : false;
+  it('a log the probe creates is readable by its owner only', { timeout: TEST_TIMEOUT_MS, skip: noFileModes }, async () => {
+    const result = await runProbe({ args: ['2b'] });
+    assert.equal(statSync(result.logPath).mode & 0o777, 0o600);
   });
 
   test('an unwritable PROBE_LOG leaves 2g as its row says and logs to the fallback with logError', async () => {
