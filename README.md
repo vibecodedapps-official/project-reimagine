@@ -2,7 +2,7 @@
 
 A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine-engine), a suite of seven Claude Code plugins, to the Copilot harness, which runs agent sessions in the Agents window of Visual Studio Code, in GitHub Copilot CLI and in the GitHub Copilot app.
 
-Status: the hook wiring is the first piece built. `plugins/rules` holds the outbound check of the source's `rules` as a hook, to be installed from its folder; the install and the hook have not been run in the window yet (`docs/acceptance.md`, item 6). No skill, rule text or other plugin of the port is built, and the repository has no marketplace catalog yet. The port starts from reimagine-engine at commit `9bbf9305364a89393c66a8e0ce9431f7472aa3aa`.
+Status: the hook wiring is the first piece built. `plugins/rules` holds the outbound check of the source's `rules` as a hook, to be installed from its folder; the install and the hook were run by hand in the Agents window on 2026-11-30, all but the case of an MCP tool (`docs/acceptance.md`, item 6). No skill, rule text or other plugin of the port is built, and the repository has no marketplace catalog yet. The port starts from reimagine-engine at commit `9bbf9305364a89393c66a8e0ce9431f7472aa3aa`.
 
 - `docs/decisions.md`: what is settled, with its evidence and what would reopen it, and what is open.
 - `docs/architecture.md`: the host facts the design will rest on, each with the page it was read from or the acceptance item that showed it.
