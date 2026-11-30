@@ -390,10 +390,22 @@ describe('plugin files', () => {
   const rawLines = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').split('\n');
   const DESCRIPTION = 'description: Probe of acceptance item 2, case (l), of project-reimagine. Invoke it by name.';
 
-  test('spikes/plugin/skills holds exactly the five skills', () => {
+  const DESCRIPTION_M = 'description: Probe of acceptance item 2, case (m), of project-reimagine. Invoke it by name.';
+
+  test('spikes/plugin/skills holds exactly the nine skills', () => {
     assert.deepEqual(
       listing(SKILLS_DIR),
-      ['allow-bash-node-any', 'allow-shell', 'allow-shell-node', 'allow-shell-node-any', 'probe'],
+      [
+        'allow-bash-node-any',
+        'allow-cap-shell',
+        'allow-cap-shell-node',
+        'allow-cap-shell-node-star',
+        'allow-powershell-node-star',
+        'allow-shell',
+        'allow-shell-node',
+        'allow-shell-node-any',
+        'probe',
+      ],
     );
   });
 
@@ -441,6 +453,54 @@ describe('plugin files', () => {
       DESCRIPTION,
       'allowed-tools:',
       '  - Bash(node:*)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-cap-shell starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-cap-shell', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-cap-shell',
+      DESCRIPTION_M,
+      'allowed-tools:',
+      '  - Shell',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-cap-shell-node starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-cap-shell-node', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-cap-shell-node',
+      DESCRIPTION_M,
+      'allowed-tools:',
+      '  - Shell(node)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-cap-shell-node-star starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-cap-shell-node-star', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-cap-shell-node-star',
+      DESCRIPTION_M,
+      'allowed-tools:',
+      '  - Shell(node *)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-powershell-node-star starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-powershell-node-star', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-powershell-node-star',
+      DESCRIPTION_M,
+      'allowed-tools:',
+      '  - PowerShell(node *)',
     ]);
     assert.equal(lines[5], '---');
   });
