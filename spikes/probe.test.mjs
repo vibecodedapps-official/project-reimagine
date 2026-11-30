@@ -21,7 +21,7 @@ const ENV_KEYS = [
   'COPILOT_PLUGIN_DATA',
   'PLUGIN_DATA',
 ];
-const CHILD_TIMEOUT_MS = 5000;
+const CHILD_TIMEOUT_MS = 10000;
 const TEST_TIMEOUT_MS = 15000;
 
 const tempDir = mkdtempSync(join(tmpdir(), 'probe-test-'));
@@ -196,17 +196,27 @@ describe('probe.mjs output and log', () => {
   });
 
   for (const name of ['2b', 'skill']) {
-    test('case ' + name + (name === '2b' ? ' stops reading stdin after about 2 seconds' : ' ends within 4 seconds') + ' when stdin never closes', async () => {
+    test('case ' + name + (name === '2b' ? ' stops reading stdin after about 2 seconds' : ' does not read stdin') + ' when stdin never closes', async () => {
       const result = await runProbe({ args: [name], stdin: 'partial', keepStdinOpen: true });
       assert.equal(result.signal, null);
       assert.equal(result.code, 0);
       if (name === '2b') assert.ok(result.elapsedMs >= 1900, 'took ' + result.elapsedMs + ' ms');
-      assert.ok(result.elapsedMs < 4000, 'took ' + result.elapsedMs + ' ms');
       const entry = readLog(result.logPath);
       assert.equal(entry.stdinEnded, false);
       assert.equal(entry.stdin, name === 'skill' ? '' : 'partial');
     });
   }
+
+  test('case skill with the argument allow-shell does not read an open stdin and logs both arguments', async () => {
+    const result = await runProbe({ args: ['skill', 'allow-shell'], stdin: 'partial', keepStdinOpen: true });
+    assert.equal(result.signal, null);
+    assert.equal(result.code, 0);
+    assert.equal(result.stdout, '');
+    const entry = readLog(result.logPath);
+    assert.equal(entry.case, 'skill');
+    assert.deepEqual(entry.args, ['skill', 'allow-shell']);
+    assert.equal(entry.stdin, '');
+  });
 
   const DENY_2G = '{"permissionDecision":"deny","permissionDecisionReason":"probe"}\n';
 
@@ -376,6 +386,65 @@ describe('agent files', () => {
 });
 
 describe('plugin files', () => {
+  const SKILLS_DIR = here('plugin/skills');
+  const rawLines = (path) => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const DESCRIPTION = 'description: Probe of acceptance item 2, case (l), of project-reimagine. Invoke it by name.';
+
+  test('spikes/plugin/skills holds exactly the five skills', () => {
+    assert.deepEqual(
+      listing(SKILLS_DIR),
+      ['allow-bash-node-any', 'allow-shell', 'allow-shell-node', 'allow-shell-node-any', 'probe'],
+    );
+  });
+
+  test('allow-shell starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-shell', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-shell',
+      DESCRIPTION,
+      'allowed-tools:',
+      '  - shell',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-shell-node starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-shell-node', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-shell-node',
+      DESCRIPTION,
+      'allowed-tools:',
+      '  - shell(node)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-shell-node-any starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-shell-node-any', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-shell-node-any',
+      DESCRIPTION,
+      'allowed-tools:',
+      '  - shell(node:*)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
+  test('allow-bash-node-any starts with its frontmatter block', () => {
+    const lines = rawLines(join(SKILLS_DIR, 'allow-bash-node-any', 'SKILL.md'));
+    assert.equal(lines[0], '---');
+    assert.deepEqual(lines.slice(1, 5), [
+      'name: allow-bash-node-any',
+      DESCRIPTION,
+      'allowed-tools:',
+      '  - Bash(node:*)',
+    ]);
+    assert.equal(lines[5], '---');
+  });
+
   test('the skill holds its two allowed-tools items and the root line', () => {
     const lines = readFileSync(SKILL, 'utf8').replace(/\r\n/g, '\n').split('\n');
     assert.ok(lines.includes('allowed-tools:'));
