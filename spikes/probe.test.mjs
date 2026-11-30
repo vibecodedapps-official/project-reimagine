@@ -42,6 +42,8 @@ const newTmpDir = () => {
 function runProbe({ args = [], stdin = '', keepStdinOpen = false, env = {}, logPath = newLogPath(), tmp = newTmpDir(), cwd }) {
   const childEnv = { ...process.env, PROBE_LOG: logPath, TEMP: tmp, TMP: tmp, TMPDIR: tmp, ...env };
   if (logPath === null) delete childEnv.PROBE_LOG;
+  delete childEnv.NODE_OPTIONS;
+  delete childEnv.NODE_DEBUG;
   for (const key of ENV_KEYS) {
     if (!(key in env)) delete childEnv[key];
   }
