@@ -65,8 +65,8 @@ test('## Supporting files names first.md, follow-up.md, post.md and scripts/post
 });
 
 test('posts.mjs and its test are the source files, byte for byte', () => {
-  assert.equal(sha(new URL('scripts/posts.mjs', REVIEW)), '0e7b7576c27c7371b4910ce9da59c88047dbc5781b80d041fd2e408ab6e1b913');
-  assert.equal(sha(new URL('posts.test.mjs', import.meta.url)), '9a411f53fe9020e45d57e1ebba51cd0664cec825636395dd2cc9ef05fa7a6d7a');
+  assert.equal(sha(new URL('scripts/posts.mjs', REVIEW)), 'cb204a7e5b65e1596bff85b7b549d041783f55c681ce68ff17c18458e8e9586e');
+  assert.equal(sha(new URL('posts.test.mjs', import.meta.url)), '9945b40ced89791ac3c3ee7c078639a3cff972fe71733ba14f76701914a25980');
 });
 
 test('the plugin\'s LICENSE is the root LICENSE, byte for byte', () => {

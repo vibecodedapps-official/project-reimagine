@@ -23,10 +23,11 @@ const caseDir = () => {
   return dir;
 };
 
-const run = (...args) => {
-  const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+const exec = (args, timeout) => {
+  const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 };
+const run = (...args) => exec(args);
 
 const shown = (r) => `status ${r.status}\nstdout:\n${r.stdout}\nstderr:\n${r.stderr}`;
 const expect = (r, status, lines) => {
@@ -38,12 +39,12 @@ const expect = (r, status, lines) => {
 const comment = (path, line, body, posted) => `---\nkind: comment\npath: ${path}\nline: ${line}\n${posted ? `posted: ${posted}\n` : ''}---\n\n${body}`;
 const summary = (body, posted) => `---\nkind: summary\n${posted ? `posted: ${posted}\n` : ''}---\n\n${body}`;
 
-// Writes the drafts and the threads file of a case and runs compare on them.
-const compareCase = (drafts, threads) => {
+// Writes the drafts and the threads file of a case and runs compare on them, within the timeout in ms when one is given.
+const compareCase = (drafts, threads, timeout) => {
   const dir = caseDir();
   for (const [name, text] of Object.entries(drafts)) writeFileSync(join(dir, 'drafts', name), text);
   writeFileSync(join(dir, 'threads.json'), typeof threads === 'string' ? threads : JSON.stringify({ threads }));
-  return run('compare', join(dir, 'drafts'), join(dir, 'threads.json'));
+  return exec(['compare', join(dir, 'drafts'), join(dir, 'threads.json')], timeout);
 };
 
 const RETRY = 'Retry the read once before failing (blocks)\n\nThe loop gives up on the first timeout.\n\nBasis: run';
@@ -120,13 +121,13 @@ describe('compare', () => {
     ]), 0, ['posted 01-a.md 11', 'twice 02-b.md 21,22']);
   });
 
-  test('R379: a value the record\'s scan replaced in a saved comment, under a key in any case, equals the draft\'s text in its place, on that line only', () => {
+  test('R379: a value the record\'s scan replaced in a saved comment, under a key in any case, equals the draft\'s text in its place, on that line only, in the comment the draft\'s posted id names', () => {
     expect(compareCase({
-      '01-auth.md': comment('src/auth.js', 4, '`token: string` is logged here (blocks)\n\nBasis: read'),
-      '02-env.md': comment('src/env.js', 9, 'Drop `api_key=abc` from the sample\nand rotate it'),
+      '01-auth.md': comment('src/auth.js', 4, '`token: string` is logged here (blocks)\n\nBasis: read', '10'),
+      '02-env.md': comment('src/env.js', 9, 'Drop `api_key=abc` from the sample\nand rotate it', '11'),
       '03-key.md': comment('src/key.js', 1, 'Remove the key below\n\n-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----', '77'),
-      '04-other.md': comment('src/auth.js', 8, '`token: string` is logged twice here'),
-      '05-upper.md': comment('src/env.js', 12, 'Unset `API_KEY=abc` here'),
+      '04-other.md': comment('src/auth.js', 8, '`token: string` is logged twice here', '12'),
+      '05-upper.md': comment('src/env.js', 12, 'Unset `API_KEY=abc` here', '13'),
     }, [
       { id: 'T1', path: 'src/auth.js', line: 4, status: 'open', comments: [{ id: '10', body: '`token: <redacted: token>` is logged here (blocks)\n\nBasis: read' }] },
       { id: 'T2', path: 'src/env.js', line: 9, status: 'open', comments: [{ id: '11', body: 'Drop `api_key=<redacted: api_key>\nand rotate it now' }] },
@@ -135,11 +136,130 @@ describe('compare', () => {
       { id: 'T5', path: 'src/env.js', line: 12, status: 'open', comments: [{ id: '13', body: 'Unset `API_KEY=<redacted: API_KEY>` here' }] },
     ]), 0, [
       'posted 01-auth.md 10',
-      'missing 02-env.md',
+      'differs 02-env.md 11',
       'posted 03-key.md 77',
-      'missing 04-other.md',
+      'differs 04-other.md 12',
       'posted 05-upper.md 13',
     ]);
+  });
+
+  test('R379: a draft with no posted id equals only a comment of the same text, not one that holds a marker', () => {
+    expect(compareCase({
+      '01-auth.md': comment('src/auth.js', 4, '`token: string` is logged here (blocks)\n\nBasis: read'),
+    }, [
+      { id: 'T1', path: 'src/auth.js', line: 4, status: 'open', comments: [{ id: '10', body: '`token: <redacted: token>` is logged here (blocks)\n\nBasis: read' }] },
+    ]), 0, ['missing 01-auth.md']);
+  });
+
+  test('R379: a comment on the pull request that holds only a pem_key marker does not make a summary draft posted', () => {
+    expect(compareCase({ '01-s.md': summary('Small points\n- a typo in the README') }, [
+      { id: 'T1', path: null, line: null, status: 'open', comments: [{ id: '300', body: '<redacted: pem_key>' }] },
+    ]), 0, ['missing 01-s.md']);
+  });
+
+  test('R379: a comment exactly equal to the draft before the one its posted id names is twice, the posted id first', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Set token: abc here', '40') }, [
+      { id: 'T1', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '30', body: 'Set token: abc here' }] },
+      { id: 'T2', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '40', body: 'Set token: <redacted: token> here' }] },
+    ]), 0, ['twice 01-a.md 40,30']);
+  });
+
+  test('R379: a comment equal to the draft through a marker beside the posted one, which holds other text, leaves it differs', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Set token: abc here', '40') }, [
+      { id: 'T1', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '40', body: 'Something else entirely' }] },
+      { id: 'T2', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '41', body: 'Set token: <redacted: token> here' }] },
+    ]), 0, ['differs 01-a.md 40']);
+  });
+
+  test('R379: a comment equal to the draft through a marker beside the posted one, which is exactly the draft, leaves it posted', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Set token: abc here', '40') }, [
+      { id: 'T1', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '41', body: 'Set token: <redacted: token> here' }] },
+      { id: 'T2', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '40', body: 'Set token: abc here' }] },
+    ]), 0, ['posted 01-a.md 40']);
+  });
+
+  test('R379: a literal part of a saved comment may start at the line break, and the last part is the draft\'s ending', () => {
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 1, 'token: abc\nnext', '50'),
+      '02-b.md': comment('src/b.js', 2, 'abxb', '51'),
+    }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '50', body: 'token: <redacted: token>\nnext' }] },
+      { id: 'T2', path: 'src/b.js', line: 2, status: 'open', comments: [{ id: '51', body: 'a<redacted: k>b' }] },
+    ]), 0, ['posted 01-a.md 50', 'posted 02-b.md 51']);
+  });
+
+  test('R379: the text after a pem_key marker in the comment a draft\'s posted id names is plain text that must end the draft', () => {
+    const saved = 'Explain <redacted: pem_key> in the old text';
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 1, 'Explain the key in the new text', '80'),
+      '02-b.md': comment('src/b.js', 1, 'Explain -----BEGIN PRIVATE KEY----- in the old text', '81'),
+      '03-c.md': comment('src/c.js', 1, 'Explain KEY in the old text, and more', '90'),
+      '04-d.md': comment('src/d.js', 1, 'Key:\n```\n-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n```', '86'),
+      '05-e.md': comment('src/e.js', 1, 'Key ab', '87'),
+      '06-f.md': comment('src/f.js', 1, 'Key abb', '91'),
+    }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '80', body: saved }] },
+      { id: 'T2', path: 'src/b.js', line: 1, status: 'open', comments: [{ id: '81', body: saved }] },
+      { id: 'T3', path: 'src/c.js', line: 1, status: 'open', comments: [{ id: '90', body: saved }] },
+      { id: 'T4', path: 'src/d.js', line: 1, status: 'open', comments: [{ id: '86', body: 'Key:\n```\n<redacted: pem_key>\n```' }] },
+      { id: 'T5', path: 'src/e.js', line: 1, status: 'open', comments: [{ id: '87', body: 'Key ab<redacted: pem_key>b' }] },
+      { id: 'T6', path: 'src/f.js', line: 1, status: 'open', comments: [{ id: '91', body: 'Key ab<redacted: pem_key>b' }] },
+    ]), 0, [
+      'differs 01-a.md 80',
+      'posted 02-b.md 81',
+      'differs 03-c.md 90',
+      'posted 04-d.md 86',
+      'differs 05-e.md 87',
+      'posted 06-f.md 91',
+    ]);
+  });
+
+  test('R379: the first pem_key marker, the key in any case, ends the walk: a marker before it stays on its line, and a marker after it is plain text', () => {
+    const saved = 'Set token: <redacted: token> and\n<redacted: pem_key>\nend';
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 1, 'Key:\n-----BEGIN PRIVATE KEY-----\nMIIB', '85'),
+      '02-b.md': comment('src/b.js', 1, 'Set token: abc and\n-----BEGIN PRIVATE KEY-----\nMIIB\nend', '89'),
+      '03-c.md': comment('src/c.js', 1, 'Set token: ab\nc and\n-----BEGIN PRIVATE KEY-----\nend', '92'),
+      '04-d.md': comment('src/d.js', 1, 'Key:\n-----BEGIN PRIVATE KEY-----\nand token: abc here', '88'),
+      '05-e.md': comment('src/e.js', 1, 'A\nK1\nB\nK2', '93'),
+      '06-f.md': comment('src/f.js', 1, 'a\nb', '94'),
+    }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '85', body: 'Key:\n<redacted: PEM_KEY>' }] },
+      { id: 'T2', path: 'src/b.js', line: 1, status: 'open', comments: [{ id: '89', body: saved }] },
+      { id: 'T3', path: 'src/c.js', line: 1, status: 'open', comments: [{ id: '92', body: saved }] },
+      { id: 'T4', path: 'src/d.js', line: 1, status: 'open', comments: [{ id: '88', body: 'Key:\n<redacted: pem_key>\nand token: <redacted: token> here' }] },
+      { id: 'T5', path: 'src/e.js', line: 1, status: 'open', comments: [{ id: '93', body: 'A\n<redacted: pem_key>\nB\n<redacted: pem_key>' }] },
+      { id: 'T6', path: 'src/f.js', line: 1, status: 'open', comments: [{ id: '94', body: 'a<redacted: k>b' }] },
+    ]), 0, [
+      'posted 01-a.md 85',
+      'posted 02-b.md 89',
+      'differs 03-c.md 92',
+      'differs 04-d.md 88',
+      'differs 05-e.md 93',
+      'differs 06-f.md 94',
+    ]);
+  });
+
+  test('R379: a comment with no marker equals only a draft of the same text, not one that starts with its text', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 1, 'Fix it now', '95') }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '95', body: 'Fix it' }] },
+    ]), 0, ['differs 01-a.md 95']);
+  });
+
+  test('R379: a marker stands for text on one line only, and the first literal part of a saved comment starts the draft', () => {
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 1, 'ax\nyb', '70'),
+      '02-b.md': comment('src/b.js', 2, 'Jello abc here', '71'),
+    }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '70', body: 'a<redacted: k>b' }] },
+      { id: 'T2', path: 'src/b.js', line: 2, status: 'open', comments: [{ id: '71', body: 'Hello <redacted: k> here' }] },
+    ]), 0, ['differs 01-a.md 70', 'differs 02-b.md 71']);
+  });
+
+  test('R379: twelve markers in a row against a long line that does not end as the comment does are differs', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 1, 'a'.repeat(2000), '60') }, [
+      { id: 'T1', path: 'src/a.js', line: 1, status: 'open', comments: [{ id: '60', body: `${'<redacted: token>'.repeat(12)}!` }] },
+    ], 120000), 0, ['differs 01-a.md 60']);
   });
 
   test('R379: a posted id is looked for among the threads of the draft\'s kind only', () => {

@@ -31,9 +31,11 @@
 // the threads of its kind, since a line moves when the author pushes and a forge numbers the two kinds apart. Without a
 // posted id a draft has no thread of its own, so another person's comment at
 // the same line leaves it missing. A comment with no id prints as -.
-// A saved comment may hold <redacted: key>, the key in any case, where the record's credential scan replaced a value: it
-// equals a draft that holds any text in that place on the same line, and <redacted: pem_key> any text from there to the
-// draft's end.
+// A saved comment may hold <redacted: key>, the key in any case, where the record's credential scan replaced a value. The
+// marker counts only in the comment a draft's posted id names: there it equals a draft that holds any text in that place
+// on the same line. The first <redacted: pem_key> there equals any text over any number of lines, and the comment's text
+// after it, a marker in it included, is plain text that must end the draft. A draft with no posted id equals only
+// a comment of the same text.
 //
 // leak takes the strings to look for as arguments, so nothing is written to disk and a path with spaces passes whole in
 // double quotes. Kinds: home, user, host, record, worktree, model, plugin; each may be given more than once. A string is
@@ -149,12 +151,26 @@ export function parseThreads(text) {
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // True when a saved comment equals a draft's text, a value the credential scan replaced standing for any text there.
-const MARK = /<redacted: ([A-Za-z_]+)>/;
+const MARK = /<redacted: [A-Za-z_]+>/;
+const PEM = /<redacted: [Pp][Ee][Mm]_[Kk][Ee][Yy]>/;
 export function same(saved, draft) {
   if (saved === draft) return true;
-  if (!MARK.test(saved)) return false;
-  const source = saved.split(MARK).map((part, i) => (i % 2 === 0 ? escape(part) : part.toLowerCase() === 'pem_key' ? '[\\s\\S]*' : '[^\\n]*')).join('');
-  return new RegExp(`^${source}$`).test(draft);
+  const cut = saved.search(PEM);
+  const open = cut >= 0;
+  const tail = open ? saved.slice(cut).replace(PEM, '') : '';
+  const lits = (open ? saved.slice(0, cut) : saved).split(MARK);
+  if (lits.length === 1 && !open) return false;
+  if (!draft.startsWith(lits[0])) return false;
+  let pos = lits[0].length;
+  for (let i = 1; i < lits.length; i++) {
+    const nl = draft.indexOf('\n', pos);
+    const lineEnd = nl < 0 ? draft.length : nl;
+    const closing = i === lits.length - 1 && !open;
+    const at = closing ? draft.length - lits[i].length : draft.indexOf(lits[i], pos);
+    if (at < pos || at > lineEnd || (closing && !draft.endsWith(lits[i]))) return false;
+    pos = at + lits[i].length;
+  }
+  return !open || (draft.length - tail.length >= pos && draft.endsWith(tail));
 }
 
 export function compare(drafts, threads) {
@@ -162,7 +178,7 @@ export function compare(drafts, threads) {
     const body = normalize(d.body);
     const kind = threads.filter((t) => (t.path === null) === (d.kind === 'summary'));
     const scope = d.kind === 'summary' ? kind : kind.filter((t) => t.path === d.path && t.line === d.line);
-    const equal = scope.flatMap((t) => t.comments).filter((c) => same(c.body, body));
+    const equal = scope.flatMap((t) => t.comments).filter((c) => c.body === body);
     const own = d.posted === null ? null : kind.flatMap((t) => t.comments).find((c) => c.id === d.posted) ?? null;
     if (own && same(own.body, body) && !equal.includes(own)) equal.unshift(own);
     const ids = (list) => list.map((c) => c.id ?? '-').join(',');
