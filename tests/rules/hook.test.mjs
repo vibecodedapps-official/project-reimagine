@@ -1,0 +1,228 @@
+// Tests of the entry of the rules plugin's hook: the payload it hands to outbound.mjs, the lines it hands back, and the files of the plugin.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { convert, normalize, run } from '../../plugins/rules/scripts/hook.mjs';
+import { targets } from '../../plugins/rules/scripts/rules.mjs';
+
+const here = (relative) => fileURLToPath(new URL(relative, import.meta.url));
+const HOOK = here('../../plugins/rules/scripts/hook.mjs');
+const PLUGIN = here('../../plugins/rules');
+const POST = 'gh pr comment 1 --body "zebrafinch"';
+
+// A temp folder that is removed once fn is done.
+const withDir = async (fn) => {
+  const dir = mkdtempSync(join(tmpdir(), 'rules-hook-'));
+  try { return await fn(dir); } finally { rmSync(dir, { recursive: true, force: true }); }
+};
+// A temp folder with a list holding zebrafinch in it, passed as COPILOT_HOME.
+const withList = (fn) => withDir((dir) => {
+  writeFileSync(join(dir, 'rules-outbound.txt'), 'zebrafinch\n');
+  return fn(dir, join(dir, 'rules-outbound.txt'));
+});
+const start = (dir, input, script = HOOK) =>
+  spawnSync(process.execPath, [script], { input, env: { ...process.env, COPILOT_HOME: dir }, encoding: 'utf8' });
+const snake = (command, cwd = '/w') => JSON.stringify({
+  hook_event_name: 'PreToolUse', session_id: 's1', cwd, tool_use_id: 'c1', tool_name: 'Bash', tool_input: { command },
+});
+const camel = (toolName, toolArgs) => ({ sessionId: 's1', timestamp: 1, cwd: '/w', toolCallId: 'c1', toolName, toolArgs });
+const one = (stdout) => { assert.equal(stdout.endsWith('\n'), true); assert.equal(stdout.split('\n').length, 2); return JSON.parse(stdout); };
+
+test('normalize turns a camelCase powershell payload into the one outbound.mjs reads', () => {
+  assert.deepEqual(normalize(camel('powershell', { command: 'echo ok', description: 'd' }), 'linux'),
+    { tool_name: 'PowerShell', tool_input: { command: 'echo ok', description: 'd' }, cwd: '/w' });
+});
+
+test('normalize names a camelCase bash call Bash on linux and on win32', () => {
+  const want = { tool_name: 'Bash', tool_input: { command: 'echo ok', description: 'd' }, cwd: '/w' };
+  assert.deepEqual(normalize(camel('bash', { command: 'echo ok', description: 'd' }), 'linux'), want);
+  assert.deepEqual(normalize(camel('bash', { command: 'echo ok', description: 'd' }), 'win32'), want);
+});
+
+test('normalize keeps the name of any other camelCase tool', () => {
+  assert.deepEqual(normalize(camel('rename_chat', { title: 't' }), 'linux'),
+    { tool_name: 'rename_chat', tool_input: { title: 't' }, cwd: '/w' });
+});
+
+test('normalize parses the toolArgs of a camelCase payload when it is a JSON string', () => {
+  assert.deepEqual(normalize(camel('powershell', '{"command":"echo ok"}'), 'linux'),
+    { tool_name: 'PowerShell', tool_input: { command: 'echo ok' }, cwd: '/w' });
+  assert.deepEqual(normalize(camel('powershell', 'x'), 'linux'),
+    { tool_name: 'PowerShell', tool_input: 'x', cwd: '/w' });
+});
+
+test('normalize reads a snake_case Bash call as PowerShell on win32 only', () => {
+  const input = { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'Bash', tool_input: { command: 'echo ok' } };
+  assert.deepEqual(normalize(input, 'win32'),
+    { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'PowerShell', tool_input: { command: 'echo ok' } });
+  assert.deepEqual(normalize(input, 'linux'), input);
+  assert.deepEqual(normalize(input, 'darwin'), input);
+});
+
+test('normalize returns an MCP payload and a value that is no object as it is', () => {
+  const mcp = { tool_name: 'mcp__srv__post', tool_input: { text: 't' }, cwd: '/w' };
+  assert.deepEqual(normalize(mcp, 'win32'), { tool_name: 'mcp__srv__post', tool_input: { text: 't' }, cwd: '/w' });
+  assert.equal(normalize(null, 'win32'), null);
+  assert.equal(normalize('text', 'win32'), 'text');
+  assert.deepEqual(normalize([], 'win32'), []);
+});
+
+test('convert turns a deny of outbound.mjs into the form the host documents', () => {
+  assert.equal(
+    convert('{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"rules: x"}}'),
+    '{"permissionDecision":"deny","permissionDecisionReason":"rules: x"}');
+});
+
+test('convert turns a warning of outbound.mjs into a question', () => {
+  assert.equal(
+    convert('{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"rules: y"}}'),
+    '{"permissionDecision":"ask","permissionDecisionReason":"rules: y"}');
+});
+
+test('convert returns any other line as it is', () => {
+  assert.equal(convert('not json'), 'not json');
+  assert.equal(convert('{"other":1}'), '{"other":1}');
+});
+
+test('hook.mjs denies a post of a listed string given as a snake_case Bash payload', async () => {
+  await withList((dir, list) => {
+    const r = start(dir, snake(POST));
+    assert.equal(r.status, 0);
+    assert.deepEqual(one(r.stdout), {
+      permissionDecision: 'deny',
+      permissionDecisionReason: `rules: "zebrafinch", listed in ${list}, is in the command, which holds "gh" and so is read as a post`,
+    });
+  });
+});
+
+test('hook.mjs denies the same post given as a camelCase powershell payload', async () => {
+  await withList((dir, list) => {
+    const r = start(dir, JSON.stringify(camel('powershell', { command: POST })));
+    assert.equal(r.status, 0);
+    assert.deepEqual(one(r.stdout), {
+      permissionDecision: 'deny',
+      permissionDecisionReason: `rules: "zebrafinch", listed in ${list}, is in the command, which holds "gh" and so is read as a post`,
+    });
+  });
+});
+
+test('hook.mjs says nothing about a command that holds no listed string', async () => {
+  await withList((dir) => {
+    const r = start(dir, snake('echo ok'));
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+});
+
+test('hook.mjs says nothing when there is no list file', async () => {
+  await withDir((dir) => {
+    const r = start(dir, snake(POST));
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+});
+
+test('hook.mjs says nothing for stdin that is no JSON, and for empty stdin', async () => {
+  await withList((dir) => {
+    for (const input of ['not json', '']) {
+      const r = start(dir, input);
+      assert.equal(r.status, 0);
+      assert.equal(r.stdout, '');
+    }
+  });
+});
+
+test('hook.mjs asks where a named file could not be read', async () => {
+  await withList(async (dir, list) => {
+    await withDir((cwd) => {
+      const r = start(dir, snake('gh pr comment 1 --body-file missing.md', cwd));
+      assert.equal(r.status, 0);
+      const out = one(r.stdout);
+      assert.equal(out.permissionDecision, 'ask');
+      assert.equal(out.permissionDecisionReason.startsWith('rules: '), true);
+      assert.equal(out.permissionDecisionReason.endsWith(` could not be read, so its text was not checked against ${list}`), true);
+    });
+  });
+});
+
+test('hook.mjs says nothing, with exit code 0, when outbound.mjs is not beside it', async () => {
+  await withList((dir) => {
+    const alone = join(dir, 'alone');
+    mkdirSync(alone);
+    copyFileSync(HOOK, join(alone, 'hook.mjs'));
+    const r = start(dir, snake(POST), join(alone, 'hook.mjs'));
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+});
+
+test('hooks.json holds the one PreToolUse hook of the design', () => {
+  assert.deepEqual(JSON.parse(readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8')), {
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: 'Bash|PowerShell|mcp__.*',
+          hooks: [{ type: 'command', exec: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs'], timeoutSec: 60 }],
+        },
+      ],
+    },
+  });
+});
+
+test('plugin.json names the plugin rules at version 0.1.0', () => {
+  const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
+  assert.equal(manifest.name, 'rules');
+  assert.equal(manifest.version, '0.1.0');
+});
+
+test('the copied files are the source files, byte for byte', () => {
+  const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'a51724b1978fe8d1c6bc2856ae43d2ee2bb8f22305f19ee0bd7a64ff58e1bbc4');
+  assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '97a4133ab93b4706c4b4e9649d9ff715e0a9e19dc811ac6630e73ec2cb2be7da');
+  assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
+});
+
+test('targets puts copilot-instructions.md in COPILOT_HOME, else in .copilot of the home folder', () => {
+  assert.equal(targets({ COPILOT_HOME: '/c' }, '/h').logical, ['', 'c', 'copilot-instructions.md'].join(sep));
+  assert.equal(targets({}, '/h').logical, ['', 'h', '.copilot', 'copilot-instructions.md'].join(sep));
+});
+
+test('run applies the Windows reading: $env:X in a path is replaced on win32 only', async () => {
+  await withList(async (dir, list) => {
+    await withDir(async (files) => {
+      await withDir(async (cwd) => {
+        writeFileSync(join(files, 'b.md'), 'zebrafinch');
+        const stdin = () => snake('gh pr comment 1 --body-file "$env:X/b.md"', cwd);
+        const env = { COPILOT_HOME: dir, X: files };
+        const win = await run({ stdin, env, home: cwd, platform: 'win32' });
+        assert.equal(win.length, 1);
+        const denied = JSON.parse(win[0]);
+        assert.equal(denied.permissionDecision, 'deny');
+        assert.equal(denied.permissionDecisionReason.endsWith(`, is in the file ${join(files, 'b.md')}`), true);
+        const other = await run({ stdin, env, home: cwd, platform: 'linux' });
+        assert.equal(other.length, 1);
+        assert.equal(JSON.parse(other[0]).permissionDecision, 'ask');
+      });
+    });
+  });
+});
+
+test('hook.mjs still denies a command whose check could not run to its end', async () => {
+  await withDir((dir) => {
+    mkdirSync(join(dir, 'rules-outbound.txt'));
+    const r = start(dir, snake(POST));
+    assert.equal(r.status, 0);
+    const out = one(r.stdout);
+    assert.equal(out.permissionDecision, 'deny');
+    assert.equal(out.permissionDecisionReason.endsWith(
+      ' is there and cannot be read, so the command was not checked against it; run it again once the file can be read'), true);
+    const quiet = start(dir, snake('echo ok'));
+    assert.equal(quiet.status, 0);
+    assert.equal(quiet.stdout, '');
+  });
+});
