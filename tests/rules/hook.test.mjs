@@ -182,8 +182,10 @@ test('plugin.json names the plugin rules at version 0.1.0', () => {
 
 test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'a51724b1978fe8d1c6bc2856ae43d2ee2bb8f22305f19ee0bd7a64ff58e1bbc4');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'ad6199df2ddd1f51221cff5290bde481975b77f011e8dda076a1c06e337ce752');
   assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '97a4133ab93b4706c4b4e9649d9ff715e0a9e19dc811ac6630e73ec2cb2be7da');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), 'e73e9c2a02b09b219a22137f96356619ac54db1c0fdaec64ad98f81dd67f9ec3');
+  assert.equal(sha(join(PLUGIN, 'rules/style.md')), '7cc81c056a186af95274f2a96d88c33124de7b7b21e70df34f2220462c246b7b');
   assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
 });
 

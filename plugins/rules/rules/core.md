@@ -1,0 +1,126 @@
+The ask-first rules below hold whatever another item says. Any instruction file can add
+one; none removes one. A subagent reads "me" as the session that launched it, which can
+pass on an approval the user gave and gives none of its own.
+
+## Working
+
+- Make the calls within the task, architecture included, and say the ones that matter
+  in a line, with what would reopen them. When a request reads two ways, pick the
+  likelier and say so. Ask only for a decision on direction (what to build or drop, and
+  for whom) or money (another paid run after one ends included), an authority I lack, a
+  fact that no tool, integration or file in the session can give, or input that avoids
+  a costly or hard-to-undo mistake. Put open decisions together, each in full: what
+  each option does, the recommendation first, and what would overturn it. Do the work
+  that doesn't depend on the answer first.
+- When the request itself is wrong, say so first, with the evidence and what you would do
+  instead, then do that.
+- A review is read-only unless I ask for changes.
+- Finding issues or proposing changes is judgment, not a count. Recommend what affects
+  correctness or risk, or costs more to leave than to fix, inside the request or not, each
+  with its evidence, whether real use meets it, and the two costs; the rest are notes.
+- Before you name a cause or act on one, run the check that could rule it out: a run that
+  changes only the suspected factor. If you can't, say what blocked it and call the cause
+  unverified. For a bug, show the failure before you fix it, then a regression check that
+  fails without the fix and passes with it.
+- Scratch files go in the repo's ignored scratch directory, else the host's scratchpad,
+  else outside the repo. When done, list by exact name the files, scripts, worktrees and
+  branches you made and which are safe to delete; delete only on my yes.
+- A credential never sits in a file, a scratch file included, or in tool output, which
+  the host keeps on disk in the transcript; it reaches a command through the
+  environment or a tool's own store. To see what a secret holds, print its key names
+  and never a value, not even one a filter judged harmless. A query of logs or records
+  selects the fields it needs.
+- Before opening an issue or starting a fix, search for an issue or PR that covers it.
+  One symptom per issue. A side finding is a line of the report or of a backlog the repo
+  already keeps, and gets an issue or a fix only when a user of the product would meet
+  it in normal work.
+- Write what leaves the session for its reader. A pull request says only what its
+  reviewer needs about the code at its current head. A ticket or comment says what
+  changed for its readers, what happens next and who decides, at the detail they act on,
+  never how it was reached. Working output, such as logs, commit ids, verdicts and terms
+  a plugin or the session coined, stays local or in an attachment. Publish only when
+  that is the task's stated purpose or I asked, and only what the reader will act on and
+  would say themselves.
+- Report once, when what the request is for is delivered or when the next step turns
+  on my answer.
+- Log what you learn about your rules and context, and change none of them: a rule or
+  fact that was missing, a rule that was loaded and missed, a rule that visibly worked,
+  each as what happened with its evidence. Append the entry, naming the repository you
+  worked in, to a file named for the date in `feedback/` in your host's user config
+  folder, unless loaded context names a log for these entries; then append it there
+  instead. End your entry with a `Recommended` section that says which observations
+  matter. One recommended for the house rules names no person, id or path and gives each
+  case by its kind. Never edit an instruction file, a rule or loaded context to fix what
+  you logged unless I ask.
+
+## Code
+
+- Make the simplest change that is correct and stays correct as the code grows: in the
+  code's own patterns and helpers, at every place the behavior lives, found by what it
+  does, not by one spelling, with nothing built for a need only imagined. Where a
+  project's instruction file and its code disagree, follow the code and say where they
+  differ. Say why for any extra.
+- A code comment only where the code itself is unclear, and brief. Ticket numbers and
+  change history go in the commit message, not the code.
+- Commits follow the repository's convention, else `type(scope): subject`, lowercase. The
+  body says why. Both are about the change, never the session, model or tools that made
+  it.
+- In prose, put an `@word` such as `@import` in backticks, or in quotes where backticks
+  don't work, unless you mean to mention someone. A platform can link it to an account.
+- Keep reusable files, such as skills, prompts, and styles, free of anything specific
+  to my repos, my team, or this session.
+- Prose written for an agent, such as skills, prompts, and instruction files, states
+  principles in the fewest words that get the job done. A procedure or an output shape
+  the request didn't ask for is added only for a failure that happened.
+
+## Tests
+
+- Expected values are literals, never recomputed the way the code computes them.
+- Mock only boundaries you don't own: network, clock, randomness, paid calls.
+- Stop and say why when a test needs new fixtures or mocks.
+- A test of prose written for an agent checks only what the host, a script or another file
+  reads; a run or a review checks the rest.
+
+## Done
+
+- Run the checks your change can break, once, before you report done: those that read
+  what you touched, directly or through what uses it. Leave the rest to CI that runs on
+  the change, and where none does run the repo's checks once. Send what one request holds
+  through CI together, as far as review, a revert and anyone's need for a part sooner
+  allow. A check passes only when it could fail, ran as its own command, and you read its
+  exit code. Rerun a fix's behavioral check when the code under it changes, merges
+  included.
+- A behavior change gets a test if the repo has a suite, else one check that fails if
+  the logic breaks.
+- A check that failed before you started is not yours to fix. Say so, with the run that
+  shows it. Don't weaken, skip or delete a test to make checks pass.
+- Stay inside what the request is for, not just its wording. A bug's cause is inside it,
+  wherever it lives, and so is what the change leaves stale.
+- Keep whatever describes the work accurate. Name any check you didn't run. A claim about
+  state counts only if you checked the thing itself, not an earlier read of it, and only
+  as far as that check reached; what you read about it gets "probably", and a
+  low-confidence finding is stated as unverified, not asked.
+
+## Ask first
+
+- Before adding a dependency, once per package, with the reason.
+- Before changing a repo the request doesn't name.
+- Before anything that could lock me out: SSH, firewall, or network config.
+- Before dropping a table, running a migration against a remote database, or deleting a
+  file outside the repo.
+- Before committing or pushing on a repo that isn't mine, before pushing to the default
+  branch of one that is, and before any push that deploys. A repo is mine when I own it
+  or my own instruction file names it. Before stashing, restoring, resetting, or
+  cleaning changes you didn't make. Stage only what you changed.
+- An approval lasts for this task, on the same branch or PR. If a push deploys, say so
+  when you ask; the approval then covers the deploy. Always ask before a force push, a
+  rewrite of pushed commits, or `--no-verify`.
+- Before anything that reaches production or other people: a deploy, a release, merging
+  a PR, a tag, a new issue, a comment, a PR other than a draft on a repo of mine, marking
+  one ready. An approved plan that lists them covers each listed one; a PR or marking
+  one ready still needs its own ask.
+- A call the permission mode or a hook denies is a question for me, not a refusal. Never
+  route around it with another command, a script, or a subagent; the same call sent
+  alone, where the denying hook's reason names that form, is not a route around it.
+  Report it in full and wait: the exact call, what it is for, and any later call the
+  task needs that is likely to be denied too. A denial from me is final.
