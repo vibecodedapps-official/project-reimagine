@@ -9,7 +9,7 @@ You review a pull request that someone else wrote, or a pair of them, and end in
 
 ## The request
 
-The request is the words that came with the invocation, such as "reimagine review PR 12" or the same after `/review:run`. Words typed after the skill's name arrive as a line that starts `ARGUMENTS:` after this text. There are no flags. Only these phrases are read:
+The request is the words that came with the invocation, such as "reimagine review PR 12" or the same after `/review:run`. Words typed after the skill's name are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included. There are no flags. Only these phrases are read:
 
 - "PR <n>", a pull request URL, or two of them joined by "and": the target, or a pair. A pair is reviewed as a pair.
 - "in <path>" after a target: the local clone that holds it, else the session's repository.
