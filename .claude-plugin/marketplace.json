@@ -1,0 +1,16 @@
+{
+  "name": "project-reimagine",
+  "owner": { "name": "vibecodedapps.net" },
+  "metadata": {
+    "version": "0.1.0",
+    "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote."
+  },
+  "plugins": [
+    {
+      "name": "review",
+      "source": "./plugins/review",
+      "description": "The port of reimagine-engine's review plugin to the Copilot harness: review a pull request someone else wrote and end in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.",
+      "version": "0.1.0"
+    }
+  ]
+}
