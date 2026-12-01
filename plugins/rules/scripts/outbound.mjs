@@ -61,20 +61,18 @@ const all = (command, source, flags = 'dg') => [...command.matchAll(new RegExp(s
 const fileOption = (name, value) => /file/i.test(name.replace(/profile/gi, '')) && !/names?$/i.test(name) && !/^(?:out|output|log)[-_]?file/i.test(name)
   && !(/^file$/i.test(name) && /\.ps1$/i.test(value));
 
-// The files a command names: after a message or body option, after any option whose name holds file when own is true,
-// as @<file>, after cat, Get-Content, gc or type, and after a < redirect. loud: its loss warns.
+// The files a command names: after a message or body option, after any option whose name holds file when own is true, as @<file>, after cat, Get-Content, gc, type or a .NET ReadAllText, ReadAllLines or ReadLines call, and after a < redirect. loud: its loss warns.
 export function namedFiles(command, own = false) {
   const out = [];
   const add = (m, loud, mention = false, g = 1) => { const v = unquote(m[g]); if (v && v !== '-') out.push({ file: v, loud, mention, span: m.indices[g] }); };
-  // A -F value with = is a field, not a file, unless it is key=@<file>.
-  for (const m of all(command, String.raw`(?<=^|\s)(?:-F|--file|--body-file|--notes-file|--input)(?:=|\s+)${VALUE}`)) if (!unquote(m[1]).includes('=')) add(m, true);
-  for (const m of all(command, String.raw`(?<=^|\s)-F(?=[^\s=-])${VALUE}`)) if (!unquote(m[1]).includes('=')) add(m, false);
+  // A value with = is a file after the four long options; after -F it may be a field, so it is read where a file of that name is there, with no warning, and stays in the searched command. -F counts after one to three lower-case letters too, as -qF.
+  for (const m of all(command, String.raw`(?<=^|\s)(-F|--file|--body-file|--notes-file|--input)(?:=|\s+)${VALUE}`)) { const eq = unquote(m[2]).includes('='); add(m, m[1] !== '-F' || !eq, eq, 2); }
+  for (const [i, source] of [String.raw`(?<=^|\s)-F(?=[^\s=-])${VALUE}`, String.raw`(?<=^|\s)-[a-z]{1,3}F(?:\s+|(?=[^\s=-]))${VALUE}`].entries()) for (const m of all(command, source)) add(m, false, i > 0 || unquote(m[1]).includes('=')); // two searches, so a cluster that ends a quoted text takes no -F<file> after it from the first; the word after a cluster may be text joined to -m, so it stays in the searched command
   // A posting script's own option, as --file-path or -DescriptionFile:<file>, read only where the command holds a post: phrase.
   if (own) for (const m of all(command, String.raw`(?<=^|\s)--?([A-Za-z][\w-]*)(?:=|:\s*|\s+)(?!-)${VALUE}`)) if (!/^--(?:file|body-file|notes-file)(?:=|\s)/.test(m[0]) && fileOption(m[1], unquote(m[2]))) add(m, false, false, 2);
-  // An @<file> may be the text itself, a mention or a raw field, so its path is never left out of the search.
+  // An @<file> may be the text itself, a mention or a raw field, so its path is never left out of the search. Options before a path are passed over, one with its value included: cat -- x, Get-Content -Encoding utf8 x.
   for (const m of all(command, String.raw`(?<=^|[\s=])@([^\s"'@{(;|&)]+)`)) add(m, false, true);
-  // Options before the path are passed over, one with its value included: cat -- x, Get-Content -Encoding utf8 x.
-  for (const m of all(command, String.raw`(?<![${EDGE}])(?:cat|Get-Content|gc|type)\s+(?:(?:--|-\w+(?:\s+(?!-)[^\s"';|&)]+)?)\s+)*(?!-)${VALUE}`, 'dgi')) add(m, false);
+  for (const [i, source] of [String.raw`(?<![${EDGE}])(?:cat|Get-Content|gc|type)\s+(?:(?:--|-\w+(?:\s+(?!-)[^\s"';|&)]+)?)\s+)*(?!-)${VALUE}`, String.raw`\[(?:System\.)?IO\.File\]::Read(?:AllText|AllLines|Lines)\(\s*("[^"]*"|'[^']*'|[^\s"',;|&)]+)`].entries()) for (const m of all(command, source, 'dgi')) add(m, false, i > 0); // a .NET call may stand as text, so its path stays in the searched command
   for (const m of all(command, String.raw`(?<![<\w])<(?!<)\s*${VALUE}`)) add(m, false);
   return out;
 }
@@ -96,29 +94,30 @@ const without = (text, spans) => {
 
 const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
 
-// A git call or a search that had no time left, or a git call stopped when its time ran out.
+// A git call or a search that had no time left, a git call stopped when its time ran out, or, with unstarted, one the system could not start.
 class Late extends Error {}
 
 function git(dir, args, left = () => Infinity) {
   const ms = left();
   if (ms <= 0) throw new Late();
   const r = spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true, timeout: ms < Infinity ? Math.ceil(ms) : undefined });
-  if (r.error?.code === 'ETIMEDOUT') throw new Late();
+  if (r.error && r.error.code !== 'ENOBUFS') throw Object.assign(new Late(), { unstarted: r.error.code !== 'ETIMEDOUT' && (r.error.code || 'error') });
   if (r.error || r.status !== 0) throw new Error(`git ${args[0]} exited ${r.status}`);
   return r.stdout;
 }
 const or = (call, other) => { try { return call(); } catch (e) { if (e instanceof Late) throw e; return other(); } }; // other's answer where the call fails with time left
 
 // The texts of the commits a push from dir could send: those HEAD, a local branch or a tag the push names reaches and no remote-tracking ref holds; with diff, their added lines and file names too, lost where the diff could not be read.
-// sent holds the words of the push, the whole command where it is no plain call, and gives the tag patterns; with every, or past 64 words or 4,000 characters of them, every tag is read. One git call; a call with no time left throws Late.
+// sent holds the words of the push, the whole command where it is no plain call, and gives the tag patterns and, for a plain call, the source of each refspec that names a commit by a ref, an id or a pattern as one more tip; with every, or past 64 words or 4,000 characters of them, every tag is read, and past those or with --mirror every ref. A merge is read as a combined diff, and a diff git gives as binary is lost. One git call; a call with no time left, or that could not be started, throws Late.
 export function leaving(dir, command, diff, left, sent = null, every = false) {
   const del = (t) => t === '--delete' || /^-[46fquv]*d[46fquv]*$/.test(t);
-  const given = (sent ?? '').split('\n').flatMap((line) => { const words = line.split(/[\s"'`,]+/); return words.some(del) ? [] : words.filter((t) => !/^\+?:/.test(t)).flatMap((t) => t.replace(/^\+/, '').split(':')); });
-  const names = [...new Set(given)].filter((t) => t && t.length < 256 && !t.startsWith('-') && !/[\0-\x1f\x7f]/.test(t));
-  const tags = every || names.length > 64 || names.join('').length > 4000 || new RegExp(String.raw`(?<=^|\s)--(?:tags|follow-tags|mirror)(?![${EDGE}])`).test(command) ? ['--tags'] : [...new Set(names.flatMap((t) => [t, t.replace(/^(?:refs\/)?tags\//, '')]))].filter(Boolean).map((t) => `--tags=${/[*?[]/.test(t) ? t : t.at(-1) > '\x7f' ? `${t}*` : `${t.slice(0, -1)}[\\${t.at(-1)}]`}`);
+  const part = (pick) => (sent ?? '').split('\n').flatMap((line) => { const words = line.split(/[\s"'`,]+/); return words.some(del) ? [] : pick(words); }); // the words of each line that deletes nothing
+  const names = [...new Set(part((ws) => ws.filter((t) => !/^\+?:/.test(t)).flatMap((t) => t.replace(/^\+/, '').split(':'))))].filter((t) => t && t.length < 256 && !t.startsWith('-') && !/[\0-\x1f\x7f]/.test(t));
+  const many = names.length > 64 || names.join('').length > 4000, tags = every || many || new RegExp(String.raw`(?<=^|\s)--(?:tags|follow-tags|mirror)(?![${EDGE}])`).test(command) ? ['--tags'] : [...new Set(names.flatMap((t) => [t, t.replace(/^(?:refs\/)?tags\//, '')]))].filter(Boolean).map((t) => `--tags=${/[*?[]/.test(t) ? t : t.at(-1) > '\x7f' ? `${t}*` : `${t.slice(0, -1)}[\\${t.at(-1)}]`}`);
+  const tips = new RegExp(String.raw`(?<=^|\s)--mirror(?![${EDGE}])`).test(command) || (many && !every) ? ['--all'] : every ? [] : part((ws) => ws.filter((t) => !t.startsWith('-')).map((t) => t.replace(/^\+/, '').split(':')[0])).filter((t) => t.length < 256 && /^(?!.*\.\.)[A-Za-z0-9_*][\w./*-]*(?:[~^]\d*)*$/.test(t)).map((t) => (t.includes('*') ? `--glob=${t}` : t));
   const id = randomBytes(8).toString('hex');
-  const args = (patch, tip = ['HEAD']) => ['--no-replace-objects', '-c', 'core.quotepath=off', 'log', '--no-color', '--no-show-signature', ...(patch ? ['--no-ext-diff', '--no-textconv', '-p', '-U0'] : []),
-    `--format=%x1e${id}m%h%x1f%B%x1e${id}p`, ...tip, '--branches', ...tags, '--not', '--remotes'];
+  const args = (patch, tip = ['HEAD']) => ['--no-replace-objects', '-c', 'core.quotepath=off', 'log', '--no-color', '--no-show-signature', ...(patch ? ['--no-ext-diff', '--no-textconv', '-p', '--cc', '-U0'] : []),
+    `--format=%x1e${id}m%h%x1f%B%x1e${id}p`, ...tip, '--branches', ...tags, '--ignore-missing', ...tips, '--not', '--remotes', '--'];
   // On a branch with no commit yet HEAD names none, and only there the other branches are read without it.
   const log = (patch) => or(() => git(dir, args(patch), left), () => { git(dir, ['symbolic-ref', '-q', 'HEAD'], left); if (or(() => git(dir, ['rev-parse', '-q', '--verify', 'HEAD'], left), () => '')) throw new Error('git log failed'); return git(dir, args(patch, []), left); });
   let out, lost = false;
@@ -132,17 +131,17 @@ export function leaving(dir, command, diff, left, sent = null, every = false) {
       texts.push({ where: `commit ${commit}`, text: piece.slice(i + 1) });
       continue;
     }
-    let hunk = false;
-    const names = [], lines = piece.split('\n').filter((l) => {
-      if (l.startsWith('diff --git ')) [hunk, head] = [false, l.slice(11)];
-      else if (l.startsWith('@@')) hunk = true;
+    let hunk = false, gone = false;
+    const names = [], lines = piece.split('\n').flatMap((l) => {
+      if (/^diff --(?:git|cc) /.test(l)) [hunk, gone, head] = [false, false, l.slice(l.indexOf(' ', 7) + 1)];
+      else if (l.startsWith('@@')) hunk = /^@+/.exec(l)[0].length - 1; else if (!hunk && l.startsWith('deleted file mode ')) gone = true; else if (!hunk && l.startsWith('Binary files ') && !gone) lost = true; // hunk: the number of parents, one + for each on a line all of them lack
       // The header of a new file gives its name twice, each after a prefix; a rename gives the new name by itself.
       else if (!hunk && /^(new file mode|rename to|copy to) /.test(l)) names.push(l.startsWith('new') ? head : l.slice(l.indexOf(' to ') + 4));
-      else return hunk && l.startsWith('+');
-      return false;
+      else return hunk > 0 && l.startsWith('+'.repeat(hunk)) ? [l.slice(hunk)] : [];
+      return [];
     });
     if (names.length) added.push({ where: `the names of the files commit ${commit} adds`, text: names.join('\n') });
-    if (lines.length) added.push({ where: `the added lines of commit ${commit}`, text: lines.map((l) => l.slice(1)).join('\n') });
+    if (lines.length) added.push({ where: `the added lines of commit ${commit}`, text: lines.join('\n') });
   }
   return { texts: [...texts, ...added], lost };
 }
@@ -236,10 +235,10 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
     for (const { file, loud, mention, span } of namedFiles(command, own)) {
       let read = false;
       for (const full of new Set([cwd, ...dirs.map((d) => d.dir)].map((base) => local(file, base)))) {
-        let text;
-        try { text = readFileSync(full, 'utf8'); } catch { continue; }
+        let both;
+        try { const buf = readFileSync(full), text = decode(buf); both = buf[0] >= 0xfe && buf[1] >= 0xfe && buf[0] !== buf[1] ? [text, buf.toString('utf8')] : [text]; } catch { continue; } // a file that starts as UTF-16 is searched as UTF-8 too, each reading a text of its own
         read = true;
-        if (!seen.has(full)) texts.push({ where: `the file ${full}`, text });
+        if (!seen.has(full)) for (const text of both) texts.push({ where: `the file ${full}`, text });
         seen.add(full);
       }
       if (read && !mention && typed(span)) kept.push(span);
@@ -250,7 +249,7 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
     for (const m of all(command, String.raw`(?:(?<![${EDGE}])node(?:\.exe)?\s+|(?<=(?<![${EDGE}])git(?:\.exe)?\s+(?:-[Cc]\s+\S+\s+)*)-c\s+[\w.-]+=)${VALUE}`, 'dgi')) if (/[\\/]/.test(m[1]) && typed(m.indices[1]) && there(unquote(m[1]))) kept.push(m.indices[1]);
     // Searched again with a joined short option such as -mtext split, so the option's letter does not hide a word.
     const sent = without(command, kept);
-    texts.unshift({ where: `the command, which holds ${why} and so is read as a post`, text: `${sent}\n${sent.replace(/(?<=^|\s)-([A-Za-z])(?=[^\s=-])/g, '-$1 ')}` });
+    texts.unshift({ where: `the command, which holds ${why} and so is read as a post`, text: [sent, ...[1, 2, 3, 4].map((k) => sent.replace(new RegExp(String.raw`(?<=^|\s)-(${k > 1 ? '[a-z]' : '[A-Za-z]'}{${k}})(?=[^\s=-])`, 'g'), '-$1 '))].join('\n') });
   }
   const first = hit(texts);
   if (first) return first;
@@ -263,7 +262,7 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
       read.add(real(dir));
       let out, found;
       try { out = leaving(dir, command, list.diff, left, sent, call === null); found = hit([...(sent === null ? [] : [{ where: `the name of the branch ${dir} is on`, text: or(() => git(dir, ['symbolic-ref', '-q', '--short', 'HEAD'], left), () => '') }]), ...out.texts], left); } catch (e) {
-        if (e instanceof Late) return [deny(`rules: the commits a push from ${dir} would send could not be read in ${limit / 1000} seconds, so the push was not checked against ${path}; run it again`)];
+        if (e instanceof Late) return [deny(e.unstarted ? `rules: git could not be started (${e.unstarted}), so the commits a push from ${dir} would send were not read and the command was not checked against ${path}; run it again once the hook's process can start git` : `rules: the commits a push from ${dir} would send could not be read in ${limit / 1000} seconds, so the push was not checked against ${path}; run it again`)];
         if (or(() => git(dir, ['rev-parse', '--git-dir'], left), () => '')) return [deny(`rules: the commits a push from ${dir} would send could not be read, since git log failed there, so the command was not checked against ${path}; run git log in that folder to see why`)];
         continue; // A folder that is no repository sends nothing.
       }

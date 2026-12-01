@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import test from 'node:test';
@@ -161,7 +161,7 @@ test('hook.mjs says nothing, with exit code 0, when outbound.mjs is not beside i
   });
 });
 
-test('hooks.json holds the one PreToolUse hook of the design', () => {
+test('hooks.json holds the PreToolUse hook and the SessionStart hook of the design', () => {
   assert.deepEqual(JSON.parse(readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8')), {
     hooks: {
       PreToolUse: [
@@ -170,20 +170,32 @@ test('hooks.json holds the one PreToolUse hook of the design', () => {
           hooks: [{ type: 'command', exec: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs'], timeoutSec: 60 }],
         },
       ],
+      SessionStart: [
+        {
+          hooks: [{ type: 'command', exec: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs', 'session-start'], timeoutSec: 10 }],
+        },
+      ],
     },
   });
 });
 
-test('plugin.json names the plugin rules at version 0.1.0', () => {
+test('plugin.json names the plugin rules at version 0.2.0, with a description of the whole plugin', () => {
   const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'rules');
-  assert.equal(manifest.version, '0.1.0');
+  assert.equal(manifest.version, '0.2.0');
+  assert.equal(typeof manifest.description, 'string');
+  for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
+    assert.equal(manifest.description.includes(word), true, word);
+  }
+  assert.equal(/claude/i.test(manifest.description), false);
 });
 
 test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'a51724b1978fe8d1c6bc2856ae43d2ee2bb8f22305f19ee0bd7a64ff58e1bbc4');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'ad6199df2ddd1f51221cff5290bde481975b77f011e8dda076a1c06e337ce752');
   assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '97a4133ab93b4706c4b4e9649d9ff715e0a9e19dc811ac6630e73ec2cb2be7da');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), 'e73e9c2a02b09b219a22137f96356619ac54db1c0fdaec64ad98f81dd67f9ec3');
+  assert.equal(sha(join(PLUGIN, 'rules/style.md')), '7cc81c056a186af95274f2a96d88c33124de7b7b21e70df34f2220462c246b7b');
   assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
 });
 
@@ -191,6 +203,43 @@ test('targets puts copilot-instructions.md in COPILOT_HOME, else in .copilot of 
   assert.equal(targets({ COPILOT_HOME: '/c' }, '/h').logical, ['', 'c', 'copilot-instructions.md'].join(sep));
   assert.equal(targets({}, '/h').logical, ['', 'h', '.copilot', 'copilot-instructions.md'].join(sep));
 });
+
+test('targets gives path equal to logical for an instruction file that is no link', () => withDir((dir) => {
+  const real = realpathSync(dir);
+  writeFileSync(join(real, 'copilot-instructions.md'), 'x\n');
+  assert.deepEqual(targets({ COPILOT_HOME: real }, '/h'), { path: join(real, 'copilot-instructions.md'), logical: join(real, 'copilot-instructions.md') });
+}));
+
+test('targets follows a symbolic link to its destination and keeps the path before it as logical', (t) => withDir((dir) => {
+  const real = realpathSync(dir);
+  writeFileSync(join(real, 'managed.md'), 'x\n');
+  try { symlinkSync(join(real, 'managed.md'), join(real, 'copilot-instructions.md')); } catch (e) {
+    if (e.code === 'EPERM') { t.skip('symlinks are not permitted'); return; }
+    throw e;
+  }
+  assert.deepEqual(targets({ COPILOT_HOME: real }, '/h'), { path: join(real, 'managed.md'), logical: join(real, 'copilot-instructions.md') });
+}));
+
+test('hook.mjs reads the outbound list beside a symbolic link, not in the folder the link points into', (t) => withDir((dir) => {
+  const home = join(dir, 'home'), managed = join(dir, 'managed');
+  mkdirSync(home);
+  mkdirSync(managed);
+  writeFileSync(join(managed, 'managed.md'), 'x\n');
+  try { symlinkSync(join(managed, 'managed.md'), join(home, 'copilot-instructions.md')); } catch (e) {
+    if (e.code === 'EPERM') { t.skip('symlinks are not permitted'); return; }
+    throw e;
+  }
+  writeFileSync(join(managed, 'rules-outbound.txt'), 'zebrafinch\n');
+  const away = start(home, snake(POST));
+  assert.equal(away.status, 0);
+  assert.equal(away.stdout, '');
+  writeFileSync(join(home, 'rules-outbound.txt'), 'zebrafinch\n');
+  const beside = start(home, snake(POST));
+  assert.equal(beside.status, 0);
+  const out = one(beside.stdout);
+  assert.equal(out.permissionDecision, 'deny');
+  assert.equal(out.permissionDecisionReason.includes(join(home, 'rules-outbound.txt')), true);
+}));
 
 test('run applies the Windows reading: $env:X in a path is replaced on win32 only', async () => {
   await withList(async (dir, list) => {

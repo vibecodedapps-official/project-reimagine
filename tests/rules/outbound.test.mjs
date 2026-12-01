@@ -930,6 +930,214 @@ test('R405: a denial for a command says what made the command a post', () => {
   assert.equal(reason('node tools/send.mjs --body "by zqxlisted"'), `rules: "zqxlisted", listed in ${w.listFile}, is in the command, which holds the post: phrase "Tools\\Send.mjs" and so is read as a post`);
 });
 
+test('R405: a file named with = is read after a long option, and after -F only where it is there', () => {
+  const w = world();
+  w.list('zqxlisted');
+  const file = `the file ${join(w.work, 'body=1.txt')}`;
+  writeFileSync(join(w.work, 'body=1.txt'), 'zqxlisted in the body\n');
+  denied(w.shell('gh pr comment 7 --body-file=body=1.txt'), 'zqxlisted', file, w);
+  denied(w.shell('gh pr comment 7 --body-file body=1.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit -F body=1.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit -Fbody=1.txt'), 'zqxlisted', file, w);
+  // A field of gh api names no file, and one that is missing gives no warning; after a long option it does.
+  none(w.shell('gh api repos/o/r/issues -F title=gone.txt'));
+  assert.equal(w.shell('gh pr comment 7 --body-file=gone=1.txt').decision, 'warn');
+  // The value of a field stays in the searched command where a file has its name.
+  writeFileSync(join(w.work, 'title=zqxlisted'), 'clean\n');
+  denied(w.shell('gh api repos/o/r/issues -F title=zqxlisted'), 'zqxlisted', 'the command', w);
+});
+
+test('R405: -F and a message after other letters of a short-option cluster are read, and the tail of a longer option is no word', () => {
+  const w = world();
+  w.list('zqxlisted', 'coding');
+  const file = `the file ${join(w.work, 'msg.txt')}`;
+  writeFileSync(join(w.work, 'msg.txt'), 'subject\n\nzqxlisted in the body\n');
+  denied(w.shell('git commit -qF msg.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit -qFmsg.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit -aqF msg.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit --allow-empty -qmzqxlisted'), 'zqxlisted', 'the command', w);
+  denied(w.shell('git commit -amzqxlisted'), 'zqxlisted', 'the command', w);
+  denied(w.shell('git commit -aqm"zqxlisted here"'), 'zqxlisted', 'the command', w);
+  none(w.shell('git commit --allow-empty -qmclean'));
+  denied(w.shell('git commit -asqF msg.txt'), 'zqxlisted', file, w);
+  denied(w.shell('git commit -asqmzqxlisted'), 'zqxlisted', 'the command', w);
+  // The letters of a longer option are not split past its first where one is a capital.
+  none(w.shell('gh pr create --title t --body (Get-Content -Encoding utf8 gone.txt -Raw)', 'PowerShell'));
+  // A file after a cluster that is not there gives no warning.
+  none(w.shell('git commit -qF gone.txt'));
+  // The word after a cluster may be text joined to -m and no file, as bash hands -mF./<name> on in one word, so it stays in the searched command.
+  writeFileSync(join(w.work, 'zqxlisted.txt'), 'clean\n');
+  denied(w.shell('git commit -mF./zqxlisted.txt'), 'zqxlisted', 'the command', w);
+  denied(w.shell('git commit -qF zqxlisted.txt'), 'zqxlisted', 'the command', w);
+});
+
+test('R405: check: diff reads the lines and the files only a merge adds, and no line a merge takes from a branch the remote holds', () => {
+  const w = world();
+  const dir = repo(w);
+  writeFileSync(join(dir, 'a.txt'), 'one\n');
+  w.git(dir, 'add', 'a.txt');
+  w.git(dir, 'commit', '-q', '-m', 'add a');
+  w.git(dir, 'push', '-q');
+  w.git(dir, 'checkout', '-q', '-b', 'held');
+  writeFileSync(join(dir, 'b.txt'), 'kept\n');
+  w.git(dir, 'add', 'b.txt');
+  w.git(dir, 'commit', '-q', '-m', 'add b');
+  w.git(dir, 'push', '-q', '-u', 'origin', 'held');
+  w.git(dir, 'checkout', '-q', 'main');
+  w.git(dir, 'merge', '-q', '--no-ff', '-m', 'merge held', 'held');
+  w.list('kept', 'check: diff');
+  none(w.shell('git push', 'Bash', dir));
+  // A merge that keeps a line of each side adds neither.
+  w.git(dir, 'checkout', '-q', '-b', 'held2');
+  writeFileSync(join(dir, 'a.txt'), 'kept\n');
+  w.git(dir, 'commit', '-q', '-am', 'held change');
+  w.git(dir, 'push', '-q', '-u', 'origin', 'held2');
+  w.git(dir, 'checkout', '-q', 'main');
+  writeFileSync(join(dir, 'a.txt'), 'mine\n');
+  w.git(dir, 'commit', '-q', '-am', 'main change of its own');
+  assert.throws(() => w.git(dir, 'merge', '-q', 'held2'));
+  writeFileSync(join(dir, 'a.txt'), 'mine\nkept\n');
+  w.git(dir, 'commit', '-q', '-am', 'merge held2');
+  none(w.shell('git push', 'Bash', dir));
+  w.git(dir, 'checkout', '-q', '-b', 'side');
+  writeFileSync(join(dir, 'a.txt'), 'side\n');
+  w.git(dir, 'commit', '-q', '-am', 'side change');
+  w.git(dir, 'checkout', '-q', 'main');
+  writeFileSync(join(dir, 'a.txt'), 'main\n');
+  w.git(dir, 'commit', '-q', '-am', 'main change');
+  assert.throws(() => w.git(dir, 'merge', '-q', 'side'));
+  writeFileSync(join(dir, 'a.txt'), 'both zqxlisted\n');
+  writeFileSync(join(dir, 'zqxadded.txt'), 'clean\n');
+  w.git(dir, 'add', '-A');
+  w.git(dir, 'commit', '-q', '-m', 'merge side');
+  w.list('zqxlisted');
+  none(w.shell('git push', 'Bash', dir));
+  w.list('zqxlisted', 'check: diff');
+  denied(w.shell('git push', 'Bash', dir), 'zqxlisted', 'the added lines of commit ', w);
+  w.list('zqxadded', 'check: diff');
+  denied(w.shell('git push', 'Bash', dir), 'zqxadded', 'the names of the files commit ', w);
+});
+
+test('R405: a push reads a commit only a ref or an id it names reaches, every ref with --mirror, and no word takes a commit out of the read', () => {
+  const w = world();
+  w.list('zqxlisted');
+  const dir = repo(w);
+  // A stash is a ref no push of a branch sends, and the word names none in a command that is no plain call.
+  writeFileSync(join(dir, 'a.txt'), 'one\n');
+  w.git(dir, 'add', 'a.txt');
+  w.git(dir, 'stash', 'push', '-q', '-m', 'zqxlisted');
+  none(w.shell('git stash list; git push origin main', 'Bash', dir));
+  w.git(dir, 'stash', 'drop', '-q');
+  w.git(dir, 'checkout', '-q', '--detach');
+  w.git(dir, 'commit', '-q', '--allow-empty', '-m', 'zqxlisted');
+  const id = w.git(dir, 'rev-parse', 'HEAD').trim(), tree = w.git(dir, 'rev-parse', 'HEAD^{tree}').trim();
+  w.git(dir, 'update-ref', 'refs/tmp/saved', id);
+  w.git(dir, 'checkout', '-q', 'main');
+  none(w.shell('git push origin main', 'Bash', dir));
+  denied(w.shell('git push origin refs/tmp/saved:refs/heads/x', 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell(`git push origin ${id}:refs/heads/x`, 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell(`git push origin +${id.slice(0, 12)}~0:refs/heads/x`, 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell("git push origin 'refs/tmp/*:refs/heads/*'", 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell('git push --mirror origin', 'Bash', dir), 'zqxlisted', 'commit ', w);
+  // The id a lease expects and the name a refspec writes to are no sources.
+  none(w.shell(`git push --force-with-lease=main:${id} origin main`, 'Bash', dir));
+  none(w.shell(`git push origin main:${id.slice(0, 8)}`, 'Bash', dir));
+  // A word that is a file and a branch, one that names nothing and one that names a tree fail no read.
+  writeFileSync(join(dir, 'main'), 'a file\n');
+  none(w.shell(`git push origin main nosuchref ${tree}`, 'Bash', dir));
+  // A word git reads as an exclusion or a range is given to no log.
+  w.git(dir, 'commit', '-q', '--allow-empty', '-m', 'zqxlisted again');
+  denied(w.shell('git push origin ^main main', 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell('git push origin main..main', 'Bash', dir), 'zqxlisted', 'commit ', w);
+  denied(w.shell('git log origin/main..main; git push', 'Bash', dir), 'zqxlisted', 'commit ', w);
+});
+
+test('R405: with check: diff, a diff git gives as binary is named as not read', () => {
+  const w = world();
+  const dir = repo(w);
+  writeFileSync(join(dir, '.gitattributes'), '*.dat -diff\n');
+  writeFileSync(join(dir, 'x.dat'), 'zqxlisted\n');
+  w.git(dir, 'add', '-A');
+  w.git(dir, 'commit', '-q', '-m', 'add data');
+  w.list('zqxlisted');
+  none(w.shell('git push', 'Bash', dir));
+  w.list('zqxlisted', 'check: diff');
+  assert.deepEqual(w.shell('git push', 'Bash', dir), { decision: 'warn', reason: `rules: the diff of the commits in ${dir} could not be read, so its text was not checked against ${w.listFile}` });
+  // A binary file a commit only removes adds no text, and an added line that starts with + is read whole.
+  w.git(dir, 'push', '-q');
+  w.git(dir, 'rm', '-q', 'x.dat');
+  writeFileSync(join(dir, 'a.txt'), '+zqx15550100\n');
+  w.git(dir, 'add', '-A');
+  w.git(dir, 'commit', '-q', '-m', 'remove data');
+  none(w.shell('git push', 'Bash', dir));
+  w.list('+zqx15550100', 'check: diff');
+  denied(w.shell('git push', 'Bash', dir), '+zqx15550100', 'the added lines of commit ', w);
+  const warned = () => { const r = w.shell('git push', 'Bash', dir); assert.equal(r.decision, 'warn', JSON.stringify(r)); for (const part of [dir, w.listFile]) assert.ok(r.reason.includes(part), r.reason); };
+  // A binary file added under a path that ends as the line of a removed one does is named as not read too.
+  w.git(dir, 'push', '-q');
+  writeFileSync(join(w.root, 'pic.bin'), Buffer.from([0, 1, 2, 0]));
+  const blob = w.git(dir, 'hash-object', '-w', join(w.root, 'pic.bin')).trim();
+  w.git(dir, '-c', 'core.protectNTFS=false', 'update-index', '--add', '--cacheinfo', `100644,${blob},pic and /dev/null`);
+  w.git(dir, 'commit', '-q', '-m', 'add a picture');
+  w.list('zqxlisted', 'check: diff');
+  warned();
+  // A commit that removes one such file and adds another names the added one.
+  w.git(dir, 'push', '-q');
+  w.git(dir, '-c', 'core.protectNTFS=false', 'update-index', '--force-remove', 'pic and /dev/null');
+  writeFileSync(join(dir, 'z.dat'), 'zqxlisted\n');
+  w.git(dir, 'add', 'z.dat');
+  w.git(dir, 'commit', '-q', '-m', 'swap data');
+  warned();
+});
+
+test('R405: a named file saved as UTF-16 is read as such, and one a .NET ReadAll call names is read', () => {
+  const w = world();
+  w.list('zqxlisted');
+  writeFileSync(join(w.work, 'wide.txt'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('zqxlisted in the body\r\n', 'utf16le')]));
+  writeFileSync(join(w.work, 'msg.txt'), 'zqxlisted in the body\n');
+  const wide = `the file ${join(w.work, 'wide.txt')}`, file = `the file ${join(w.work, 'msg.txt')}`;
+  denied(w.shell('git commit -m (Get-Content wide.txt -Raw)', 'PowerShell'), 'zqxlisted', wide, w);
+  denied(w.shell('gh pr comment 7 --body-file wide.txt'), 'zqxlisted', wide, w);
+  // A file that starts as UTF-16 and goes on as UTF-8 is searched both ways.
+  writeFileSync(join(w.work, 'mixed.txt'), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a\n', 'utf16le'), Buffer.from('zqxlisted\n')]));
+  denied(w.shell('gh pr comment 7 --body-file mixed.txt'), 'zqxlisted', `the file ${join(w.work, 'mixed.txt')}`, w);
+  denied(w.shell("gh pr create --title t --body ([IO.File]::ReadAllText('msg.txt'))", 'PowerShell'), 'zqxlisted', file, w);
+  denied(w.shell('gh pr create --title t --body ([System.IO.File]::ReadAllLines("msg.txt") -join " ")', 'PowerShell'), 'zqxlisted', file, w);
+  denied(w.shell("gh pr create --title t --body ([IO.File]::ReadAllText('msg.txt', [Text.Encoding]::UTF8))", 'PowerShell'), 'zqxlisted', file, w);
+  denied(w.shell("gh pr create --title t --body ([IO.File]::ReadLines('msg.txt') -join ' ')", 'PowerShell'), 'zqxlisted', file, w);
+  // After --% PowerShell hands the rest of the line on as typed, so a .NET call there is text, and its path stays in the searched command.
+  writeFileSync(join(w.work, 'zqxlisted.txt'), 'clean\n');
+  denied(w.shell("git commit --% -m [IO.File]::ReadAllText('zqxlisted.txt')", 'PowerShell'), 'zqxlisted', 'the command', w);
+});
+
+test('R405: a file a message only names is still read, and a -F<file> after a text that ends in a cluster is found', () => {
+  const w = world();
+  w.list('zqxlisted');
+  writeFileSync(join(w.work, 'secret.txt'), 'zqxlisted\n');
+  const file = `the file ${join(w.work, 'secret.txt')}`;
+  // The patterns for a file option need white space before it, so an option the shell makes from a quoted or escaped word is found only where another reader names its file: no reader is dropped for a plain call.
+  for (const tool of ['Bash', 'PowerShell']) {
+    denied(w.shell('git commit -m "docs: run cat secret.txt"', tool), 'zqxlisted', file, w);
+    denied(w.shell('git merge side "-Fsecret.txt" -m "see cat secret.txt"', tool), 'zqxlisted', file, w);
+    denied(w.shell(`git merge side -m 'cat secret.txt x" "-Fsecret.txt'`, tool), 'zqxlisted', file, w);
+    denied(w.shell('git merge side -m "docs: rsync -aF" -Fsecret.txt -m "more"', tool), 'zqxlisted', file, w);
+    denied(w.shell('gh pr create --title "see -aF" -Fsecret.txt --label "x"', tool), 'zqxlisted', file, w);
+  }
+});
+
+test('R405: a push is denied where the hook cannot start git, and a commit is read as before', () => {
+  const w = world();
+  w.list('zqxlisted');
+  const dir = repo(w), empty = join(w.root, 'empty');
+  mkdirSync(empty);
+  w.env = { ...w.env, PATH: empty, Path: empty };
+  const r = w.shell('git push', 'Bash', dir);
+  assert.equal(r.decision, 'deny', JSON.stringify(r));
+  for (const part of ['git could not be started', 'ENOENT', dir, w.listFile]) assert.ok(r.reason.includes(part), `${r.reason} lacks ${part}`);
+  none(w.shell('git commit --allow-empty -m clean', 'Bash', dir));
+  denied(w.shell('git commit --allow-empty -m zqxlisted', 'Bash', dir), 'zqxlisted', 'the command', w);
+});
+
 test('R405: the Bash tool on Windows names a file in the MSYS form, which is read', { skip: process.platform !== 'win32' && 'the MSYS form exists on Windows only' }, () => {
   const w = world();
   writeFileSync(join(w.work, 'msg.txt'), 'zqxlisted\n');
