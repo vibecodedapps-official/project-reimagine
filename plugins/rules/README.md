@@ -30,7 +30,7 @@ The hook runs before each shell call, and before each tool call the host names `
 
 ## Install
 
-Install the folder `plugins/rules` with **Chat: Install Plugin from Source** in Visual Studio Code. The repository has no marketplace catalog yet, and the install from the folder was run by hand in the Agents window on 2026-11-30 (docs/acceptance.md, item 6).
+Install the folder `plugins/rules` with **Chat: Install Plugin from Source** in Visual Studio Code. The repository's catalog does not list `rules` yet, and the install from the folder was run by hand in the Agents window on 2026-11-30 (docs/acceptance.md, item 6).
 
 ## License
 

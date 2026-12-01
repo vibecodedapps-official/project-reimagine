@@ -1,0 +1,31 @@
+// The marketplace catalog: its name, its plugins, and that each entry points at a plugin whose manifest agrees with it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const ROOT = new URL('../', import.meta.url);
+const readJson = (url) => JSON.parse(readFileSync(url, 'utf8'));
+const CATALOG = readJson(new URL('.claude-plugin/marketplace.json', ROOT));
+
+test('the catalog is named project-reimagine', () => {
+  assert.equal(CATALOG.name, 'project-reimagine');
+});
+
+test('the catalog lists the one plugin review', () => {
+  assert.deepEqual(CATALOG.plugins.map((p) => p.name), ['review']);
+});
+
+test('each entry\'s source folder holds a manifest with the entry\'s name and version', () => {
+  for (const entry of CATALOG.plugins) {
+    const manifest = readJson(new URL(`${entry.source}/.claude-plugin/plugin.json`, ROOT));
+    assert.equal(manifest.name, entry.name, `the manifest under ${entry.source} has another name`);
+    assert.equal(manifest.version, entry.version, `the manifest under ${entry.source} has another version`);
+  }
+});
+
+test('the review entry is at ./plugins/review, version 0.1.0', () => {
+  assert.deepEqual(
+    CATALOG.plugins.map((p) => [p.source, p.version]),
+    [['./plugins/review', '0.1.0']],
+  );
+});
