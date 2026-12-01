@@ -202,8 +202,13 @@ test('the copied files are the source files, byte for byte', () => {
 test('targets puts copilot-instructions.md in COPILOT_HOME, else in .copilot of the home folder', () => {
   assert.equal(targets({ COPILOT_HOME: '/c' }, '/h').logical, ['', 'c', 'copilot-instructions.md'].join(sep));
   assert.equal(targets({}, '/h').logical, ['', 'h', '.copilot', 'copilot-instructions.md'].join(sep));
-  assert.equal(targets({ COPILOT_HOME: '/c' }, '/h').path, ['', 'c', 'copilot-instructions.md'].join(sep));
 });
+
+test('targets gives path equal to logical for an instruction file that is no link', () => withDir((dir) => {
+  const real = realpathSync(dir);
+  writeFileSync(join(real, 'copilot-instructions.md'), 'x\n');
+  assert.deepEqual(targets({ COPILOT_HOME: real }, '/h'), { path: join(real, 'copilot-instructions.md'), logical: join(real, 'copilot-instructions.md') });
+}));
 
 test('targets follows a symbolic link to its destination and keeps the path before it as logical', (t) => withDir((dir) => {
   const real = realpathSync(dir);
@@ -213,6 +218,27 @@ test('targets follows a symbolic link to its destination and keeps the path befo
     throw e;
   }
   assert.deepEqual(targets({ COPILOT_HOME: real }, '/h'), { path: join(real, 'managed.md'), logical: join(real, 'copilot-instructions.md') });
+}));
+
+test('hook.mjs reads the outbound list beside a symbolic link, not in the folder the link points into', (t) => withDir((dir) => {
+  const home = join(dir, 'home'), managed = join(dir, 'managed');
+  mkdirSync(home);
+  mkdirSync(managed);
+  writeFileSync(join(managed, 'managed.md'), 'x\n');
+  try { symlinkSync(join(managed, 'managed.md'), join(home, 'copilot-instructions.md')); } catch (e) {
+    if (e.code === 'EPERM') { t.skip('symlinks are not permitted'); return; }
+    throw e;
+  }
+  writeFileSync(join(managed, 'rules-outbound.txt'), 'zebrafinch\n');
+  const away = start(home, snake(POST));
+  assert.equal(away.status, 0);
+  assert.equal(away.stdout, '');
+  writeFileSync(join(home, 'rules-outbound.txt'), 'zebrafinch\n');
+  const beside = start(home, snake(POST));
+  assert.equal(beside.status, 0);
+  const out = one(beside.stdout);
+  assert.equal(out.permissionDecision, 'deny');
+  assert.equal(out.permissionDecisionReason.includes(join(home, 'rules-outbound.txt')), true);
 }));
 
 test('run applies the Windows reading: $env:X in a path is replaced on win32 only', async () => {

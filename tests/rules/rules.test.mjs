@@ -755,7 +755,7 @@ test('units: CRLF and a byte order mark leave the byte spans of the original', (
   assert.deepEqual(crlf.list.map((u) => `${u.kind}:${u.norm}:${u.a}-${u.b}`), ['item:a b:0-1', 'para:para:3-3']);
   assert.deepEqual(crlf.lines.map((l) => [l.s, l.e]), [[0, 5], [5, 10], [10, 12], [12, 18]]);
   const bom = units(`${BOM}# H\n- x\n`);
-  assert.deepEqual(bom.list.map((u) => u.norm), ['## H'.slice(1), 'x']);
+  assert.deepEqual(bom.list.map((u) => u.norm), ['# H', 'x']);
   assert.equal(bom.lines[0].s, 3);
 });
 
@@ -772,7 +772,9 @@ test('R34: the overlap counts the rules already outside the block, rewrapped or 
   // A current block still reports the copies beside it, but remove counts nothing.
   assert.equal(rich(`${richBlock()}`).overlap, undefined);
   assert.deepEqual(rich(`- one\n\n${richBlock()}`).overlap, { total: 3, n: 1, gate: 0 });
-  assert.equal(rich('- one\n', { remove: true }).overlap, undefined);
+  const removed = rich(`- one\n\n${richBlock()}`, { remove: true });
+  assert.equal(removed.state, 'remove');
+  assert.equal(removed.overlap, undefined);
 });
 
 test('R34: the recommendation is apply, adopt, or decline, and apply for remove', () => {
@@ -1093,8 +1095,13 @@ test('R34: a current block reports the copies and the gate beside it, even when 
 }));
 
 test('R34: decline when the rules already present cover every rule, else apply', sandbox((s) => {
-  put(s.target, `${ruleLines(1)}\nUse a | b\n`);
-  assert.ok(s.run('plan').includes('recommend: apply'));
+  put(s.target, `${ruleLines(1)}\n\nUse a | b\n`);
+  const keep = (out) => out.filter((l) => /^(state|note|change|recommend)/.test(l));
+  assert.deepEqual(keep(s.run('plan')), ['state: absent',
+    'note: 1 of 35 rules already present outside the block; applying duplicates them',
+    'note: adopt leaves this file alone because line 5 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'change: ready',
+    'recommend: apply']);
   put(s.target, `${SHIPPED['core.md']}\nUse a | b\n`);
   assert.ok(s.run('plan').includes('recommend: decline'));
 }));
