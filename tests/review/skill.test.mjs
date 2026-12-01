@@ -64,6 +64,14 @@ test('## Supporting files names first.md, follow-up.md, post.md and scripts/post
   }
 });
 
+test('no file of the skill names a plugin variable, which this host fills in for no session', () => {
+  for (const name of ['SKILL.md', 'first.md', 'follow-up.md', 'post.md']) {
+    const text = readFileSync(new URL(name, SKILL_DIR), 'utf8');
+    assert.ok(!text.includes('CLAUDE_PLUGIN'), `${name} holds CLAUDE_PLUGIN`);
+    assert.ok(!text.includes('${'), `${name} holds a dollar sign and an opening brace`);
+  }
+});
+
 test('posts.mjs and its test are the source files, byte for byte', () => {
   assert.equal(sha(new URL('scripts/posts.mjs', REVIEW)), 'cb204a7e5b65e1596bff85b7b549d041783f55c681ce68ff17c18458e8e9586e');
   assert.equal(sha(new URL('posts.test.mjs', import.meta.url)), '9945b40ced89791ac3c3ee7c078639a3cff972fe71733ba14f76701914a25980');

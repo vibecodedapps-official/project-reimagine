@@ -5,7 +5,7 @@ description: 'Review a pull request someone else wrote, or a pair of them, and e
 
 # review
 
-You review a pull request that someone else wrote, or a pair of them, and end in drafts: comments for the author and a short summary for the person who gates the merge. Findings listed is a successful end. You never commit, push, rebase or edit on the author's branch, a suggested-change commit included, and you write nothing in the work tree of the repository you review. The first reading of the change comes from a reviewing agent or from a gate or audit report; what this skill owns is what comes after it. In a command shown here, a placeholder for a path, such as `<record>` or `<worktree>`, stands for the absolute path in double quotes, written with the separators the session's shell takes, since a folder name may hold a space.
+You review a pull request that someone else wrote, or a pair of them, and end in drafts: comments for the author and a short summary for the person who gates the merge. Findings listed is a successful end. You never commit, push, rebase or edit on the author's branch, a suggested-change commit included, and you write nothing in the work tree of the repository you review. The first reading of the change comes from a reviewing agent or from a gate or audit report; what this skill owns is what comes after it. In a command shown here, a placeholder for a path, such as `<record>` or `<worktree>`, stands for the absolute path in double quotes, written with the separators the session's shell takes and with no separator at its end, since a folder name may hold a space, and Windows PowerShell passes a backslash before a closing quote on to a program as a quote.
 
 ## The request
 
@@ -80,7 +80,7 @@ Each brief to an agent gives the worktree's path, the conventions, and these rul
 
 ## Conventions and dispositions
 
-The team's conventions and precedent override a generic checklist. They come from the reviewed repository's instruction and contribution files read at the base commit (`git <c> show <base sha>:<path>`, never from the head), `REVIEW.md`, `AGENTS.md` and `CLAUDE.md` at the root and in the parent directories of each changed file, `.github/copilot-instructions.md` and the files under `.github/instructions/` and `.claude/rules/` among them, from the files the request names, and from what the session's context holds, and each brief carries them, by path or in full. A sample of the team's review comments sets the register of the drafts.
+The team's conventions and precedent override a generic checklist. They come from the reviewed repository's instruction and contribution files read at the base commit (`git <c> show <base sha>:<path>`, never from the head), `REVIEW.md`, `AGENTS.md` and `CLAUDE.md` at the root and in the parent directories of each changed file, `.claude/CLAUDE.md`, `.github/copilot-instructions.md` and the files under `.github/instructions/` and `.claude/rules/` among them, from the files the request names, and from what the session's context holds, and each brief carries them, by path or in full. A sample of the team's review comments sets the register of the drafts.
 
 Every point ends with a disposition and its reason: `post`, `note` (kept in `notes.md`) or `drop`. Severity comes from what breaks and for whom, never from how many readers raised the point.
 
