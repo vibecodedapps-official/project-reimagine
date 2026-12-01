@@ -1,6 +1,6 @@
 # Architecture
 
-The decisions are in decisions.md and the hand-run checks in acceptance.md. The spikes of decision 4 ran on 2026-11-30 and their results are in acceptance.md. Two pieces are built: the outbound check of `rules` as a hook, in `plugins/rules`, which rests on the Hooks section and on Plugins and catalogs, and the plugin `review`, as decision 7 says. There is still no design for the rest of the port, so this document holds only the host facts a design rests on.
+The decisions are in decisions.md and the hand-run checks in acceptance.md. The spikes of decision 4 ran on 2026-11-30 and their results are in acceptance.md. Two plugins are built, and the catalog lists both. `rules`, in `plugins/rules`, is the whole plugin as decision 8 says: the house rules block and its script, the outbound check as a hook, the notice at session start, the skills and the chat block. It rests on the Instructions, Hooks, Skills, Agents and models, and Plugins and catalogs sections, and no run has shown what its parts beyond the outbound check do on this host (acceptance item 8, not yet run). `review` is as decision 7 says. There is still no design for the rest of the port, so this document holds only the host facts the built plugins and a design rest on.
 
 ## Host facts the design rests on
 
