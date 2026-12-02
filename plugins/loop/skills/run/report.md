@@ -1,0 +1,144 @@
+# The report
+
+Read this file at every terminal state (`done`, `plan-only`, `prepared`, `blocked`, `stopped`), after `handoff.md` when the run has its own commit and before you print the report.
+
+Fill every section from `run.md` (and from `inputs.md`, `plan.md` and `steps.json` where a section names them), never from memory. An empty section says `none`; you never drop a section.
+
+Where the report goes:
+
+- Before Step 0.5 the report is printed only. The tree may be dirty and `.reimagine/` may not be excluded yet, so you write nothing. The report names the preflight item that failed and the fix.
+- From Step 0.5 on, write the report to `report.md` in the record, rewriting the file at every terminal state, and print the same text.
+
+Where a caller shows only the last message of a run, the header alone must let a reader find the record: the record path, the terminal state and the pull request link are in the header, not only in the sections.
+
+## Template
+
+```
+# loop report
+
+- Run number: <n>
+- Branch: <branch name | none created (a run would use <name>)>
+- Record: <absolute path of the record directory>
+- Terminal state: <done | plan-only | prepared | blocked | stopped>
+- Host: <github | other (<hostname>)>
+- Run budget: <minutes> (<request | .reimagine.json | default | session instruction>)
+- Base commit: <sha | none>
+- Merge-base: <sha | none>
+- Worktree: <absolute path; remove with `git -C "<primary>" worktree remove <path>` | none>
+- Repositories: <primary: <absolute path>, base <remote>/<branch>, pull request <link | none>; also edit <absolute path>, base <remote>/<branch>, pull request <link | none>; ...>
+- Pull request: <link per repository | none; for a continued branch, the pull request commented on>
+- CI state: <green | not applicable (<reason>) | pending | failed | not reached>
+- Handoff: <absolute path of handoff.md | not written: <reason>>
+- Gate: </gate PR <n> | /gate this branch> (the command needs the gate plugin) | not suggested>
+- Audit: <absolute path of audit-manifest.json; the port's audit is not built yet | absolute path of audit-manifest.json; the port's audit is not built yet, after the gate | not suggested>
+
+## Attended or unattended
+
+## Risk
+
+## What changed
+
+## Decisions
+
+## Findings rejected and why
+
+## Checks
+
+## Open items
+
+## Decisions for you
+
+## Blocked, stopped or prepared
+
+## Log
+```
+
+## Header
+
+- Branch: when no branch was created (preflight failed, `plan-only`, or `stopped` before a branch), write `none created (a run would use <name>)` with the predicted or given name.
+- Run budget: the minutes in force and their source, in the order of precedence: request ("budget <n> minutes"), `.reimagine.json` `timeouts.run`, session instruction, else the default (240).
+- Worktree: the path of the detached worktree with its `git -C "<primary>" worktree remove <path>` line, `<primary>` being the primary's absolute path, or `none`. The handoff names the worktree as the repository, so the worktree stays until the audit has run.
+- Repositories: the primary first, then each "also edit" path in request order, each with its base and its pull request.
+- Pull request: a link per repository, or `none`. On a continued branch, name the pull request the run commented on.
+- CI state: `green`, `not applicable (<reason>)`, `pending`, `failed`, or `not reached` when Step 7.3 never ran.
+- Handoff: the absolute path when `handoff.md` was written, else `not written: <reason>`, for example `not written: no commit from this run`.
+- Gate: when the handoff was written and the change has 500 or more changed lines (added plus deleted, from `git -C "<checkout>" diff --numstat <merge-base>...HEAD` in each repository, summed), write `/gate PR <n>` with the pull request this run opened or continued, or `/gate this branch` when no pull request exists, and add the note that the command needs the gate plugin. Otherwise write `not suggested`.
+- Audit: when the handoff was written and the work spans more than one repository or more than one ticket, name the absolute manifest path and say the port's audit is not built yet. When only the line count of the Gate line called for a review, add `after the gate` to the line, so the audit would run on the converged pull request. Otherwise write `not suggested`.
+
+## Sections
+
+### Attended or unattended
+
+State the mode: attended when any action prompted, else unattended. List the prompts the Step 0.1 permission statement predicted and Step 0.6 saw, each with how it was answered; the prompts predicted and not seen; the prompts seen and not predicted. For each question the run asked, give the wait from question to reply (question waits are outside the run budget).
+
+### Risk
+
+- The floor trigger that applied, or `none`. When an edit touched a sensitive area and did not trigger the floor, say why (an incidental edit).
+- The effort hint, the effort in force for reviewers, and the final reviewer's effort (`risk.md`).
+- Every launch made again without a field, or with no model named after a tool error, with its role, the field and the reason.
+- The `.reimagine.json` `models` in force, and the values the run reported and ignored.
+
+### What changed
+
+Per input: the completion status (`complete`, `partial`, `blocked` or `not started`); the changes made; each acceptance criterion with its evidence; the drift corrections.
+
+### Decisions
+
+Each decision: the choice, the reason, and who decided: `user`, `plan confirmation`, `review` or `run`. Then the Step 5 pass and each CI repair pass, of the final reviewer, with its effort, its patch file, and its result. An agent's report is never cited as approval.
+
+### Findings rejected and why
+
+Each rejected finding with its source (a plan review round, the Step 5 pass or a CI repair pass) and the reason for the rejection.
+
+### Checks
+
+- Run: the command, its source (`.reimagine.json`, a manifest, a CI job) and the result.
+- Not run: the exact command, the directory and the reason. A not-run check always has its command.
+- Deferred to CI: the check with its job name.
+- Failing at baseline: the evidence (test names, not counts) and whether it still fails. A baseline match carries that evidence.
+- Write `denied` only for a refused permission.
+
+### Open items
+
+Each open item with what became of it: settled, with its evidence, or where it was already resolved; filed, with the ticket link, new or existing, and whether its record was attached, or that it was not attached and why; a draft, on any run, with its files and the command that files it; or put to the user; on a run that ended `blocked` or `stopped` before `tickets.md` was read, open, with its description and why it is owed, for a later run on the branch to settle. Then the notes: deferred findings that are not open items, with their reasons (`tickets.md`).
+
+### Decisions for you
+
+Each decision in full: the assumption every option shares, each option, the recommendation first, and what would overturn it; or `none`.
+
+### Blocked, stopped or prepared
+
+For `done`, write `none`. For `plan-only`, write `not run` and give the absolute path of `plan.md`.
+
+For `blocked`, `stopped` and `prepared`:
+
+- What is blocked, or the question with both positions.
+- The steps not done.
+- Where the work is: the local branch, the pull request link, and each repository's HEAD before preflight switched it.
+- What would unblock it, with the rerun text for a repository gate ("also edit <path>").
+- A budget that expired, with its value and the step it expired in.
+- What was already pushed.
+
+For `prepared`, also give the branch, the commit state, each draft ticket with the command or tool that files it (the Open items section), the instruction to add each filed ticket to the body's Follow-ups before publishing, and the exact commands in order:
+
+1. `git -C "<checkout>" add <paths>`
+2. `git -C "<checkout>" commit -F <record>/commit-<k>.txt`, with the message written to that file with the file tool first (`<k>` as `record.md`, Files, says)
+3. `git -C "<checkout>" push -u <remote> <branch>`
+4. `gh pr create --title "<title>" --body-file <absolute path of the body file> --base <base>`, with `--head <branch>` on a continued branch; for a continued branch with one open pull request, `gh pr comment <pr> --body-file <absolute path>` instead, preceded by `gh pr edit <pr> --body-file <absolute path of the body file>` when this loop opened that pull request; each `gh` command runs in the checkout (change to it in the same shell call, in the shell's own form, so that nothing runs when the change fails), and a title holds no backtick, `$` or double quote; on a non-GitHub host, in place of a `gh` command, the title, the source and the target branch, the absolute path of the body file to paste as the pull request's description, the absolute path of the `comment-<n>.md` file to post as its first comment when there is one (with several repositories, each file with the repository it goes with), and the note that the pull request opens, and its work items are linked, with that host's own tooling.
+
+For a `blocked` run that left slice edits uncommitted in the tree, as after a block in Step 4, also give the exact commands, in the form of `prepared`: `git -C "<checkout>" add <paths>` with the paths of each slice whose `status` in `steps.json` is `complete`, one line per slice; `git -C "<checkout>" commit -F <record>/commit-<k>.txt`; and `git -C "<checkout>" push <remote> <branch>` when the branch exists on the remote, since the rerun's Step 0.2 stops on a local branch ahead of its remote. Say that a rerun then finds those slices committed by their files (`record.md`, An existing record, item 6) and builds nothing again for them, except in two cases in which it reads a committed slice as open and builds it again: a path whose blob was committed with CRLF endings in a checkout that converts line endings, when the rerun's checkout is not on the branch at its tip, and a record whose `files` the source's loop wrote, as it hashes the bytes, where the commit converted the line endings. Each other slice whose edits are in the tree is named as not done with its paths, which are left out of the commands; say that the rerun's Step 0.3 stops on them until they are committed, restored or moved out of the tree, and then builds the slice again, since its partial edits would otherwise count as committed. With several repositories, give the set per repository, with that repository's checkout as `<checkout>`.
+
+### Log
+
+The implementer per slice and the model its launch named, or that it named none; the rounds used in Steps 3 and 4, and the Step 5 passes; the CI repair cycles; the elapsed time against the run budget, without the question waits. Copy times from the time recorded in `run.md` (SKILL.md, The time); compute nothing from memory.
+
+## Rules
+
+- The report has exactly one terminal state, one of the five.
+- Name every launch made again without a field. Give each rejected finding with its reason. Give each baseline match with its evidence.
+- For `plan-only`, the What changed, Checks and Blocked sections say `not run`, and the plan path is given.
+- For `blocked` and `stopped`, nothing is published after the state.
+- The report may name models, agents and tools, because it stays in the record. Nothing is posted from it.
+- With `commit: true`, `record.md`, Commit snapshot, says which sections the committed form keeps.
+
+Return to Final report handling in SKILL.md.
