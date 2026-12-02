@@ -77,7 +77,7 @@ Read `ci-watch.md` and carry out its items 1 to 4 for the pull request, starting
 **Item 5, repair.** A red result (a required check, a required workflow, a deferred check or an applicable workflow that finished and did not pass) is repaired in a cycle:
 
 1. Read the failure from the failing run's log with `gh run view <run-id> --log-failed`, in its own shell call.
-2. Fix it with a fresh implementer, given the failure output, the files of the slice that owns the failing code and that slice's current diff, after a snapshot, as Step 5.1 fixes a regression.
+2. Fix it with a fresh implementer, given the failure output, the files of the slice that owns the failing code and that slice's current diff as a fix brief (`steps/4-build.md`, Implementer brief), after a snapshot, as Step 5.1 fixes a regression.
 3. Re-enter Step 5 for one more pass of the final reviewer over the whole diff from the merge-base, at the final reviewer's effort (`risk.md`), with its triage and fix batch (5.2 to 5.5), then run Step 6 in full once. An open item the pass adds goes through `tickets.md` as in 7.2. On a pull request this loop opened, update its body once, when 7.3 ends without a block, if a repair cycle pushed a commit that makes the body untrue of the new head or its pass filed a ticket: write it again as 7.2 does and run `gh pr edit <pr> --body-file <absolute path>`. Otherwise the report names the ticket.
 4. Commit the repair under the rules of 7.1 (its message through `commit-<k>.txt` too), judge the deploy as 7.2 says, since a repair can change what the push deploys, read the remote head as 7.2 says (it must equal the last pushed sha), push, and take the time (SKILL.md, The time) and the new sha.
 5. Return to `ci-watch.md` item 1 for the new head.

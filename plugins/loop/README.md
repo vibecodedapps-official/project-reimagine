@@ -27,12 +27,12 @@ These are the documented forms. No install of `loop` from this catalog was run.
 
 ## Use
 
-Say it in plain words, or type `/loop:run` followed by the same words. `/loop:run` is the form the host listed for the source's skill (`docs/acceptance.md`, items 1 (b) and 3); the port's own listing was not run.
+Say it in plain words, or type `/loop:run` in the Agents window followed by the same words. `/loop:run` is the form the host listed for the source's skill there (`docs/acceptance.md`, items 1 (b) and 3); the port's own listing was not run. In Copilot CLI the documentation gives the skill as `/loop/run`, which no run has shown.
 
 - `reimagine loop #12 and #15`
 - `run the loop on AB#4567, plan only`
 
-The bare `/loop` may be the host's own schedule command and not this skill: the runtime's command table holds a `loop` beside `every`, a command that schedules a prompt, behind a feature flag (read from the installed runtime, not run). The skill is `/loop:run`. No run has shown which one a bare `/loop` reaches. There are no flags; a word starting with `--` is read as prose. The skill prints how it read your request before it does anything.
+The bare `/loop` may be the host's own schedule command and not this skill: the runtime's command table holds a `loop` beside `every`, a command that schedules a prompt, behind a feature flag (read from the installed runtime, not run). The skill is `/loop:run`. No run has shown which one a bare `/loop` reaches. There are no flags; a word starting with `--` is read as prose. The skill echoes your request, reads the ticket ids it names, then prints how it read your request before it does anything else.
 
 Phrases the loop recognizes:
 
@@ -72,7 +72,7 @@ Invoking the loop by name approves, for that run only: creating a branch, commit
 
 These always ask: a force push, `--no-verify`, a merge, anything that deploys, a change to repository settings, and any other new issue. A permission you deny is final; the loop does not retry it or work around it.
 
-Nothing is pre-approved. Under Manual permissions a run asks at each reading of the time, each `gh` read, each write of a record file where the host asks for it, the commit, the push and the pull request. A CI watch asks about eight times at every poll, about 700 times over a watch that lasts the whole 45 minute `ci` budget. A permission level that approves shell reads has none of the read prompts, the time and the watch's polls included. The statement is judged from the permission level the session states (`docs/decisions.md`, decisions 9 and 10).
+Nothing is pre-approved. Under Manual permissions a run asks at each reading of the time, each `gh` read, each write of a record file where the host asks for it, each `git` command, each check, each dependency install, each agent launch, the commit, the push and the pull request, and at whatever else the host's own policy does not approve. A CI watch asks about eight times at every poll, about 700 times over a watch that lasts the whole 45 minute `ci` budget. A permission level that approves shell reads should remove the read prompts, but no run shows that it counts the `node` calls of the time and of the watch's wait as reads, since they run inline code; those may still ask. The statement is judged from the permission level the session states (`docs/decisions.md`, decisions 9 and 10).
 
 ## Open items
 
@@ -92,7 +92,7 @@ When a run makes a commit of its own, it also writes `handoff.md` and `audit-man
 {"bundles":[{"repo":"<absolute path>","pr":"github:<owner>/<repo>#<n>","tickets":["<ticket id>"]},{"repo":"<absolute path>","branch":"<branch>","base":"<remote>/<base branch>","tickets":["<ticket id>"]}],"claims":["<absolute path of handoff.md>"],"reviews":{"level":"<level>","fixed":[{"file":"<repository-relative path>","summary":"<one line>"}],"deferred":[{"file":"<repository-relative path>","summary":"<one line>"}],"rejected":[{"file":"<repository-relative path>","summary":"<one line>"}]}}
 ```
 
-The gate writes its verdict into a top-level `gate` key of that file. A later loop run on the same record writes the manifest whole and drops that key, as the source's loop does.
+The gate writes its verdict into a top-level `gate` key of that file. A later loop run on the same record that makes a commit of its own writes the manifest whole and drops that key, as the source's loop does.
 
 When the change has 500 or more changed lines, the report suggests `/gate PR <n>` on the pull request first, which needs the port's `gate` plugin.
 

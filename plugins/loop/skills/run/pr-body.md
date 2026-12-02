@@ -27,7 +27,7 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 <one line per ticket>
 ```
 
-A line is in the body only when its reader would review or merge the change differently for it. The rest has another home and is not repeated here: a design choice and the option it rejected, in the message of the commit that makes it (`steps/7-publish.md`, 7.1) and in the report's Decisions, or, on a run that ends `prepared` and so writes no commit message, as one clause of that input's What changed line; ticket text the code had made wrong, in `inputs.md`; a check someone must still run, in its ticket, which Follow-ups names (`tickets.md`); every other check, in the report's Checks; a note, in the report alone (`tickets.md`).
+A line is in the body only when its reader would review or merge the change differently for it. The rest has another home and is not repeated here: a design choice and the option it rejected, in the message of the commit that makes it (`steps/7-publish.md`, 7.1), which on a run that ends `prepared` is the message written to `commit-<k>.txt` for the user's commit, and in the report's Decisions; ticket text the code had made wrong, in `inputs.md`; a check someone must still run, in its ticket, which Follow-ups names (`tickets.md`); every other check, in the report's Checks; a note, in the report alone (`tickets.md`).
 
 `## Follow-ups` holds one line per ticket, from the latest `new` or `existing` `- ticket` line of `run.md` for it across every run of the record; items that share a ticket share its line. An item settled, put to the user or not yet filed is not listed (`tickets.md`).
 

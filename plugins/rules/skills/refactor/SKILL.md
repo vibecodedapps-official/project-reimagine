@@ -60,6 +60,6 @@ On a yes, write one file per bundle in that directory. Name each ticket file `re
 
 A ticket is Markdown and self-contained, so the loop needs nothing else. It holds the bundle's goal; each finding with its location, the quoted rule, what the code does and the change; the done condition; the release it needs, when the bundle names one; and the repository's checks by command, taken from its instruction files or manifest.
 
-Then print, one per bundle, the line `reimagine loop <absolute path of the ticket file>, thorough`. The port's loop is `plugins/loop`, in the catalog; no session has run it. Say to run one bundle at a time, each on its own new branch, never continuing a branch that merged.
+Then print, one per bundle, the line `reimagine loop <absolute path of the ticket file>, thorough`. After the lines, say once that they need the `loop` plugin installed, which the catalog that lists this plugin also lists. Say to run one bundle at a time, each on its own new branch, never continuing a branch that merged.
 
 Write nothing else. Never run the loop. Never write an instruction file.
