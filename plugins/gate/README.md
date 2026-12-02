@@ -113,7 +113,7 @@ The folder is the one the source's gate uses in the same repository, so a branch
 
 ## The manifest
 
-When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. The report names the manifest; the port's audit is not built yet.
+When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. The report suggests `/audit:run` on it, which needs the audit plugin.
 
 ## What differs from the source
 
@@ -124,7 +124,7 @@ When the run came from a manifest, that file gains a top-level `gate` key with t
 - The instruction files read are the host's: `copilot-instructions.md` and `instructions/**/*.instructions.md` in the folder `COPILOT_HOME` names, else `~/.copilot`, and the repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`.
 - The skill has no `allowed-tools` key. The permission statement is judged from the permission level the session states, and nothing is pre-approved.
 - A check waits the lesser of the check budget and the longest wait the shell tool takes, and is read again until it ends or the budget is spent.
-- The report has no line on the interactive review level, names the manifest in its Audit line, and carries no usage-limit wording.
+- The report has no line on the interactive review level and carries no usage-limit wording.
 
 The plugin keeps the source's name, `gate`, so the source's `gate` is uninstalled before this one is installed in the same profile. A profile with both would list `/gate` for either, a prediction no run has shown. `docs/decisions.md`, decision 9, gives the reason for each.
 

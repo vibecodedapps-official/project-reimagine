@@ -1,5 +1,7 @@
 // The thirty files of the source's audit plugin that are copies, at revision bb5d125ba0dbf7e722be296895c16214fa60a5d9 of
-// the source, pinned by sha256, and the folders that hold them and nothing else.
+// the source, pinned by sha256, and the folders that hold them and the port's own files and nothing else. The port's own
+// are the scripts export.sh, forge.sh, forms.sh and stage.sh, their suites of the same names, and skill.test.mjs;
+// copies.test.mjs and sh.test.mjs are the source's, edited for the port; every other file of the two lists is a copy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -42,6 +44,9 @@ const COPIES = [
 
 const SCRIPTS = [
   'collisions.sh',
+  'export.sh',
+  'forge.sh',
+  'forms.sh',
   'handoff.sh',
   'ledger.sh',
   'live.sh',
@@ -51,6 +56,7 @@ const SCRIPTS = [
   'report.sh',
   'revert-tests.sh',
   'run-copies.sh',
+  'stage.sh',
   'work-items.sh',
   'working-tree.sh',
 ];
@@ -58,12 +64,15 @@ const SCRIPTS = [
 const TESTS = [
   'collisions.sh',
   'copies.test.mjs',
+  'export.sh',
   'fixture/build.sh',
   'fixture/expected.md',
   'fixture/ground-truth-cases.md',
   'fixture/ground-truth.sh',
   'fixture/lib/corpus.awk',
   'fixture/verify.sh',
+  'forge.sh',
+  'forms.sh',
   'handoff.sh',
   'ledger.sh',
   'live.sh',
@@ -74,6 +83,8 @@ const TESTS = [
   'revert-tests.sh',
   'run-copies.sh',
   'sh.test.mjs',
+  'skill.test.mjs',
+  'stage.sh',
   'work-items.sh',
   'working-tree.sh',
 ];
@@ -88,7 +99,7 @@ test('each copy has the bytes of the source', () => {
   }
 });
 
-test('the folders hold the copies and nothing else', () => {
+test('the folders hold the copies and the port\'s own files, and nothing else', () => {
   assert.deepEqual(filesUnder(new URL('plugins/audit/scripts/', REPO)).sort(), SCRIPTS);
   assert.deepEqual(filesUnder(new URL('tests/audit/', REPO)).sort(), TESTS);
 });

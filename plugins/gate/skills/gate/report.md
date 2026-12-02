@@ -21,7 +21,7 @@ The report may name models, agents and tools, because it stays in the record.
 - Run budget: <minutes> (<request | .reimagine.json | session instruction | default>); elapsed <minutes>
 - Passes: <n> at <level> (<rule>), ... | none
 - Engine: stand-in
-- Audit: <absolute path of the manifest>; the port's audit is not built yet | not suggested (<reason>)
+- Audit: /audit:run "<absolute path of the manifest>" (the command needs the audit plugin) | not suggested (<reason>)
 
 ## Findings
 
@@ -42,7 +42,7 @@ The report may name models, agents and tools, because it stays in the record.
 - Run budget gives the minutes and their source as the reading block did. Elapsed is from the run's `started` to its `ended`, with the waits for an answer left out.
 - Passes gives each pass of the run in order. The rule is the `rule` of the pass's own `next`, with `, capped <cap>` after it when the `next` is capped. A pass with no `next` shows its `status` instead.
 - Engine is `stand-in`, the port's one reviewer.
-- Audit names the manifest Step 4 wrote or updated, and says the port's audit is not built yet. With no record it reads `not suggested (no record written)`.
+- Audit names the manifest Step 4 wrote or updated. With no record it reads `not suggested (no record written)`.
 
 ## Sections
 
