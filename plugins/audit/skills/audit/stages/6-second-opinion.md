@@ -140,7 +140,8 @@ from 2, `ledger/mandatory.txt`, and `ledger/6.md`.
      that asks to restore a dropped finding starts `restore requested`, the only phrase
      that asks the late adversary for a verdict. A carried id with a position gets its
      section like any other.
-   - `## Additions`: each `### X<n>: <title>` block from `second-opinion/response.md`,
+   - `## Additions`: write this heading line yourself, ending with a newline, through the
+     fragment and append above; then each `### X<n>: <title>` block from `second-opinion/response.md`,
      with `- origin: second-opinion`, copied by `sh "<scripts>/stage.sh" additions "<run dir>"` (from the heading to the next
      `## ` or `### ` line, or a line that is exactly `runs:`, `consumed:`, `opened:` or
      `status: complete`), never retyped. Their numbers are the

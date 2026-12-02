@@ -48,8 +48,9 @@ and the scope's questions.
 3. Read every file of the chunk in full; never sample. List the skipped binary files as the
    chunk file gives them.
 4. A chunk entry `<path> bytes <start>-<end>` (0-based, end exclusive) is a byte range of
-   one large file. Read it in slices, one slice per call, since a tool result is cut near
-   30,000 characters, and never with a range of lines of the read tool: a range marked
+   one large file. Read it in slices, one slice per call, since a tool result is cut (near
+   30,000 characters on the source's host; this host's limit is not shown), and never with a
+   range of lines of the read tool: a range marked
    `line split` holds part of one line. Let `<src>` be `"<repo>" <sha> "<path>"`
    in a directly read tree, or `"<export path>/<path>"` in an export: the last arguments of
    `forms.sh window` and `forms.sh slice`.
