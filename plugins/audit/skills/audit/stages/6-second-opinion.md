@@ -114,6 +114,9 @@ from 2, `ledger/mandatory.txt`, and `ledger/6.md`.
    still run to the end and are checked as above.
 
 5. **Write `ledger/6.md` once,** when every batch has finished, from the answer files.
+   Every part below is appended, so a `ledger/6.md` that is already there, as after a stage 6 that stopped part way
+   and runs again, is removed first with `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/ledger/6.md"`;
+   with no such file the command does nothing.
    First run `sh "<scripts>/forms.sh" run file "<run dir>/tmp/missing.txt" ledger missing "<run dir>"` once more; that file is the
    stage-end list of mandatory ids without a position. Each part sits under its own `## ` heading, so that a position section, which runs to
    the next `## ` line, never takes in another part. A part the session composes is written with the file tool, ending with a newline, to
