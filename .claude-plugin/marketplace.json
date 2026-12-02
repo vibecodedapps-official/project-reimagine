@@ -3,7 +3,7 @@
   "owner": { "name": "vibecodedapps.net" },
   "metadata": {
     "version": "0.1.0",
-    "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote, the house rules with an outbound check, a gate that runs review passes over your own pull request and fixes what they find, and a loop that plans, builds, reviews and publishes a bundle of tickets as one pull request per repository."
+    "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote, the house rules with an outbound check, a gate that runs review passes over your own pull request and fixes what they find, a loop that plans, builds, reviews and publishes a bundle of tickets as one pull request per repository, and an audit that challenges a finished bundle of pull requests against its tickets and stops at a report."
   },
   "plugins": [
     {
@@ -28,6 +28,12 @@
       "name": "loop",
       "source": "./plugins/loop",
       "description": "The port of reimagine-engine's loop plugin to the Copilot harness: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.",
+      "version": "0.1.0"
+    },
+    {
+      "name": "audit",
+      "source": "./plugins/audit",
+      "description": "The port of reimagine-engine's audit plugin to the Copilot harness: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.",
       "version": "0.1.0"
     }
   ]

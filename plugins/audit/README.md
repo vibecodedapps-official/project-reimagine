@@ -1,0 +1,232 @@
+# audit
+
+Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
+
+The port of reimagine-engine's `audit` plugin 0.1.36 to the Copilot harness. No session has run this port. The hand run is item 11 of `docs/acceptance.md` in the port's repository, not yet run.
+
+## Install
+
+Uninstall the source's `audit` first, since the plugin keeps the source's name.
+
+In the Agents window, add the marketplace `vibecodedapps-official/project-reimagine` in the Agent Customizations editor and install `audit`.
+
+In Copilot CLI or a Copilot session:
+
+```
+/plugin marketplace add vibecodedapps-official/project-reimagine
+/plugin install audit@project-reimagine
+```
+
+These are the documented forms. No install of `audit` from this catalog was run.
+
+## Requirements
+
+- `node` on the PATH, which the audit uses to read the time, and `git`.
+- A POSIX `sh` with `awk`, which the audit's scripts run on. On Windows, Git for Windows'.
+- On Windows, Git for Windows. The script that runs a bundle's tests also calls Windows PowerShell, which Windows includes.
+- `jq` for four parts: reading a GitHub pull request, the live checks, the validation of `work-items.jsonl`, and the check for collisions with open pull requests. On Windows, `winget install jqlang.jq`; on macOS, `brew install jq`, or the `/usr/bin/jq` that macOS 15 and later ship.
+
+Without `jq`, a GitHub pull request cannot be read, so give a `file:` export of it instead. The live checks, the validation of `work-items.jsonl` and the collision check are skipped, and everything else runs. Stage 1 says what it will skip.
+
+## Use
+
+Say it in plain words:
+
+- `reimagine audit PR 123 and 124 in app, tickets AB#4567 and AB#4580`
+- `reimagine audit ./audit-manifest.json`
+- `/audit:run` or `/audit` followed by the same words
+
+Inputs in the request:
+
+- `PR <n>`, `#<n>`, or a pull request URL.
+- `in <path>`: the repository. The default is the session's repository.
+- `branch <b> against <base>`: audit a branch instead of a pull request.
+- `tickets <id>, <id>`: the tickets the work answers to.
+- `file:<path>`: an exported ticket or pull request (see below).
+- A path ending in `.json`: the manifest. The loop's handoff writes this file.
+
+Phrases the audit recognizes:
+
+- `effort low`, `effort medium`, `effort high`, or the tier word alone as its own phrase: sets the tier.
+- `budget <n> minutes`: a soft time budget for this invocation.
+- `<role> on <model>`: run a role on a model, for example `auditor on <model id>`, where `<model id>` is a model id as the host lists it. Roles are digester, mapper, auditor, adversary, merger and second opinion. A role with no model named runs at the session's model, and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
+
+Everything else goes in the manifest.
+
+Before it does anything else, the audit prints what it read: bundles, references, sources of truth, claims files, effort, budget, model overrides, and how each ticket was found. Then it asks you to pause background fetch, for example VS Code `git.autofetch`, since a fetch during the run can stop it. Nothing is pre-approved, since a pattern wide enough to cover git reads would also cover a git option that writes a file or runs a program: every call follows the session's permission level. Under a level that asks, a run is expected to ask before each script it runs, each git read, each `gh` read, each reading of the time, and wherever else the host's own policy does not approve. `git fetch` and every write of `/audit:act` are never pre-approved; the audit asks for each in words first. The audit tells you once, before stage 1, where it may prompt. Its agents hold the host's `edit` tool, so an agent's edit may prompt too: that they edit nothing but files in their own scratch folder and their output file is a rule of the text, not of the host, and the read-only check covers the audited repositories only (see The read-only boundary).
+
+So a run with no one to answer needs a permission mode that lets its commands run. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
+
+Commands, which are skills of the plugin that the host lists under these names:
+
+- `/audit:run <manifest or inputs>`: start a run. It takes no flags.
+- `/audit:resume <run-id> [--from <stage>] [--live <file>]`: continue a run, or rerun from a stage.
+- `/audit:act <run-id> <item-id...> [--per-item]`: commit the approved items.
+- `/audit:handoff [--out <path>] [--verdicts <claims-verdicts.md>] [--memory <dir>]`: write a typed handoff from a build session.
+
+## The manifest
+
+A JSON file. Relative paths in it are relative to the manifest's directory. Every key below is shown; only `bundles` is needed.
+
+```json
+{
+  "bundles": [
+    { "repo": "./app", "pr": "#123", "tickets": ["#40", "file:./exports/AB-4567.md"],
+      "ticket_token": "AB#{n}", "run_once": ["migrations/**"],
+      "test_command": "npm test --", "test_run": ["test/**/*.test.js"],
+      "test_paths": ["test/**"], "test_setup": "npm ci", "test_timeout": 300 },
+    { "repo": "./api", "branch": "feature", "base": "main", "head": "working-tree",
+      "tickets": ["file:./exports/AB-4580.md"] }
+  ],
+  "references": [ { "name": "shared-lib", "path": "./shared-lib", "ref": "main" } ],
+  "sources_of_truth": [ { "rank": 1, "name": "guidelines", "path": "./guidelines", "ref": "main" } ],
+  "claims": ["./session-summary.md"],
+  "scratch": "./app/.scratch",
+  "forge_exports": { "command": "export-tickets --project AB", "exported_at": "2026-10-01T09:00:00Z" },
+  "groups": [ { "name": "accounts", "repo": "./app", "files": ["src/users.js", "migrations/**"] } ],
+  "questions": "./questions.md",
+  "models": { "adversary": "<model id>", "second-opinion": "<model id>" },
+  "budget": 90,
+  "max_agents": 8,
+  "_test": {}
+}
+```
+
+- `bundles`: the work to audit, one entry per repository.
+  - `repo`: the local checkout.
+  - `pr`, or `branch` with `base`: what to audit.
+  - `tickets`: the ticket ids or `file:` exports.
+  - `ticket_token`: how commit messages name an exported ticket; `{n}` stands for its id, or for the number of an `ado:` or `sf:` id.
+  - `run_once`: glob patterns for run-once files, such as database migrations.
+  - `head`: only `working-tree`, which audits the uncommitted state of the checkout.
+  - `test_command`: runs the changed tests with the change reverted. Setting it is your consent to run the repository's own commands.
+  - `test_run`, `test_paths`, `test_setup`, `test_timeout`: the test files to run, the paths that hold test code, a setup command, and seconds per command (default 300).
+- `references`: other repositories to read, each pinned to a ref.
+- `sources_of_truth`: ranked sources that decide what is right. This replaces the default order.
+- `claims`: files that state what the work claims to do, such as a session summary or a handoff.
+- `scratch`: where the run directory goes (see below).
+- `forge_exports`: the command and time that produced the export files. It is recorded and never run.
+- `groups`: review groups by file pattern. This replaces the groups the audit derives from tickets.
+- `questions`: `default`, or a file of `id: question` lines. A line `extends: default` keeps the four default questions.
+- `models`: the model for a role: `digester`, `mapper`, `auditor`, `adversary`, `second-opinion` or `merger`, each a model id as the host lists it. A role with no key runs at the session's model, and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
+- `budget`: a soft budget in minutes.
+- `max_agents`: how many agents are launched in one batch; the next batch is launched when that one has returned. The default is 8.
+- `_test`: fault injection for the plugin's own tests. Leave it out.
+
+An error names the key that is wrong.
+
+### Exported tickets and pull requests
+
+A ticket or pull request on a host without a tool goes in as a `file:` export, in markdown with frontmatter or in JSON. A ticket requires `id`, `url`, `title`, `state` and `description`. A pull request requires `id`, `url`, `title` and `body`. Every export also requires `source`, `exported_by` and `exported_at`. A missing key stops the run before stage 1. An Azure DevOps or Salesforce MCP tool, when present, can read a ticket instead. A ticket export in markdown, its description the text below the frontmatter:
+
+```markdown
+---
+id: APP-1
+url: https://tickets.example.invalid/browse/APP-1
+title: Deactivate users without deleting them
+state: In Progress
+source: file export
+exported_by: export-tickets
+exported_at: 2026-10-01T09:00:00Z
+---
+Deactivation keeps the user's row and sets its status to inactive.
+```
+
+## Effort tiers
+
+The size of the work sets the default tier:
+
+- `low`: one bundle, one ticket, and under 500 changed lines.
+- `medium`: up to three bundles, five tickets, and under 5,000 changed lines.
+- `high`: anything larger.
+
+A phrase such as `effort high` overrides the default. The tier sets the scopes of the first pass, how much the second pass attacks, and whether the late adversary runs.
+
+## Roles and models
+
+| Role | Stage | Model |
+|---|---|---|
+| digester | 2 | the session's model |
+| mapper | 3 | the session's model |
+| auditor | 4 | the session's model |
+| adversary | 5 and 7 | the session's model, fresh context |
+| second opinion | 6 | a fresh adversary, at the session's model unless a model is named for it |
+| merger | 7 | the session's model |
+
+The session model runs the stages, and no role has a default model of its own. The `models` key, or a prose override, sets any role to a model id as the host lists it. Agents are launched in batches of at most `max_agents` and waited for, never in the background, each with its own scratch folder. A failed agent is relaunched by a fixed ladder, and any model swap is named in the report, as is a model the host says it switched an agent to. Where no model is named for the second opinion, the report says that it was not on another model.
+
+## Where the run lives
+
+Each run gets `<scratch>/audit/<run-id>/`, with an id like `2026-10-15-0930-app-123`. Scratch is the first of:
+
+1. the manifest's `scratch` key, which must lie inside the primary repository and be ignored, or inside the main checkout of a linked worktree;
+2. `scratch/`, `tmp/` or `.scratch/`, when present and ignored;
+3. `.reimagine/`, when it is already ignored;
+4. `<data>`, under `runs/`. `<data>` is the folder `project-reimagine/audit` under the folder `COPILOT_HOME` names where the session's shell has that variable, else under `.copilot` in your home folder.
+
+The registry `runs.json` in `<data>` lists every run with its path, primary repository, creation time and state. Apart from the approved fetch and the working-tree objects named under the read-only boundary below, the audit never writes `.git/info/exclude` or any other file of the git directory.
+
+## The read-only boundary
+
+During `/audit:run` and `/audit:resume`, the audit changes nothing in an audited repository: not tracked files, untracked files that are not ignored, the index, branches, tags, stashes, config or remotes. Every bundle, reference and source of truth counts as audited. It writes its run directory and `<data>`. The report discloses the other writes: a fetch you approve updates remote-tracking refs, a `head: working-tree` bundle adds unreferenced objects to the object store, and a `test_command` you set may write outside the audited repositories.
+
+- Agents hold the host's `edit` tool, and nothing in the host stops it. That they edit nothing but files in their own scratch folder and their output file, and run only read-only commands, is a rule of the text, not of the host.
+- A snapshot taken in stage 1, after the fetch and before any other work on the repositories, is checked after every stage. Any change to an audited repository during a run stops it as `blocked`, your own edits included.
+- That check covers the audited repositories only. Nothing checks the run directory, your home folder or another repository.
+- Live data, such as a database query or a production log, enters only from a file you supply with `--live`. The audit never fetches it.
+
+## How a run ends
+
+- `reported`: every applicable stage completed and the report is written.
+- `partial`: a report is written, but a stage failed or the budget ran out. The verdict is `audit incomplete`. Continue with `/audit:resume <run-id>`.
+- `blocked`: no report could be written, or the read-only check failed. Finished stage files stay.
+
+The report gives a verdict of `not ready`, `merge after fixes` or `ready to merge`, the findings by ticket, and the exact `/audit:act` line for the recommended items. Proposed ticket changes go in `work-items.jsonl`, which is never applied.
+
+## Live checks
+
+When a finding needs live data, the report holds a `live <id>` block with the exact query and where to run it. Run it yourself, put the results in a file, and pass it with `/audit:resume <run-id> --live <file>`. The file must match the report's revision and the exact query; a finding result reruns stages 6 to 8.
+
+## Act
+
+`/audit:act <run-id> <item-id...>` commits the items you approve, by id. It first checks that the report is unchanged, that HEAD is the bundle branch, and that the tracked tree is clean; it never stashes, resets, cleans or checks out. It shows commits made since the audit and asks before it goes on. It runs the checks before the first change, makes one commit per ticket and repository (or per item with `--per-item`), shows each staged diff and asks before each commit. It never skips hooks. Act never pushes, and never edits a ticket unless you say so for that item.
+
+A post you ask for, and every drafted ticket or pull request text, is written for its reader: on a ticket, what changed, what happens next and who decides; on a pull request, what its reviewer needs about the code. It holds no audit id, stage, verdict or other term the audit coined, and no model, agent or tool; the evidence and the ids stay in the run directory. It ends with what was and was not committed, whether a force push is owed, and the log path.
+
+## Handoff
+
+`/audit:handoff` writes a typed handoff from a build session, for the audit to read as a claims file. `--out <path>` sets the file, which must be outside every repository or ignored, and is never overwritten. `--verdicts <claims-verdicts.md>` applies the verdicts of a finished audit, but only lines whose file hash and claim text still match; the rest become work to reconcile. `--memory <dir>` lists the memory files that mention a claim the audit found false, and edits nothing.
+
+## Limits
+
+- A path of the plugin folder, of `<data>`, of a run directory or of a repository's root that holds one of `{ } * ? [ ] " '` or `$` or a backtick ends the run `blocked` before any script call, naming the path. So a Windows user folder with an apostrophe in its name cannot run the audit.
+- A repository file whose path holds one of them is read only from a direct working tree, else recorded as not read. When the audit exports a tree, a repository file whose path holds a backslash is listed as not written, and so is one that differs only in case from another file's path, on a filesystem that ignores case.
+- Under a permission level that asks, each helper call, such as a folder made, a move or a count, is its own `sh` call and its own prompt.
+
+## What differs from the source
+
+- The four commands are skills, `/audit:run`, `/audit:resume`, `/audit:act` and `/audit:handoff`, beside the skill `audit`, listed as `/audit`. Each reads `skills/audit/SKILL.md` and follows it.
+- Every agent is launched with the host's tool as `audit:<role>` and waited for, never in the background and never as a general-purpose agent. At most `max_agents` are launched in one message, and the next batch when that one has returned.
+- No role has a default model. A launch names a model only where you or the manifest name a model id as the host lists it. The ladder of a failed agent is a relaunch as launched, then, where a model was named, one with no model named, then the scope fails. A launch the host refuses for its model is made once more without it and recorded as a swap with the reason `host refusal`. The second opinion of stage 6 is a fresh adversary at the session's model unless a model is named for it.
+- The host reports no token counts, so an agent's record holds `tokens` as null and says why; its start, end and duration are the session's own reads of the time.
+- The agents' files give `name`, `description`, `tools` and `include-custom-instructions: true`, and no model. The agents hold the host's `edit` tool, so editing nothing but their scratch folder and their output file is a rule of the text.
+- The plugin data directory is `<data>` under `COPILOT_HOME`, else `~/.copilot`, which an uninstall leaves.
+- Apart from the time read and a repository's own commands, which run as the repository gives them, no command holds a pipe, a redirect, `&&`, a shell variable or program text. Four scripts of the port, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh`, run what the source wrote inline, and the twelve scripts of the source run through `forms.sh run`; the scripts take a path written with backslashes or with forward slashes. No script needs `jq` where the source's step needed none. The time is read with `node -e`, and the files a session or an agent composes are written with the file tool.
+- The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
+- The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the bundle takes the source's stop message.
+- A question is asked in the reply with its answer forms, and silence ends the turn. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
+- The version is 0.1.0, the port's, where the source's is 0.1.36.
+
+No run has shown these on the host: `sh` through the session's shell tool; the separators a session writes in a script call, and that the scripts take either; the frontmatter of the agents' files, `include-custom-instructions` and the tool names; the names and arguments of the four entry skills; `<data>`; an agent batch launched in one message; a model named for a launch, and with it a second opinion on another model; the line that asks you to pause background fetch; a command that outlasts the shell tool's wait and the read of it; the line endings of a file the file tool writes, where a file with CRLF would break the keys file the script that runs a bundle's tests reads; `resume` and `act` in a later session; and work items and live checks.
+
+The plugin keeps the source's name, `audit`, so the source's `audit` is uninstalled before this one is installed in the same profile. A profile with both would list `/audit:run` for either, a prediction no run has shown.
+
+## Uninstall
+
+In the Agents window, the Agent Customizations editor's Uninstall. In Copilot CLI or a Copilot session, `/plugin uninstall audit`. The documentation gives the command the manifest's name alone, so with two installed plugins named `audit` the command does not say which one it removes.
+
+An uninstall leaves `<data>`, and with it the run registry and any runs kept there. Run directories in your repositories stay; delete them if you want them gone.
+
+## License
+
+Apache-2.0. See `LICENSE`.
