@@ -30,7 +30,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 - CI state: <green | not applicable (<reason>) | pending | failed | not reached>
 - Handoff: <absolute path of handoff.md | not written: <reason>>
 - Gate: </gate PR <n> | /gate this branch> (the command needs the gate plugin) | not suggested>
-- Audit: <absolute path of audit-manifest.json; the port's audit is not built yet | absolute path of audit-manifest.json; the port's audit is not built yet, after the gate | not suggested>
+- Audit: </audit:run "<absolute path of audit-manifest.json>" (the command needs the audit plugin) | /audit:run "<absolute path of audit-manifest.json>" after the gate (the command needs the audit plugin) | not suggested>
 
 ## Attended or unattended
 
@@ -63,7 +63,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 - CI state: `green`, `not applicable (<reason>)`, `pending`, `failed`, or `not reached` when Step 7.3 never ran.
 - Handoff: the absolute path when `handoff.md` was written, else `not written: <reason>`, for example `not written: no commit from this run`.
 - Gate: when the handoff was written and the change has 500 or more changed lines (added plus deleted, from `git -C "<checkout>" diff --numstat <merge-base>...HEAD` in each repository, summed), write `/gate PR <n>` with the pull request this run opened or continued, or `/gate this branch` when no pull request exists, and add the note that the command needs the gate plugin. Otherwise write `not suggested`.
-- Audit: when the handoff was written and the work spans more than one repository or more than one ticket, name the absolute manifest path and say the port's audit is not built yet. When only the line count of the Gate line called for a review, add `after the gate` to the line, so the audit would run on the converged pull request. Otherwise write `not suggested`.
+- Audit: when the handoff was written and the work spans more than one repository or more than one ticket, write the `/audit:run` line with the absolute manifest path. When only the line count of the Gate line called for a review, write the same line followed by `after the gate`, so the audit runs on the converged pull request. Add the note that the command needs the audit plugin. Otherwise write `not suggested`.
 
 ## Sections
 

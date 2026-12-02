@@ -25,7 +25,7 @@ The audit reads the verdict from a manifest. This run's value is:
 
   `repo` is the target's root. A branch target has `"branch":"<name>","base":"<base>"` in place of `"pr"`. `tickets` is empty.
 
-Either file is written with the file tool. The report's Audit line names the manifest the run came from, else the one written here, and says the port's audit is not built yet.
+Either file is written with the file tool. The report's Audit line names the manifest the run came from, else the one written here.
 
 ## The report
 

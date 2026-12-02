@@ -4,7 +4,7 @@ Read this file in Final report handling, before the report is filled, when the r
 
 Write `handoff.md` and `audit-manifest.json` in the record. Write them only from the record (`inputs.md`, `plan.md` with its review log, `run.md`, the pull request bodies the run wrote) and from git. A value the record does not hold is written as the format's `none`, `none recorded` or `not recorded`; you never invent an option, a reason, an owner or a check.
 
-A run with no commit of its own writes neither file, and you never commit to make a handoff possible. The loop runs no check of its own on the file: the audit's check script, `handoff.sh check`, validates it when the audit reads it, and the port's audit is not built yet. Both files are rewritten by every run that has a commit of its own. No credential appears in either file; copy from the redacted record only.
+A run with no commit of its own writes neither file, and you never commit to make a handoff possible. The loop runs no check of its own on the file: the audit's `handoff.sh check` validates it when the audit reads it. Both files are rewritten by every run that has a commit of its own. No credential appears in either file; copy from the redacted record only.
 
 ## Parent and links
 
