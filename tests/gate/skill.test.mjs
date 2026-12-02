@@ -254,10 +254,11 @@ test('R301: the change kinds a fix round records are the kinds next.mjs accepts'
 });
 
 test('R301: the rules the skill lists are the rules next.mjs returns', () => {
+  const rules = ['docs-only', 'fix-of-fix', 'nothing-to-fix', 'otherwise', 'wide-fix'];
   const source = readFileSync(join(SCRIPTS, 'next.mjs'), 'utf8');
   const returned = [...new Set([...source.matchAll(/(?:rule: |stop\()'([a-z-]+)'/g)].map((m) => m[1]))];
-  assert.ok(returned.length > 0, 'the scan finds no rule in next.mjs');
-  assert.deepEqual(itemWords(section(read(RULES_FILE), 'Decide').join('\n')).sort(), returned.sort());
+  assert.deepEqual(returned.sort(), rules);
+  assert.deepEqual(itemWords(section(read(RULES_FILE), 'Decide').join('\n')).sort(), rules);
 });
 
 test('R312: the actions Resume lists are the actions resume.mjs returns', () => {
