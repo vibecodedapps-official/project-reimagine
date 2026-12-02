@@ -59,10 +59,10 @@ const hostile = (name) =>
     }
   });
 
-// run-copies.sh and lint.sh read the plugin's text, which is not ported yet; their cases come with it.
+// The source's lint.sh is not ported: its cases moved into stage.sh or check prose that only an agent reads.
 describe('sh suites', { concurrency: Math.max(1, availableParallelism() - 1) }, () => {
-  for (const name of ['readonly', 'revert-tests', 'working-tree', 'live', 'ledger']) suite(name);
+  for (const name of ['readonly', 'revert-tests', 'working-tree', 'live', 'ledger', 'run-copies']) suite(name);
   for (const name of ['ground-truth', 'patterns']) hostile(name);
   for (const name of ['ground-truth', 'solo', 'solo-dirty', 'full', 'tokens', 'patterns', 'review']) fixture(name);
-  for (const name of ['handoff', 'work-items', 'memory', 'collisions', 'report', 'registry']) suite(name);
+  for (const name of ['handoff', 'work-items', 'memory', 'collisions', 'report', 'registry', 'forms', 'forge', 'export', 'stage']) suite(name);
 });
