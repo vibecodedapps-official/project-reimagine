@@ -105,8 +105,9 @@ restate the finding schema or the output contract.
    block of a failed file that cannot be parsed is left out, and `## Failed outputs`
    counts it. The script writes the finding sections; the orchestrator never copies a
    finding by hand.
-   1. Write `ledger/inventory.txt` with the file tool, LF line ends, one record per line, five fields
-      separated by blanks, paths relative to the run directory:
+   1. Make `ledger/` in the run directory with `sh "<scripts>/forms.sh" mkdirs "<run dir>/ledger"`.
+      Write `ledger/inventory.txt` with the file tool, LF line ends, one record per line, five
+      fields separated by blanks, paths relative to the run directory:
 
       ```
       pass1 <scope> <path> <requested model> complete|failed

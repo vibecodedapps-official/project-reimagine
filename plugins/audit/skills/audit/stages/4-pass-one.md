@@ -28,7 +28,9 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
    with no files gets no scope and no agent; the entry records it as "skipped: no files".
    Scope is never merged or dropped to fit `max_agents`; extra work waits in the queue.
 
-3. **Scope files.** Write `scope/<scope>.md` for each scope, holding:
+3. **Scope files.** Make `scope/` in the run directory with
+   `sh "<scripts>/forms.sh" mkdirs "<run dir>/scope"`. Write `scope/<scope>.md` for each scope,
+   holding:
    - the scope id and its role: group, `combined`, `tests`, `hygiene`, `tests-hygiene` or
      `interactions`;
    - the changed files it covers, with their notes from `groups.md`; a specialist scope

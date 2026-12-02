@@ -510,16 +510,18 @@ branch to it in the manifest."
            instead. The call prints one line per entry that is not a plain file:
            `symlink <path> <target>`, `submodule <path> <commit>`, `lfs <path>`, and
            `not-written <n>` for entry n of the listing (a path with a newline or a
-           backslash, with an empty, `.` or `..` component or a leading slash, or, where the
-           destination's filesystem ignores case, one whose path, or a folder of it, differs
-           only in case from an entry already written or from a folder of one, clashes as a
-           file against a folder, or is already there). The brief's Export notes list them.
+           backslash, with an empty, `.` or `..` component or a leading slash, a mode
+           `120000` blob that holds a newline, or, where the destination's filesystem
+           ignores case, one whose path, or a folder of it, differs only in case from an
+           entry already written or from a folder of one, clashes as a file against a
+           folder, or is already there). The brief's Export notes list them.
         4. Mode `100644` is a regular file and `100755` one with the executable bit.
            `120000` is a regular file holding the link target, never followed, listed
-           in the brief. `160000` is a submodule, listed with its commit and not
-           exported. A blob starting `version https://git-lfs.github.com/spec/v1` is
-           written as the pointer file and listed as a pointer, not the object. A path
-           that is not written, the cases of step 3, is listed with its entry number.
+           in the brief, and not written where the target holds a newline. `160000` is
+           a submodule, listed with its commit and not exported. A blob starting
+           `version https://git-lfs.github.com/spec/v1` is written as the pointer file
+           and listed as a pointer, not the object. A path that is not written, the
+           cases of step 3, is listed with its entry number.
         `cat-file` reads objects only, so no checkout filter, driver or attribute runs.
         Never use `git archive` (it honors `export-ignore` and `export-subst`),
         `git checkout-index` (it runs filters), a checkout, a switch or a worktree.
