@@ -11,8 +11,8 @@ test('the catalog is named project-reimagine', () => {
   assert.equal(CATALOG.name, 'project-reimagine');
 });
 
-test('the catalog lists the plugins review, rules and gate, in that order', () => {
-  assert.deepEqual(CATALOG.plugins.map((p) => p.name), ['review', 'rules', 'gate']);
+test('the catalog lists the plugins review, rules, gate and loop, in that order', () => {
+  assert.deepEqual(CATALOG.plugins.map((p) => p.name), ['review', 'rules', 'gate', 'loop']);
 });
 
 test('each entry\'s source folder holds a manifest with the entry\'s name and version', () => {
@@ -23,9 +23,9 @@ test('each entry\'s source folder holds a manifest with the entry\'s name and ve
   }
 });
 
-test('the entries are review at ./plugins/review, version 0.1.0, rules at ./plugins/rules, version 0.2.0, and gate at ./plugins/gate, version 0.1.0', () => {
+test('the entries are review at ./plugins/review, version 0.1.0, rules at ./plugins/rules, version 0.2.0, gate at ./plugins/gate, version 0.1.0, and loop at ./plugins/loop, version 0.1.0', () => {
   assert.deepEqual(
     CATALOG.plugins.map((p) => [p.source, p.version]),
-    [['./plugins/review', '0.1.0'], ['./plugins/rules', '0.2.0'], ['./plugins/gate', '0.1.0']],
+    [['./plugins/review', '0.1.0'], ['./plugins/rules', '0.2.0'], ['./plugins/gate', '0.1.0'], ['./plugins/loop', '0.1.0']],
   );
 });
