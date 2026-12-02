@@ -4,7 +4,7 @@ The port of reimagine-engine's `review` plugin to the Copilot harness. Review a 
 
 No session has run this port yet: see `docs/acceptance.md` in the port's repository, item 7.
 
-For your own pull request the source has the gate, which fixes what it finds and pushes on your branch; the port does not hold it yet.
+For your own pull request the port has `gate`, which fixes what it finds and pushes on your branch.
 
 ## Requirements
 
