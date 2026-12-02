@@ -94,7 +94,7 @@ When a run makes a commit of its own, it also writes `handoff.md` and `audit-man
 
 The gate writes its verdict into a top-level `gate` key of that file. A later loop run on the same record that makes a commit of its own writes the manifest whole and drops that key, as the source's loop does.
 
-When the change has 500 or more changed lines, the report suggests `/gate PR <n>` on the pull request first, which needs the port's `gate` plugin.
+When the run wrote the handoff and the change has 500 or more changed lines, the report suggests `/gate PR <n>` on the pull request first, or `/gate this branch` when there is no pull request, which needs the port's `gate` plugin. When the run wrote the handoff and the work spans more than one repository or more than one ticket, the report gives the `/audit:run` line with the manifest's path; when only the line count called for a review, it gives the same line followed by `after the gate`. The line needs the port's `audit` plugin.
 
 ## Configuration
 
@@ -137,7 +137,7 @@ The `gate` key belongs to the gate plugin and is skipped without a report. Any o
 - The instruction files read are the host's: `copilot-instructions.md` and `instructions/**/*.instructions.md` in the folder `COPILOT_HOME` names, else `~/.copilot`, and the repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`. The skill has no `allowed-tools` key. The permission statement is judged from the permission level the session states, an outcome the session cannot determine counts as a prompt, and nothing is pre-approved.
 - After a compaction the session reads the skill again from its base directory, then `record.md`, `steps.json`, this run's section of `run.md` and the files the current step names. The runtime's summary of a compaction keeps the text of the most recent skill and marks an earlier skill's instructions as not retained, and nothing says that a file the session read is kept (read from the installed runtime, not run).
 - Tickets: GitHub through `gh`; Azure DevOps through an MCP tool when one is listed, else `az`; Salesforce through an MCP tool when one is listed. The host names an MCP tool `<server>-<tool>` and may hold tools behind a search tool when many are listed, so "listed" means the session can find the tool. Every Azure DevOps and Salesforce path and the attach of a record to an issue are not verified and not run.
-- The report's gate and audit lines stay `/gate PR <n>`, `/gate this branch` and `/audit:run "<absolute path of audit-manifest.json>"`, which are phrases the port's gate and the port's audit read.
+- The report's gate and audit lines are the source's, `/gate PR <n>`, `/gate this branch` and `/audit:run "<absolute path of audit-manifest.json>"`, the last also followed by `after the gate`; the port's `gate` and `audit` take each.
 
 The plugin keeps the source's name, `loop`, so the source's `loop` is uninstalled before this one is installed in the same profile. A profile with both would list `/loop:run` for either, a prediction no run has shown. `docs/decisions.md`, decision 10, gives the reason for each and what is not verified.
 
@@ -145,7 +145,7 @@ The plugin keeps the source's name, `loop`, so the source's `loop` is uninstalle
 
 In the Agents window, the Agent Customizations editor's Uninstall. In Copilot CLI or a Copilot session, `/plugin uninstall loop`. The documentation gives the command the manifest's name alone, so with two installed plugins named `loop` the command does not say which one it removes.
 
-An uninstall leaves each repository's record under `.reimagine/loop/`, the exclude lines a run added, and the branches, commits, pushes and pull requests of its runs.
+An uninstall leaves each repository's record under `.reimagine/loop/`, the exclude lines a run added, a detached worktree beside the checkout where a run made one, named `<checkout-name>-reimagine-<branch-slug>`, and the branches, commits, pushes and pull requests of its runs. The run's report gives the `git worktree remove` line for the worktree.
 
 ## License
 

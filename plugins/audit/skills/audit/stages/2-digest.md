@@ -18,9 +18,14 @@ document at its sha, never the digest. Agents: one `audit:digester` per chunk.
    `plugin_version`.
 3. **Chunk each corpus.** Every count and boundary below comes from a file on disk through
    `forms.sh count` and `forms.sh window`, never from model output. For each corpus `<source>`:
-   1. List the tracked files with sizes, `git -C "<repo>" ls-tree -r -l --full-tree <sha>`,
-      and the text files, `git -C "<repo>" grep -I -l -e "^" <sha>` (each path comes back as
-      `<sha>:<path>`). A file of the tree with a size above 0 that the second list lacks is
+   1. List the tracked files with sizes into a file,
+      `sh "<scripts>/forms.sh" run file "<run dir>/tmp/<source slug>.files" git -C "<repo>" ls-tree -r -l --full-tree <sha>`,
+      and the text files into another,
+      `sh "<scripts>/forms.sh" run file "<run dir>/tmp/<source slug>.text" git -C "<repo>" grep -I -l -e "^" <sha>` (each path comes back as
+      `<sha>:<path>`), and read both lists from those files with the file tool, a range of lines at a time where a list is long, since a tool result cannot hold a large output. Remove both lists,
+      `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/<source slug>.files"` and
+      `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/<source slug>.text"`, on every exit from this step, a stop or a
+      failure part way included. A file of the tree with a size above 0 that the second list lacks is
       binary: it is skipped and listed. Symlinks, submodules and LFS pointers are listed as
       the brief records them and never chunked.
    2. Walk the text files in path order, directory by directory. A chunk takes whole
