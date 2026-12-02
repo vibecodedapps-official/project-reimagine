@@ -17,6 +17,8 @@ Status: four plugins are built and the repository's catalog, named `project-reim
 - `tests/gate/`: the tests of `plugins/gate`, run with `node --test "tests/gate/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `gate` against its manifest.
 - `plugins/loop/`: the port's `loop` plugin, which plans, builds, reviews and publishes a bundle of tickets as one pull request per repository.
 - `tests/loop/`: the tests of `plugins/loop`, run with `node --test "tests/loop/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `loop` against its manifest.
+- `plugins/audit/scripts/`: the twelve scripts of reimagine-engine's `audit`, unchanged. The plugin's text is not ported yet, so the catalog does not list it and nothing installs it.
+- `tests/audit/`: the suites and fixture of those scripts, unchanged, run with `node --test "tests/audit/*.test.mjs"`. They need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and take about six minutes; on Windows the `sh` of Git for Windows brings `awk`.
 
 ## License
 
