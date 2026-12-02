@@ -8,17 +8,21 @@ import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 const NAMES = { bash: 'Bash', powershell: 'PowerShell' };
+// The host names an MCP tool <server>-<tool>, and outbound.mjs knows one by the prefix mcp__. No other tool seen on the host has a
+// hyphen in its name; one that did would have its input checked as an MCP tool's is.
+const mcpName = (name) => (name.includes('-') && !name.startsWith('mcp__') ? `mcp__${name}` : name);
 
 // The payload outbound.mjs reads: tool_name, tool_input and cwd. The host's camelCase payload is turned into it. On Windows a call the host names Bash is read as PowerShell, an inference from the sessions seen there;
-// the README (What differs from the source) says how a wrong guess fails. A toolArgs that is a JSON string is parsed. Anything else is returned as it came.
+// the README (What differs from the source) says how a wrong guess fails. A toolArgs that is a JSON string is parsed. An MCP tool gets the prefix outbound.mjs reads. Anything else is returned as it came.
 export function normalize(input, platform) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   if (typeof input.toolName === 'string' && input.tool_name === undefined) {
     let args = input.toolArgs;
     if (typeof args === 'string') { try { args = JSON.parse(args); } catch {} }
-    return { tool_name: NAMES[input.toolName] ?? input.toolName, tool_input: args, cwd: input.cwd };
+    return { tool_name: NAMES[input.toolName] ?? mcpName(input.toolName), tool_input: args, cwd: input.cwd };
   }
   if (input.tool_name === 'Bash' && platform === 'win32') return { ...input, tool_name: 'PowerShell' };
+  if (typeof input.tool_name === 'string' && mcpName(input.tool_name) !== input.tool_name) return { ...input, tool_name: mcpName(input.tool_name) };
   return input;
 }
 

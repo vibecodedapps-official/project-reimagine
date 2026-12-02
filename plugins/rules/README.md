@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.62. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a refactor review against the rules, a handoff prompt and a check on drafts written for other people.
 
-Status: no session has run the block, the notice, the skills or an install of 0.2.0 from the catalog. `docs/acceptance.md`, item 8, is that run, and it has not been run. The outbound check ran in the Agents window on 2026-11-30 (item 6), as the plugin's 0.1.0 installed from its folder, with an earlier copy of the source's script than the one here.
+Status: no session has run the block, the notice, the skills or an install of 0.2.0 from the catalog. `docs/acceptance.md`, item 8, is that run, and it has not been run. The outbound check ran in the Agents window on 2026-12-02 (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included.
 
 ## What it installs
 
@@ -33,7 +33,7 @@ In Copilot CLI or a Copilot session:
 /plugin install rules@project-reimagine
 ```
 
-These are the documented forms. The install of 0.2.0 from the catalog was not run, in either place. What was run is the install of the plugin's 0.1.0 from its folder in the Agents window (`docs/acceptance.md`, item 6), and the install of `review` from the catalog in Copilot CLI (item 7 (a)).
+These are the documented forms. The install of 0.2.0 from the catalog was not run, in either place. What was run is the install of the plugin's 0.2.0 from its folder in the Agents window (`docs/acceptance.md`, item 6), and the install of `review` from the catalog in Copilot CLI (item 7 (a)).
 
 The plugin keeps the source's name, `rules`, so uninstall the source's `rules` before you install this one in the same profile. In the Agents window the source's hook, which names its script in `args` beside `command`, denied every shell call (item 1 (d)), and no run shows what a profile does with two plugins of one name.
 
@@ -98,7 +98,7 @@ The entry has no matcher and a timeout of 10 seconds. In the Agents window a `Se
 
 ## Outbound check
 
-A hook runs before each shell call, and before each tool call the host names `mcp__...`, and denies a commit, a push or a forge post whose text holds a string you listed. It is off until the list exists: `rules-outbound.txt` in `$COPILOT_HOME` when that variable is set in the environment the editor starts from, else in `~/.copilot`. In the Agents window the hook's process had that variable and the check found its list there (`docs/acceptance.md`, item 6). Where `copilot-instructions.md` is a link, the list is still read from that folder and not from the folder the link points into. The `rules` skill offers, as its last step, to write the list from the strings you name; it has no starter lines, since what this host's attribution line holds is not recorded. You can also write it yourself. The list belongs to one config folder: a session started under another `COPILOT_HOME` reads the list of that folder, and is not checked until that folder has one.
+A hook runs before each shell call, and before each call of an MCP tool, which the host names `<server>-<tool>`, and denies a commit, a push or a forge post whose text holds a string you listed. It is off until the list exists: `rules-outbound.txt` in `$COPILOT_HOME` when that variable is set in the environment the editor starts from, else in `~/.copilot`. In the Agents window the hook's process had that variable and the check found its list there (`docs/acceptance.md`, item 6). Where `copilot-instructions.md` is a link, the list is still read from that folder and not from the folder the link points into. The `rules` skill offers, as its last step, to write the list from the strings you name; it has no starter lines, since what this host's attribution line holds is not recorded. You can also write it yourself. The list belongs to one config folder: a session started under another `COPILOT_HOME` reads the list of that folder, and is not checked until that folder has one.
 
 - One string per line, matched as a whole word with case ignored. Blank lines and lines that start with `#` are ignored.
 - `allow: <phrase>` takes the phrase out of the text before the search, so a team that tracks `CLAUDE.md` can list `claude` and allow `CLAUDE.md`.
@@ -112,7 +112,7 @@ Where this section says the hook gives a warning, this plugin's hook asks instea
 ### On this host
 
 - A command that names a file through an option such as `--body-file`, where the hook cannot read that file, brings a question, and so does a push whose diff could not be read when the list holds `check: diff`. The source gives a warning there. Under Manual permissions the window showed the hook's question with its reason, and the call ran after a yes (`docs/acceptance.md`, item 6 (c)). In the runs made under Assisted permissions, with `echo ok` alone, the host's own approval answered a hook's question, and under Allow all the call ran with no question.
-- A call of an `mcp__...` tool whose input holds a listed string is denied, whether or not the tool posts anything. While the list file is there and cannot be read, such a call passes with nothing said.
+- A call of an MCP tool whose input holds a listed string is denied, whether or not the tool posts anything. While the list file is there and cannot be read, such a call passes with nothing said.
 - A fault of the entry script, a missing copy of the check, or the host stopping the hook lets the call go on with nothing said.
 
 ### What is read
@@ -190,8 +190,8 @@ With `check: diff`, a command that holds the words `git` and `push` is denied un
 - Calls the host makes itself.
 - A tag's message at a push.
 - A commit another remote already holds.
-- An MCP tool call is checked only if the host names the tool `mcp__...` for this event, which no run has shown. The runtime also has an event of its own for MCP calls, `preMcpToolCall` (read on 2026-11-30 from the runtime installed with Visual Studio Code 1.148.0, the package `@microsoft/copilot-sdk-win32-x64` at 2.0.2-unstable.45286541461.g05667ac, which its sessions report as 1.0.114), which this plugin does not use.
-- Text sent to a shell that is already running is not checked. The runtime has tools for that, `write_bash` and `write_powershell` (read from the same runtime on the same day); the hook's matcher names neither, and no run shows what the host calls them for this event.
+- The host names an MCP tool `<server>-<tool>` for this event, where the source's host names it `mcp__<server>__<tool>`. The hook takes every tool whose name holds a hyphen as an MCP tool and checks every string it is given (`docs/acceptance.md`, item 6, run on 2026-12-02 at Visual Studio Code 1.149.0, whose sessions report the runtime as 1.0.116). A tool that is no MCP tool and has a hyphen in its name is checked the same way; none was seen. A host that named MCP tools another way would leave their calls unchecked. The runtime also has an event of its own for MCP calls, `preMcpToolCall`, whose hook can change only the metadata sent with the call (read on 2026-12-02 from the SDK installed with that editor, package 2.0.3), so this plugin does not use it.
+- Text sent to a shell that is already running is not checked. The runtime has tools for that, `write_bash` and `write_powershell` (read on 2026-11-30 from the runtime installed with Visual Studio Code 1.148.0, which its sessions report as 1.0.114); the hook's matcher names neither, and no run shows what the host calls them for this event.
 - A push is read from the folder the host gives the hook. No run shows that this folder follows a `cd` made by an earlier call. With no folder given, the check reads from the hook's own working directory, which was the installed copy of the plugin in the Agents window (`docs/architecture.md`, Hooks), and says nothing where that is no repository.
 - No run has shown that the host honors the 60 second limit on the hook's entry. If it stops the hook sooner, the call goes on unchecked.
 - Only the Agents window has shown `COPILOT_HOME` in a hook's process. A hook without it reads `~/.copilot`, and with no list there it checks nothing and says nothing.
