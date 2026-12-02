@@ -8,7 +8,7 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 - `audit`: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.
 - `review`: a review of a pull request someone else wrote, ending in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.
 
-Status: the five plugins are on `main` and in the catalog, and no version is tagged. Little of the port has run on the host so far. The outbound check of `rules` ran in the Agents window with an earlier copy of its script, and `review` was installed in Copilot CLI from the catalog in a local folder. No session has run `gate`, `loop`, `audit`, the `review` skill or the rest of `rules`, and no install from the catalog on GitHub was run. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
+Status: the five plugins are on `main` and in the catalog, and no version is tagged. Little of the port has run on the host so far. The outbound check of `rules` ran in the Agents window as it is here, and `review` was installed in Copilot CLI from the catalog in a local folder. No session has run `gate`, `loop`, `audit`, the `review` skill or the rest of `rules`, and no install from the catalog on GitHub was run. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
 
 ## Requirements
 

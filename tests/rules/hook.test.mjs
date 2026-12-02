@@ -44,7 +44,7 @@ test('normalize names a camelCase bash call Bash on linux and on win32', () => {
   assert.deepEqual(normalize(camel('bash', { command: 'echo ok', description: 'd' }), 'win32'), want);
 });
 
-test('normalize keeps the name of any other camelCase tool', () => {
+test('normalize keeps the name of a camelCase tool that has no hyphen', () => {
   assert.deepEqual(normalize(camel('rename_chat', { title: 't' }), 'linux'),
     { tool_name: 'rename_chat', tool_input: { title: 't' }, cwd: '/w' });
 });
@@ -64,9 +64,25 @@ test('normalize reads a snake_case Bash call as PowerShell on win32 only', () =>
   assert.deepEqual(normalize(input, 'darwin'), input);
 });
 
+test('normalize gives a tool the host names server-tool the prefix outbound.mjs reads, in both payloads', () => {
+  const input = { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'echo-echo', tool_input: { text: 'zebrafinch' } };
+  assert.deepEqual(normalize(input, 'win32'),
+    { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'mcp__echo-echo', tool_input: { text: 'zebrafinch' } });
+  assert.deepEqual(normalize(camel('github-mcp-server-search_code', { query: 'q' }), 'linux'),
+    { tool_name: 'mcp__github-mcp-server-search_code', tool_input: { query: 'q' }, cwd: '/w' });
+});
+
+test('normalize keeps the name of a snake_case tool that has no hyphen', () => {
+  const input = { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'tool_search_tool', tool_input: { query: 'q' } };
+  assert.deepEqual(normalize(input, 'win32'),
+    { hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'tool_search_tool', tool_input: { query: 'q' } });
+});
+
 test('normalize returns an MCP payload and a value that is no object as it is', () => {
   const mcp = { tool_name: 'mcp__srv__post', tool_input: { text: 't' }, cwd: '/w' };
   assert.deepEqual(normalize(mcp, 'win32'), { tool_name: 'mcp__srv__post', tool_input: { text: 't' }, cwd: '/w' });
+  assert.deepEqual(normalize({ tool_name: 'mcp__my-srv__post', tool_input: { text: 't' }, cwd: '/w' }, 'win32'),
+    { tool_name: 'mcp__my-srv__post', tool_input: { text: 't' }, cwd: '/w' });
   assert.equal(normalize(null, 'win32'), null);
   assert.equal(normalize('text', 'win32'), 'text');
   assert.deepEqual(normalize([], 'win32'), []);
@@ -108,6 +124,22 @@ test('hook.mjs denies the same post given as a camelCase powershell payload', as
       permissionDecision: 'deny',
       permissionDecisionReason: `rules: "zebrafinch", listed in ${list}, is in the command, which holds "gh" and so is read as a post`,
     });
+  });
+});
+
+// The payload is the one the host sent for a call of the tool echo of the MCP server echo (acceptance item 6, 2026-12-02).
+test('hook.mjs denies an MCP call that holds a listed string, named as the host names it', async () => {
+  await withList((dir, list) => {
+    const mcp = (text) => JSON.stringify({ hook_event_name: 'PreToolUse', session_id: 's1', cwd: '/w', tool_use_id: 'c1', tool_name: 'echo-echo', tool_input: { text } });
+    const r = start(dir, mcp('zebrafinch'));
+    assert.equal(r.status, 0);
+    assert.deepEqual(one(r.stdout), {
+      permissionDecision: 'deny',
+      permissionDecisionReason: `rules: "zebrafinch", listed in ${list}, is in the tool input`,
+    });
+    const quiet = start(dir, mcp('finch'));
+    assert.equal(quiet.status, 0);
+    assert.equal(quiet.stdout, '');
   });
 });
 
@@ -166,7 +198,7 @@ test('hooks.json holds the PreToolUse hook and the SessionStart hook of the desi
     hooks: {
       PreToolUse: [
         {
-          matcher: 'Bash|PowerShell|mcp__.*',
+          matcher: 'Bash|PowerShell|mcp__.*|.+-.+',
           hooks: [{ type: 'command', exec: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hook.mjs'], timeoutSec: 60 }],
         },
       ],
@@ -177,6 +209,13 @@ test('hooks.json holds the PreToolUse hook and the SessionStart hook of the desi
       ],
     },
   });
+});
+
+test('the matcher of the PreToolUse hook takes a shell call and a tool named server-tool, and no other tool', () => {
+  const { matcher } = JSON.parse(readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8')).hooks.PreToolUse[0];
+  const whole = new RegExp(`^(?:${matcher})$`);
+  for (const name of ['Bash', 'PowerShell', 'echo-echo', 'github-mcp-server-search_code', 'mcp__srv__post']) assert.equal(whole.test(name), true, name);
+  for (const name of ['rename_chat', 'tool_search_tool', 'apply_patch', 'view', 'skill']) assert.equal(whole.test(name), false, name);
 });
 
 test('plugin.json names the plugin rules at version 0.2.0, with a description of the whole plugin', () => {
