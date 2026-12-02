@@ -3,7 +3,7 @@
   "owner": { "name": "vibecodedapps.net" },
   "metadata": {
     "version": "0.1.0",
-    "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote, and the house rules with an outbound check."
+    "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote, the house rules with an outbound check, and a gate that runs review passes over your own pull request and fixes what they find."
   },
   "plugins": [
     {
@@ -17,6 +17,12 @@
       "source": "./plugins/rules",
       "description": "House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, written by the rules skill and kept current, with the reply style as an option; the outbound check, a hook that denies a commit, a push or a forge post whose text holds a string you listed, and a call of a tool the host names mcp__... whose input holds one; a notice at session start when the block is older than the plugin's; and the skills draft, handoff-prompt and refactor.",
       "version": "0.2.0"
+    },
+    {
+      "name": "gate",
+      "source": "./plugins/gate",
+      "description": "The port of reimagine-engine's gate plugin to the Copilot harness: run review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict.",
+      "version": "0.1.0"
     }
   ]
 }
