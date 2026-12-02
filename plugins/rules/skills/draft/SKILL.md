@@ -1,17 +1,18 @@
 ---
 name: draft
-description: 'Check a draft written for someone else, such as an email, a reply, a ticket or review comment, a bug report or a pull request description, before it is first shown or published. Use whenever this session writes a message that another person will read. Not for a commit message or a code comment.'
+description: 'Check a draft written for someone else, such as an email, a reply, a ticket or review comment, a bug report or a pull request description, before each version is shown or published. Use whenever this session writes a message that another person will read. Not for a commit message or a code comment.'
 ---
 
 # Draft
 
-Run this check on the finished text of a message to someone else, before the draft is first shown or published. Run it yourself and launch no agent for it, since verifying needs what this session did. The check strikes and verifies. It never adds detail.
+Run this check on the finished text of each version of a message to someone else and a diagram or table sent with it, before that version is shown or published, even when the skill is already loaded. Run it yourself and launch no agent for it, since verifying needs what this session did. The check strikes and verifies. It never adds detail.
 
 ## Strike
 
 - A commit id, build number, file name, test id, count or explanation of a mechanism that no named reader acts on.
 - A decision handed to the reader that is the sender's to settle. That includes an invitation to reverse or approve again what the sender already did, and a stated plan to go on doing what the message already shows.
 - A sentence that restates a source the draft names.
+- A heading or phrase about the draft itself, such as its length or that it summarizes.
 
 ## Verify
 
@@ -24,7 +25,7 @@ Run this check on the finished text of a message to someone else, before the dra
 
 ## Notes for the owner
 
-Notes stay outside the draft: what was left out and why, what could not be verified, and which sentence to check before sending. A doubt in the notes excuses no sentence of the draft that states it as fact.
+Notes stay outside the draft: what was left out and why, what could not be verified and how far you looked, and which sentence to check before sending. A doubt in the notes excuses no sentence of the draft that states it as fact.
 
 ## Email
 

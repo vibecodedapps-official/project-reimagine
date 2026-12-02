@@ -2,23 +2,99 @@
 
 A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine-engine), a suite of seven Claude Code plugins, to the Copilot harness, which runs agent sessions in the Agents window of Visual Studio Code, in GitHub Copilot CLI and in the GitHub Copilot app.
 
-Status: five plugins are built and the repository's catalog, named `project-reimagine`, lists all five. `plugins/review` is the port of reimagine-engine's `review`; an install of it from the catalog was run in Copilot CLI from a local folder, no session has run the skill, and the Agents window has not installed from the catalog yet (`docs/acceptance.md`, item 7). `plugins/rules` is the port's `rules`, version 0.2.0, from the source's `rules` 0.1.61: the outbound check as a hook, which was run by hand in the Agents window on 2026-11-30 with an earlier copy of the source's script, all but the case of an MCP tool (item 6); the house rules block written by a script into the Copilot instruction file, the reply style as an option of that block, a notice at session start, and the skills `rules`, `draft`, `handoff-prompt` and `refactor`, which no session has run; the install of the plugin from the catalog was not run either (item 8, not yet run). `plugins/gate` is the port of reimagine-engine's `gate` 0.1.27, read at commit `bb5d125ba0dbf7e722be296895c16214fa60a5d9`, version 0.1.0; its reviewer is an agent of the session, and no session on the host has run it (`docs/acceptance.md`, item 9, not yet run). `plugins/loop` is the port of reimagine-engine's `loop` 0.1.38, read at commit `bb5d125ba0dbf7e722be296895c16214fa60a5d9`, version 0.1.0; its reviewers are agents of the session, and no session on the host has run it (`docs/acceptance.md`, item 10, not yet run). `plugins/audit` is the port of reimagine-engine's `audit` 0.1.36, read at commit `bb5d125ba0dbf7e722be296895c16214fa60a5d9`, version 0.1.0; its agents are launched by the session, and no session on the host has run it (`docs/acceptance.md`, item 11, not yet run). No other plugin of the port is built. The port starts from reimagine-engine at commit `9bbf9305364a89393c66a8e0ce9431f7472aa3aa`; `plugins/review` holds the source's `review` at a later commit (`docs/decisions.md`, decision 7), and `plugins/rules` the source's `rules` at commit `c5b25859ab05b902401b5af9dad24aba8d12e271` (decision 8).
+- `rules`: one block of house rules in your Copilot instruction file, which says when a session asks first, how it tests and when work is done, with the reply style as an option; an outbound check on commits, pushes and forge posts; and the skills `draft`, `handoff-prompt` and `refactor`.
+- `loop`: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.
+- `gate`: review passes over your own pull request, several, or a loop manifest, fixing what each pass finds and stopping at a verdict.
+- `audit`: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.
+- `review`: a review of a pull request someone else wrote, ending in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.
+
+Status: the five plugins are on `main` and in the catalog, and no version is tagged. Little of the port has run on the host so far. The outbound check of `rules` ran in the Agents window with an earlier copy of its script, and `review` was installed in Copilot CLI from the catalog in a local folder. No session has run `gate`, `loop`, `audit`, the `review` skill or the rest of `rules`, and no install from the catalog on GitHub was run. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
+
+## Requirements
+
+- Node 22 or later and `git`, on the PATH.
+- On GitHub, `gh` with a login, for `loop`, `gate` and `review`, and for the audit's reads of a pull request.
+- For `audit`: a POSIX `sh` with `awk`, and `jq` (on Windows, `winget install jqlang.jq`; on macOS, `brew install jq`). Without `jq` a GitHub pull request is given to the audit as a `file:` export, and the audit says what else it skips.
+- On Windows, Git for Windows, whose `sh` the audit's scripts run on.
+- For `loop` on Azure DevOps work items: `az`, or an Azure DevOps MCP tool the session lists.
+
+Each plugin's README has its own list in full.
+
+## Install
+
+The catalog is this repository, and its marketplace is named `project-reimagine`.
+
+Each plugin keeps the name it has in reimagine-engine, so uninstall the source's plugin of that name before you install the port's in the same profile. In the Agents window the hook of the source's `rules` denied every shell call (`docs/acceptance.md`, item 1 (d)), and no run shows what a profile does with two plugins of one name.
+
+In the Agents window, add the marketplace `vibecodedapps-official/project-reimagine` in the Agent Customizations editor and install the plugins you want.
+
+In Copilot CLI or a Copilot session:
+
+```
+/plugin marketplace add vibecodedapps-official/project-reimagine
+/plugin install rules@project-reimagine
+/plugin install loop@project-reimagine
+/plugin install gate@project-reimagine
+/plugin install audit@project-reimagine
+/plugin install review@project-reimagine
+```
+
+These are the documented forms. What was run is the add of the catalog from a local folder and the install of `review` from it, in Copilot CLI (`docs/acceptance.md`, item 7 (a)). The add of the repository from GitHub and an install in the Agents window from the catalog were not run.
+
+After installing `rules`, run `/rules`. It shows the change to your instruction file as a diff and writes nothing until you answer yes.
+
+## Use
+
+Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. No run has shown the port's own listing in either place.
+
+- Rules: `/rules` adds the house rules block or updates it, `/rules --remove` takes it out, and `/rules --options core,style` adds the reply style. See `plugins/rules/README.md` for the outbound check and the skills `draft`, `handoff-prompt` and `refactor`.
+- Loop: say `reimagine loop #12 and #15` or `run the loop on AB#4567, plan only`, or type `/loop:run` followed by the same words. The bare `/loop` may be the host's own command. See `plugins/loop/README.md`.
+- Gate: say `reimagine gate PR 73`, `gate this branch` or `gate the manifest <path>`, or type `/gate` followed by the same words. See `plugins/gate/README.md`.
+- Audit: say `reimagine audit PR 123 and 124 in app, tickets AB#4567 and AB#4580`, or pass the manifest a loop run wrote, or type `/audit:run` followed by the same words. See `plugins/audit/README.md`.
+- Review: say `reimagine review PR 12` for a pull request someone else wrote, or type `/review:run` followed by the same words; the bare `/review` is the host's own code review. The run ends in drafts and posts nothing; `reimagine review PR 12, post` posts them, each approved by name. See `plugins/review/README.md`.
+
+There are no flags on `loop`, `gate` and `audit:run`: each prints how it read your request before it does anything.
+
+## Update and uninstall
+
+From a shell, `copilot plugin update` and `copilot plugin uninstall <name>`; in a session, `/plugin uninstall <name>`; in the Agents window, the Uninstall of the Agent Customizations editor. These are the documented forms, and none was run on the port. When the house rules changed, a notice at session start is meant to say that `/rules` updates them; no session has shown it.
+
+Run `/rules --remove` before you uninstall `rules` if you want the block out of your instruction file. Each plugin's README says what an uninstall leaves behind, such as the records under `.reimagine/` in your repositories.
+
+## Versions
+
+| Plugin | Version | Source version |
+| --- | --- | --- |
+| `rules` | 0.2.0 | 0.1.62 |
+| `loop` | 0.1.0 | 0.1.39 |
+| `gate` | 0.1.0 | 0.1.27 |
+| `audit` | 0.1.0 | 0.1.36 |
+| `review` | 0.1.0 | 0.1.8 |
+
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `4e751663677484eb855fda28b71b3c2e67e3b187` of 2026-12-02. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, records each read of the source and what the port changed.
+
+## Development
+
+Node 22 or later, no dependencies. There is no CI yet; the suites are run by hand:
+
+```
+node --test spikes/probe.test.mjs
+node --test "tests/rules/*.test.mjs"
+node --test "tests/review/*.test.mjs" tests/catalog.test.mjs
+node --test "tests/gate/*.test.mjs"
+node --test "tests/loop/*.test.mjs"
+node --test "tests/audit/*.test.mjs"
+```
+
+The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest.
+
+Design documents:
 
 - `docs/decisions.md`: what is settled, with its evidence and what would reopen it, and what is open.
-- `docs/architecture.md`: the host facts the design will rest on, each with the page it was read from, the acceptance item that showed it or, where marked so, the installed runtime it was read from and not run.
+- `docs/architecture.md`: the host facts the design rests on, each with the page it was read from, the acceptance item that showed it or, where marked so, the installed runtime it was read from and not run.
 - `docs/acceptance.md`: the hand-run checks, which start with the five spikes that came before any design.
-- `spikes/`: the fixtures of acceptance items 2, 4 and 5, a scratch plugin, its hook cases and seven agent files, checked with `node --test spikes/probe.test.mjs`.
-- `.claude-plugin/marketplace.json`: the catalog, named `project-reimagine`, which lists `review`, `rules`, `gate`, `loop` and `audit`.
-- `plugins/review/`: the port of reimagine-engine's `review`; its README says how it differs from reimagine-engine's.
-- `tests/review/` and `tests/catalog.test.mjs`: the tests of `plugins/review` and of the catalog, run with `node --test "tests/review/*.test.mjs" tests/catalog.test.mjs`.
-- `plugins/rules/`: the port's `rules` plugin: the house rules block and its script, the outbound check as a `PreToolUse` hook, the notice at session start, the skills and the chat block. Its README says what it writes, where, and how it differs from the source's.
-- `tests/rules/`: the tests of `plugins/rules`, run with `node --test "tests/rules/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `rules` against its manifest.
-- `plugins/gate/`: the port's `gate` plugin, which runs review passes over your own pull request, fixes what they find and stops at a verdict.
-- `tests/gate/`: the tests of `plugins/gate`, run with `node --test "tests/gate/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `gate` against its manifest.
-- `plugins/loop/`: the port's `loop` plugin, which plans, builds, reviews and publishes a bundle of tickets as one pull request per repository.
-- `tests/loop/`: the tests of `plugins/loop`, run with `node --test "tests/loop/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `loop` against its manifest.
-- `plugins/audit/`: the port's `audit` plugin, which runs a read-only, adversarial audit of finished pull requests and stops at a report: the skill `audit`, four entry skills (`run`, `resume`, `act` and `handoff`), five agents, the twelve scripts of reimagine-engine's `audit` unchanged and four scripts of the port's own.
-- `tests/audit/`: the tests of `plugins/audit`: the suites and fixture of the twelve scripts, unchanged, the suites of the four scripts of the port's own and `skill.test.mjs`, run with `node --test "tests/audit/*.test.mjs" tests/catalog.test.mjs`, where the catalog test also checks the entry of `audit` against its manifest. They need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and the unchanged suites take about six minutes; on Windows the `sh` of Git for Windows brings `awk`.
+
+`spikes/` holds the fixtures of acceptance items 2, 4 and 5: a scratch plugin, its hook cases and seven agent files.
 
 ## License
 

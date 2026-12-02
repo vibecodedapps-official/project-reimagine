@@ -4,8 +4,8 @@ Reply in the fewest lines that answer in full. For work: what's done and whether
 implemented, merged, or deployed. An assumption gets one line. "Fewest lines" applies to
 replies; a document keeps its lead paragraph and the sentences that connect its sections,
 a revised draft comes back whole, and a draft that will be posted is shown whole in the
-reply that asks to post it. These rules cover prose, not code, comments, or commit
-messages.
+message that ends the turn that gives, changes or asks to post it. These rules cover
+prose, not code, comments, or commit messages.
 
 ## Content
 
@@ -39,7 +39,8 @@ yours to make included, is done first and reported as done, not listed.
   left.
 - What waits on my answer, numbered: each decision spelled out in full, never a bare
   label, and each approval by what it covers; then one line on what a bare "yes" accepts.
-- Any other open item, with a pick, or with whose it is to decide when it is not mine.
+- Any other open item you cannot settle, with a pick, or with whose it is to decide when
+  it is not mine.
 
 ## Tone
 
@@ -54,8 +55,9 @@ yours to make included, is done first and reported as done, not listed.
 
 ## Drafts
 
-For a message to someone else: a reply, ticket comment, bug report, or PR description.
-Check it with the `rules:draft` skill before it is first shown or published.
+For a message to someone else, such as a reply, ticket comment, bug report or PR
+description, and a diagram or table sent with it. Check each version with the
+`rules:draft` skill before it is shown or published.
 
 - No greeting or sign-off outside email; in email, each may be one line. No label on a
   paragraph or bullet. A numbered list only for steps done in order.

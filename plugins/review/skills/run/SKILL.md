@@ -23,7 +23,7 @@ The request is the words that came with the invocation, such as "reimagine revie
 - "repo <path>": another repository, for the consumers of the change.
 - "gate record <path>" or "audit report <path>": a report to take as the first reading.
 
-An export is JSON, or markdown with frontmatter, holding `id`, `url`, `title`, `body`, `head` and `base` as full shas, `exported_by` and `exported_at`, and for a follow-up `threads`, each with `id`, `path`, `line`, `status` and `comments`, each comment with `id` and `body`. A missing key stops the run with one sentence that says what an export holds and that this section shows its form.
+An export is JSON, or markdown with frontmatter, holding `id`, `url`, `title`, `body`, `head` and `base` as full shas, `exported_by` and `exported_at`, and for a follow-up `threads`, each with `id`, `path`, `line`, `status` and `comments`, each comment with `id` and `body`. A missing key, a `head` or `base` that is anything but 40 or 64 hexadecimal digits, an `id` that is not one path segment of letters, digits, `.`, `_` and `-` with a letter or digit in it, or a `url` that holds `$`, a backtick, a quote, a backslash, white space or a `..` segment, stops the run before a path or a command holds the value, with one sentence that says what an export holds and that this section shows its form.
 
 Scripts. The session's shell has no plugin-root variable. Resolve the scripts directory with no tool call, from the block the host gives when it loads this skill, which starts `Base directory for this skill:`: two levels above that directory, then `scripts`. Every command that runs the script writes that absolute path, shown here as `<scripts>`.
 
