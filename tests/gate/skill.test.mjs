@@ -76,7 +76,9 @@ function repo(dir) {
   writeFileSync(config, '');
   const root = join(dir, 'repo');
   mkdirSync(root);
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config };
+  const env = { ...process.env };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key];
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config });
   const git = (...args) => {
     const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=gate', '-c', 'user.email=gate@example.com', ...args], { cwd: root, env, encoding: 'utf8' });
     assert.equal(r.status, 0, `git ${args.join(' ')}\n${r.stderr}`);
@@ -246,7 +248,9 @@ test('R318: every script command the skill shows runs and exits 0, and the scrip
 });
 
 test('R301: the change kinds a fix round records are the kinds next.mjs accepts', () => {
-  assert.deepEqual(itemWords(read(KINDS_FILE)).sort(), [...KINDS].sort());
+  const kinds = ['docs-only', 'exported-signature', 'inside-diff', 'outside-diff', 'schema-or-migration'];
+  assert.deepEqual([...KINDS].sort(), kinds);
+  assert.deepEqual(itemWords(read(KINDS_FILE)).sort(), kinds);
 });
 
 test('R301: the rules the skill lists are the rules next.mjs returns', () => {
@@ -257,7 +261,9 @@ test('R301: the rules the skill lists are the rules next.mjs returns', () => {
 });
 
 test('R312: the actions Resume lists are the actions resume.mjs returns', () => {
-  assert.deepEqual(itemWords(section(read(RULES_FILE), 'Resume').join('\n')).sort(), [...ACTIONS].sort());
+  const actions = ['blocked', 'continue', 'decide', 'end', 'new-sequence', 'repeat'];
+  assert.deepEqual([...ACTIONS].sort(), actions);
+  assert.deepEqual(itemWords(section(read(RULES_FILE), 'Resume').join('\n')).sort(), actions);
 });
 
 test('R310: the passes.json that record.md shows is a record next.mjs reads, with the next the script gives it', (t) => {

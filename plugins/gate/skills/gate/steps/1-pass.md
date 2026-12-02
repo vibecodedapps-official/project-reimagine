@@ -28,7 +28,7 @@ Each review is one launch of the stand-in (The stand-in). At most `parallel` run
 ## The stand-in
 
 1. Write `diff-<n>[-<slug>].patch` in the record with `git --literal-pathspecs diff <merge-base>...HEAD`, giving `--output=<the patch's absolute path>` after the range and, for a split pass, then `-- ` and the group's `paths`.
-2. Launch an agent (SKILL.md, Roles), at `models.reviewer` where the key names one, with the level word as its reasoning effort. The request names the patch's absolute path and the instruction files and conventions of SKILL.md, Approval scope, rule 1, and asks for a review of the whole change for correctness bugs, the reply ending in a fenced json array of objects with `file`, `line`, `summary` and `failure_scenario`, with repository-relative paths, and `[]` when there are none. The launches of a pass go as The reviews says.
+2. Launch an agent (SKILL.md, Roles), at `models.reviewer` where the key names one, with the level word as its reasoning effort. The request names the patch's absolute path, the merge-base, the checkout's absolute path, and the instruction files and conventions of SKILL.md, Approval scope, rule 1, tells the agent to edit nothing, run no git command that writes and start no background command, and asks for a review of the whole change for correctness bugs, the reply ending in a fenced json array of objects with `file`, `line`, `summary` and `failure_scenario`, with repository-relative paths, and `[]` when there are none. The launches of a pass go as The reviews says.
 3. Save the reply as `review-<n>[-<slug>].md` with the file tool, and set `engine` to `stand-in` in `passes.json`, since a record the source's gate made may say `subprocess`.
 
 ## Findings

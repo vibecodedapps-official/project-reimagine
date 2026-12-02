@@ -1,20 +1,19 @@
-// numstat.mjs against repositories built here: its output is split.mjs's over the numstat git writes, and its checks and
-// failures exit as its header says. Needs git and node. Every expected value is a literal.
+// numstat.mjs against repositories built here: its output is the grouping split.mjs makes of the numstat git writes, and its
+// checks and failures exit as its header says. Needs git and node. Every expected value is a literal.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { USAGE } from '../../plugins/gate/scripts/numstat.mjs';
 
 const numstat = fileURLToPath(new URL('../../plugins/gate/scripts/numstat.mjs', import.meta.url));
-const splitScript = fileURLToPath(new URL('../../plugins/gate/scripts/split.mjs', import.meta.url));
 const text = (n) => 'line\n'.repeat(n);
 
 // A repository whose main holds one file and whose branch feature, checked out, adds the files of `head`, a map of path to
-// text. Returns its root, the environment git runs in there, and git itself.
+// text. Returns its root and the environment git runs in there.
 function repo(t, head) {
   const dir = mkdtempSync(join(tmpdir(), 'gate-numstat-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -22,11 +21,12 @@ function repo(t, head) {
   writeFileSync(config, '');
   const root = join(dir, 'repo');
   mkdirSync(root);
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config };
+  const env = { ...process.env };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key];
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config });
   const git = (...args) => {
     const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'user.name=gate', '-c', 'user.email=gate@example.com', ...args], { cwd: root, env });
     assert.equal(r.status, 0, `git ${args.join(' ')}\n${r.stderr}`);
-    return r.stdout;
   };
   git('init', '--quiet', '--initial-branch=main');
   writeFileSync(join(root, 'base.txt'), text(1));
@@ -39,7 +39,7 @@ function repo(t, head) {
   }
   git('add', '--all');
   git('commit', '--quiet', '--message', 'head');
-  return { root, env, git };
+  return { root, env };
 }
 
 const run = (args, env = process.env) => spawnSync(process.execPath, [numstat, ...args], { env });
@@ -80,25 +80,59 @@ test('a path with a space and a path outside ASCII come back unquoted', (t) => {
   });
 });
 
-test('the output is, byte for byte, what split.mjs prints for the same git output', (t) => {
-  const { root, env, git } = repo(t, { 'big/x.js': text(30), 'docs/café.md': text(1), 'notes/my notes.md': text(1) });
-  const piped = spawnSync(process.execPath, [splitScript, '20'], { input: git('diff', '--numstat', '-z', '--no-renames', 'main...HEAD') });
-  assert.equal(piped.status, 0);
+test('the output is, byte for byte, one JSON line with its newline', (t) => {
+  const { root, env } = repo(t, { 'big/x.js': text(30), 'docs/café.md': text(1), 'notes/my notes.md': text(1) });
   const r = run([root, 'main', '20'], env);
+  assert.equal(r.stderr.toString(), '');
   assert.equal(r.status, 0);
-  assert.deepEqual(r.stdout, piped.stdout);
-  assert.ok(r.stdout.length > 0);
+  const expected = '{"lines":32,"groups":[{"slug":"big","paths":["big"],"files":1,"lines":30},{"slug":"small","paths":["docs/café.md","notes/my notes.md"],"files":2,"lines":2}]}\n';
+  assert.deepEqual(r.stdout, Buffer.from(expected, 'utf8'));
+});
+
+test('a git variable that redirects a command to another repository does not reach the repositories built here', (t) => {
+  const outer = mkdtempSync(join(tmpdir(), 'gate-outer-'));
+  t.after(() => rmSync(outer, { recursive: true, force: true }));
+  const config = join(outer, 'empty-gitconfig');
+  writeFileSync(config, '');
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: config };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key];
+  const outerRoot = join(outer, 'outer');
+  const init = spawnSync('git', ['init', '--quiet', '--initial-branch=main', outerRoot], { env });
+  assert.equal(init.status, 0, init.stderr.toString());
+  const before = process.env.GIT_DIR;
+  process.env.GIT_DIR = join(outerRoot, '.git');
+  try {
+    repo(t, { 'a.txt': text(3) });
+  } finally {
+    if (before === undefined) delete process.env.GIT_DIR;
+    else process.env.GIT_DIR = before;
+  }
+  const refs = spawnSync('git', ['-C', outerRoot, 'for-each-ref'], { env });
+  assert.equal(refs.status, 0, refs.stderr.toString());
+  assert.equal(refs.stdout.toString(), '');
+  assert.equal(spawnSync('git', ['-C', outerRoot, 'rev-parse', '--verify', '--quiet', 'HEAD'], { env }).status, 1);
 });
 
 test('a wrong argument count or a bad split exits 2 with the usage line', () => {
   assert.equal(USAGE, 'usage: node numstat.mjs <root> <merge-base> <split>');
-  const bad = [[], ['/no/such/folder'], ['/no/such/folder', 'main'], ['/no/such/folder', 'main', '20', 'extra'], ...['0', '01', '-1', '1.5', 'x', '', '9007199254740993'].map((split) => ['/no/such/folder', 'main', split])];
+  const bad = [[], ['/no/such/folder'], ['/no/such/folder', 'main'], ['/no/such/folder', 'main', '20', 'extra'], ...['0', '01', '-1', '1.5', 'x', '', '9007199254740993'].map((split) => ['/no/such/folder', 'main', split]), ...['', '-x', '--output=x'].map((mergeBase) => ['/no/such/folder', mergeBase, '20'])];
   for (const args of bad) {
     const r = run(args);
     assert.equal(r.status, 2, JSON.stringify(args));
     assert.equal(r.stderr.toString(), 'usage: node numstat.mjs <root> <merge-base> <split>\n', JSON.stringify(args));
     assert.equal(r.stdout.length, 0, JSON.stringify(args));
   }
+});
+
+test('an empty merge-base or one that starts with a dash exits 2 and runs no git', (t) => {
+  const { root, env } = repo(t, { 'a.txt': text(3) });
+  for (const mergeBase of ['', '--output=x', '-x']) {
+    const r = run([root, mergeBase, '20'], env);
+    assert.equal(r.status, 2, JSON.stringify(mergeBase));
+    assert.equal(r.stderr.toString(), 'usage: node numstat.mjs <root> <merge-base> <split>\n', JSON.stringify(mergeBase));
+    assert.equal(r.stdout.length, 0, JSON.stringify(mergeBase));
+  }
+  assert.equal(existsSync(join(root, 'x...HEAD')), false);
 });
 
 test('a merge-base that names no commit exits 1 with one line from numstat', (t) => {

@@ -49,9 +49,9 @@ A pull request must be open, in the repository of the session and not from a for
 
 - Each pass reviews the whole change from the merge-base at one level, by the stand-in: an agent of the session that reads a patch of the change. The first pass runs at `xhigh`; later passes run at `xhigh`, `high` or `medium` and never lower or higher, and the level is the stand-in's reasoning effort. A change over `split` changed lines is reviewed in groups of paths, at most `parallel` launches at once.
 - Each finding is sorted into fix, defer or reject, with a reason. Only the fix bucket leads to code changes; deferred and rejected findings go to the report, never to code.
-- Implementers fix the findings in the fix bucket and, where the repository has tests, add a test of each fix. No run shows that such a test fails without its fix, and the report says so. The run's checks run (from the request, the manifest bundle or `.reimagine.json`, in that order), a failing check is fixed at most three times, and a pass that changed anything ends with one commit and a push on the target's branch.
+- Implementers fix the findings in the fix bucket and, where the repository has tests, add a test of each fix. No run shows that such a test fails without its fix, and the report says so. The run's checks run (from the request, the manifest bundle or `.reimagine.json`, in that order), failing checks get at most three fixes in all, and a pass that changed anything ends with one commit and a push on the target's branch.
 - The gate never edits a pull request. After it pushes fixes, the description still describes the head before them, and the report says what to bring up to date.
-- The record decides the next level, or the stop, by fixed rules. A run stops when a pass finds nothing to fix, or finds at most 3 things to fix that all sit in files the last fix round changed, fixes them and sees the checks pass. A change that returns after being fixed is a regression and goes back to the fix bucket; a rejection that returns counts as nothing.
+- The record decides the next level, or the stop, by fixed rules. A run stops when a pass finds nothing to fix. It also stops when a pass that follows another pass of the same run finds at most 3 things to fix, all in files the fix round before it changed, and its own fix round changed no file outside the diff, no exported signature and no schema or migration, made a commit and passed every check, of which there is at least one. With no checks configured this stop never applies. A change that returns after being fixed is a regression and goes back to the fix bucket; a rejection that returns counts as nothing.
 - At the end it writes the report, where the run has a record, and prints it as its last message, or gives its path when the gate is one step of a larger request. The gate posts nothing to a pull request, a ticket or an issue.
 
 The gate never gives a level of `low`, `max` or `ultra`.
@@ -83,7 +83,7 @@ An optional `.reimagine.json` at the repository root, with a `gate` key beside t
 }
 ```
 
-`split` is the number of changed lines above which a pass reviews in groups of paths: folders at the first depth that gives more than one group, a folder still over `split` grouped again one level deeper, and groups under one fifth of `split` merged. `parallel` is the number of reviews of one pass that run at once. `max-passes` is the most passes one run makes, and `budget` is the run budget in minutes; the four are whole numbers of 1 or more. The run budget leaves out the wait for an answer to a question the run asks, and not the waits at the host's prompts, which a session cannot time, so under Manual permissions a run can reach its budget cap sooner than its minutes suggest.
+`split` is the number of changed lines above which a pass reviews in groups of paths: folders at the first depth that gives more than one group, a folder still over `split` grouped again one level deeper, and groups under one fifth of `split` merged. `parallel` is the number of reviews of one pass that run at once. `max-passes` is the most passes one run makes, and `budget` is the run budget in minutes; the four are whole numbers of 1 or more. When a request names several targets, `max-passes` and `budget` count for each target separately. The run budget leaves out the wait for an answer to a question the run asks, and not the waits at the host's prompts, which a session cannot time, so under Manual permissions a run can reach its budget cap sooner than its minutes suggest.
 
 `timeouts`: `subagent` and `review` are the minutes a pass is sized by; an overrun is named in the report's Log, and they stop no call, so an agent that does not return holds the run. `check` is the limit of each check, positive numbers as the loop's `timeouts` takes them; a key absent from `gate.timeouts` takes the root `.reimagine.json` `timeouts` value of the same name, then the default.
 
@@ -99,7 +99,7 @@ An untracked `.reimagine.json` is added to `.git/info/exclude`, so it does not m
 
 ## How a run ends
 
-- `pass`: a pass found nothing left to fix, or only a few corrections to the last fixes, which were made and passed the checks; nothing was deferred.
+- `pass`: a pass found nothing left to fix, or only a few corrections to the last fixes of the same run, made in a round that changed no file outside the diff, no exported signature and no schema or migration, and passed every check, of which there is at least one; nothing was deferred.
 - `pass-with-deferred`: the same, with deferred findings listed in the report.
 - `unconverged`: the pass cap or the budget was reached, a review failed, or a `no fixes` run found something to fix. Every open finding is listed.
 - `blocked`: a failed preflight, a denied permission, a remote branch that moved, a failed implementer call, a push that failed, a "no fixes" run that meets a kept commit, a check past its budget, a fix round that changed a file, in a run with checks, whose every check was refused or could not start when last run, or a check still failing after three fixes. Nothing more is pushed; pushed commits stay.
@@ -107,13 +107,13 @@ An untracked `.reimagine.json` is added to `.git/info/exclude`, so it does not m
 
 ## The record
 
-Each run keeps its files in `.reimagine/gate/<branch-slug>/` in your checkout: `passes.json` (the completion record), `findings.json` (the findings across passes), `report.md` (rewritten at every terminal state), each review's saved output, `review-<n>.md` or `review-<n>-<slug>.md`, and snapshots taken before the implementers edit. The directory is excluded through the git exclude file, never `.gitignore`, and is never committed. Run the gate again on that branch and it reads the record and continues; on a new commit it starts a new sequence of passes and keeps the findings it already rejected.
+Each run keeps its files in `.reimagine/gate/<branch-slug>/` in your checkout: `passes.json` (the completion record), `findings.json` (the findings across passes), `report.md` (rewritten at every terminal state), each review's saved output, `review-<n>.md` or `review-<n>-<slug>.md`, snapshots taken before the implementers edit, and, when the run did not come from a manifest, the minimal manifest `audit-manifest.json` for the first run on the branch or `audit-manifest-run<n>.json` from the second run on. The directory is excluded through the git exclude file, never `.gitignore`, and is never committed. Run the gate again on that branch and it reads the record and continues; on a new commit it starts a new sequence of passes and keeps the findings it already rejected. Push a new commit before you run the gate again: a local branch ahead of its remote ends preflight `blocked`, apart from one commit an earlier run of the gate made and did not push.
 
 The folder is the one the source's gate uses in the same repository, so a branch gated by both shares one record; the scripts are the same bytes, so either reads the other's. The port's `review` takes this record as its first reading (`gate record <path>`).
 
 ## The manifest
 
-When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest, `audit-manifest.json`, in the record. The report names the manifest; the port's audit is not built yet.
+When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. The report names the manifest; the port's audit is not built yet.
 
 ## What differs from the source
 

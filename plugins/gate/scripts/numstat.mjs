@@ -2,7 +2,7 @@
 // Gate numstat: runs git for the numstat of a change and hands it to split.mjs, so that no command the skill shows holds a pipe.
 // Usage: node numstat.mjs <root> <merge-base> <split>
 //   <root>        the folder of the repository
-//   <merge-base>  the commit the change starts from
+//   <merge-base>  the commit the change starts from: not empty, and not starting with "-"
 //   <split>       as split.mjs reads it: a whole number of 1 or more
 // Runs `git -C <root> diff --numstat -z --no-renames <merge-base>...HEAD` with no shell, and runs split.mjs beside this file
 // with git's bytes, undecoded, as its stdin and <split> as its argument. Prints what split.mjs prints on stdout and stderr
@@ -20,7 +20,7 @@ function main(argv) {
     process.stderr.write(message + '\n');
     process.exitCode = code;
   };
-  if (argv.length !== 3 || !/^[1-9][0-9]*$/.test(argv[2]) || !Number.isSafeInteger(Number(argv[2]))) return fail(2, USAGE);
+  if (argv.length !== 3 || argv[1] === '' || argv[1].startsWith('-') || !/^[1-9][0-9]*$/.test(argv[2]) || !Number.isSafeInteger(Number(argv[2]))) return fail(2, USAGE);
   const [root, mergeBase, split] = argv;
   const git = spawnSync('git', ['-C', root, 'diff', '--numstat', '-z', '--no-renames', mergeBase + '...HEAD'], { maxBuffer: Infinity });
   if (git.error || git.status !== 0) {
