@@ -1,0 +1,152 @@
+# loop
+
+The port of reimagine-engine's `loop` plugin 0.1.38 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+
+No session has run this port. The hand run is item 10 of `docs/acceptance.md` in the port's repository, not yet run.
+
+## Requirements
+
+`git`. On GitHub, `gh` with a login. `node` on the session's PATH: the loop reads the time with it and waits with it between the polls of a CI watch. `az`, or an Azure DevOps MCP tool the session lists, to read Azure DevOps work items; behind a proxy that intercepts TLS, `az` needs the proxy's certificate in the file `REQUESTS_CA_BUNDLE` names. A work item the loop cannot read can be pasted into the request as text. A repository's `checks` run in the session's shell, which on Windows may be PowerShell, so a check written in a POSIX form may fail there.
+
+On a host other than GitHub the loop runs every step through the checks and ends `prepared`, with the push commands in the report.
+
+## Install
+
+Uninstall the source's `loop` first, since the plugin keeps the source's name.
+
+In the Agents window, add the marketplace `vibecodedapps-official/project-reimagine` in the Agent Customizations editor and install `loop`.
+
+In Copilot CLI or a Copilot session:
+
+```
+/plugin marketplace add vibecodedapps-official/project-reimagine
+/plugin install loop@project-reimagine
+```
+
+These are the documented forms. No install of `loop` from this catalog was run.
+
+## Use
+
+Say it in plain words, or type `/loop:run` followed by the same words. `/loop:run` is the form the host listed for the source's skill (`docs/acceptance.md`, items 1 (b) and 3); the port's own listing was not run.
+
+- `reimagine loop #12 and #15`
+- `run the loop on AB#4567, plan only`
+
+The bare `/loop` may be the host's own schedule command and not this skill: the runtime's command table holds a `loop` beside `every`, a command that schedules a prompt, behind a feature flag (read from the installed runtime, not run). The skill is `/loop:run`. No run has shown which one a bare `/loop` reaches. There are no flags; a word starting with `--` is read as prose. The skill prints how it read your request before it does anything.
+
+Phrases the loop recognizes:
+
+- `plan only`: write and review the plan, change nothing, stop.
+- `do not publish`: build and check, then print the commands that push and open the pull request.
+- `confirm the plan`: pause once after the plan review and wait for a clear yes.
+- `continue <branch>`: resume that branch and its record.
+- `on branch <name>`: use that branch name.
+- `base <branch>`: review against and open the pull request against that branch instead of the repository's default branch.
+- `primary <path>`: work in that checkout instead of the one the session opened. It must be the root of a git checkout or a linked worktree.
+- `also edit <path>` and `also edit <path> on <branch>`: add a second checkout the run may change, with its own pull request.
+- `budget <n> minutes`: set the run budget.
+- Effort words: `quick` or `low`, `medium`, `thorough` or `high`, `very thorough` or `xhigh`, `max`. They set how hard the reviewers work. A word counts when it stands as its own phrase, for example after a comma (`reimagine loop #12, thorough`). Work that touches auth, permissions, schemas, row-level security, data access or a public API is always reviewed at `high` or above. The final reviewer works at the word's level, `high` without a word, and never above `xhigh`, so `max` reviews at `xhigh`.
+
+Ticket forms:
+
+- `#123`, or a GitHub issue or pull request URL.
+- `AB#12345`, or a bare number when the repository's remote is Azure DevOps.
+- A Salesforce case number or record id, when a Salesforce MCP tool is listed.
+- A path to a file.
+- Pasted text, which is taken as a description of the work.
+
+A reference to an open pull request in the repository continues that pull request's branch.
+
+## What a run does
+
+- It reads the tickets, or takes your description, and writes a plan: slices of work, each with its files and its checks.
+- An agent of the session, the plan reviewer, reviews the plan; the run fixes what it finds.
+- Implementers build the slices, in one message where the slices do not share a file. Where the repository has tests, a behavior change comes with a test, which must fail with the change it guards undone; each implementer reports whether a run showed that, and a slice built beside others says that it was not shown.
+- One more agent, the final reviewer, reads a patch of the whole change and reports findings. Each finding is sorted into fix, defer or reject, with a reason.
+- The run's checks run (from `.reimagine.json`, else the commands the loop finds in the repository), then the run commits, pushes and opens one pull request per repository, and watches CI.
+- It writes the report and prints it as its last message.
+
+## What invoking approves
+
+Invoking the loop by name approves, for that run only: creating a branch, committing, pushing that branch, opening one pull request per repository, editing the body of a pull request the loop opened, one comment per run on it, and comments on the source tickets. For the open items it cannot settle, it also opens a ticket or comments on an existing one and attaches a record to each ticket it comments on or opens. Your instruction files win: an ask-first rule there still prompts, and one question covers all the tickets of a run's open items.
+
+These always ask: a force push, `--no-verify`, a merge, anything that deploys, a change to repository settings, and any other new issue. A permission you deny is final; the loop does not retry it or work around it.
+
+Nothing is pre-approved. Under Manual permissions a run asks at each reading of the time, each `gh` read, each write of a record file where the host asks for it, the commit, the push and the pull request. A CI watch asks about eight times at every poll, about 700 times over a watch that lasts the whole 45 minute `ci` budget. A permission level that approves shell reads has none of the read prompts, the time and the watch's polls included. The statement is judged from the permission level the session states (`docs/decisions.md`, decisions 9 and 10).
+
+## Open items
+
+What the run leaves open is sorted before anything is published: settled by the run, put to you in the report as a decision, or filed to a ticket on the tracker of the source tickets with a record attached for the next session. The pull request carries one line per ticket of the filed items and the ticket says what changed for its readers. On a run that ends `prepared` nothing is filed: the report holds each ticket as a draft.
+
+## The record
+
+Each run keeps its files in `.reimagine/loop/<branch-slug>/` in your checkout: the inputs as fetched, the plan, a log, a completion record, and the report. The directory is excluded through `.git/info/exclude`, never `.gitignore`, and is never committed. Run the loop again on that branch and it reads the record and continues.
+
+The folder is the one the source's loop uses in the same repository, so a branch built by both shares one record, and the files have the source's shape. The port adds `commit-<k>.txt`, the message of each commit, and writes no `post-<n>` file and no `steps.json.tmp`. It records a slice's file hashes with git's filters applied, so a slice that the source's loop built and you committed by hand may read as open to the port's, and the port builds it again; the same holds for a path whose blob was committed with CRLF endings in a checkout that converts line endings.
+
+## The handoff and the manifest
+
+When a run makes a commit of its own, it also writes `handoff.md` and `audit-manifest.json` in the record. The manifest is what the port's gate reads (`gate the manifest <path>`); the port's audit is not built yet, and the manifest and the handoff keep the source's shape so that it can read both when it is built. Its `tickets` name a GitHub issue by its id and an Azure DevOps or Salesforce ticket as an export the loop writes beside it, and leave out a file or text input. Its `reviews` key holds the level of the final review and its findings by bucket. The loop writes no `checks` key there, so the gate takes its checks from the request or `.reimagine.json`.
+
+```
+{"bundles":[{"repo":"<absolute path>","pr":"github:<owner>/<repo>#<n>","tickets":["<ticket id>"]},{"repo":"<absolute path>","branch":"<branch>","base":"<remote>/<base branch>","tickets":["<ticket id>"]}],"claims":["<absolute path of handoff.md>"],"reviews":{"level":"<level>","fixed":[{"file":"<repository-relative path>","summary":"<one line>"}],"deferred":[{"file":"<repository-relative path>","summary":"<one line>"}],"rejected":[{"file":"<repository-relative path>","summary":"<one line>"}]}}
+```
+
+The gate writes its verdict into a top-level `gate` key of that file. A later loop run on the same record writes the manifest whole and drops that key, as the source's loop does.
+
+When the change has 500 or more changed lines, the report suggests `/gate PR <n>` on the pull request first, which needs the port's `gate` plugin.
+
+## Configuration
+
+An optional `.reimagine.json` at the repository root. Every key is optional; the values shown are the defaults, except `checks` and `base`, which are examples. An untracked one is added to `.git/info/exclude`, so it does not make the tree dirty; to commit it after that, use `git add -f .reimagine.json`. Git can overwrite an excluded file when it checks out a branch that tracks one, so keep a copy if a branch of yours commits it.
+
+```json
+{
+  "commit": false,
+  "checks": ["npm test", "npm run lint"],
+  "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
+  "base": "main"
+}
+```
+
+- `commit`: with `true`, the run commits a snapshot of the plan and report to the branch.
+- `checks`: the commands to run as checks. Without it the loop finds the repository's test, lint, typecheck and build commands. With a `checks` key those commands are the ones run, and Step 6.1 still reads the manifests and the CI jobs and names each CI job no configured check covers as deferred to CI in `run.md` and the report.
+- `timeouts`: minutes for each implementer call (`subagent`), each review pass (`review`), each check (`check`) and the CI wait (`ci`), and the whole run (`run`). `subagent` and `review` stop no call, so an agent that does not return holds the run; an overrun is named in the report. `check` is the limit of each check: a check waits the lesser of that budget and the longest wait the shell tool takes, and is read again until it ends or the budget is spent. `run` counts the waits at the host's prompts, which a session cannot time, so under Manual permissions a run can reach it sooner than its minutes suggest; the wait for an answer to a question the run asks is left out.
+- `base`: the branch the review and the pull request are based on; without it, the repository's default branch. "base <branch>" in the request wins over the key.
+
+`models` holds `implementer`, `reviewer` and `reader`, each a model id as the host lists it; a role with no key is launched with no model named, and there is no default name. `reviewer` serves the plan reviewer and the final reviewer. A value that is one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed: the role runs with no model named, and the report says so. `fallback-reviewer` is the source's key and is skipped without a report. So a `.reimagine.json` written for the source's loop serves the port, and one that holds a host's id is reported as a bad value by the source's loop. The key never changes the risk floor or the final review's effort. The port's gate calls the root `models` key the loop's and takes the `subagent`, `review` and `check` values of `timeouts` when its own are absent.
+
+The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored. A file that does not parse stops the run before it starts.
+
+## How a run ends
+
+- `done`: the pull request is open, CI is green or not applicable, and the report is written.
+- `plan-only`: the plan was reviewed and nothing changed.
+- `prepared`: everything through the checks is done and nothing was pushed; the report has the exact commands. A rerun builds nothing again once you have committed the slices, apart from the two cases named under The record.
+- `blocked`: a blocking defect, a denied permission, a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
+- `stopped`: a question the run could not settle, before any branch was created.
+
+## What differs from the source
+
+- The final reviewer is the stand-in alone: an agent of the session that reads a patch of the change, launched and waited for. No `code-review` skill is called. The stand-in runs with the final reviewer's effort as its reasoning effort (`high` with no effort word, the word's level otherwise, `xhigh` for `max`, and at least `high` on a run the risk rules floor) and at `models.reviewer` where the key names an id. The built-in review agent and the host's review command are not used, since no run shows their reply. `REVIEW.md` at the merge-base is still an input of the review. A worktree and an additional repository are reviewed by the same stand-in.
+- Every agent (the plan reviewer, an implementer, the final reviewer, a reader) is launched with the host's tool as its general-purpose agent and waited for, never in the background. There is no launch line, no completion notice and no late notice. An implementer or a reviewer is never continued by a message, so a fix goes to a fresh agent with the findings, the slice's files and its current diff. A call that returned is judged on its reply, and an overrun of the subagent or review budget is named in the report; only the run budget ends a run on time. A launch the host refuses for the model or the effort it names is made once more without that field, and the report says so. A launch that ends in a tool error is a failed call: for the reviewers it is made once more with no model named, and a second failure ends the run `blocked`; for an implementer it ends the run `blocked` after the snapshot check. The source's reviewer swap goes.
+- `models` takes model ids as the host lists them, with no default; the source's short names are not passed. The block above drops the key and the section Configuration describes it in prose.
+- The time is read with `node -e`, so the loop needs Node, where the source's loop needs none. A question is asked as text in the reply and the turn ends, as in the source; the host's own question tool is not used, since the runtime offers it only where the host registers a handler (read from the installed runtime, not run).
+- A CI watch waits with one shell call, `node -e` with a timer of 30 seconds, which is also the poll's reading of the time. Where the shell tool takes a wait, the call names one of at least 40 seconds, and a call that moves to the background all the same is read until it ends before the poll starts. The reads are the source's, each its own shell call, and every `gh api` endpoint is written in double quotes with the owner and the name written out, never `{owner}` or `{repo}`, since both PowerShells read braces as a script block. There is no `sleep`, no launch in the background and no schedule tool. That a call of 30 seconds returns inside the shell tool's own wait is not verified, and neither is what a poll costs in prompts.
+- No command the skill shows holds a pipe, a redirect, `&&`, `date`, `sleep`, `mv` or a `cd <path> && <command>` form. Every git command is `git -C "<checkout>"`, and every other command runs after a change of folder in the same shell call. A commit's message is written to `commit-<k>.txt` in the record with the file tool and reaches git with `git commit -F`, a CI repair's and the snapshot commit's included. Record files are written with the file tool. The flagged-file check of preflight counts a path as unchanged when its committed blob equals the working file's hash with the checkout's filters applied or without them. A title typed in a command is in double quotes and holds no backtick, `$` or double quote; the terms of `gh issue list --search` are in single quotes. A body goes through `--body-file`. A patch is written by `git diff --output`, and after a `drop` answer to the credentials question each patch git wrote is scanned and redacted before any agent is given its path. The `az` commands, their `--wiql` form included, are not verified on Windows.
+- The instruction files read are the host's: `copilot-instructions.md` and `instructions/**/*.instructions.md` in the folder `COPILOT_HOME` names, else `~/.copilot`, and the repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`. The skill has no `allowed-tools` key. The permission statement is judged from the permission level the session states, an outcome the session cannot determine counts as a prompt, and nothing is pre-approved.
+- After a compaction the session reads the skill again from its base directory, then `record.md`, `steps.json`, this run's section of `run.md` and the files the current step names. The runtime's summary of a compaction keeps the text of the most recent skill and marks an earlier skill's instructions as not retained, and nothing says that a file the session read is kept (read from the installed runtime, not run).
+- Tickets: GitHub through `gh`; Azure DevOps through an MCP tool when one is listed, else `az`; Salesforce through an MCP tool when one is listed. The host names an MCP tool `<server>-<tool>` and may hold tools behind a search tool when many are listed, so "listed" means the session can find the tool. Every Azure DevOps and Salesforce path and the attach of a record to an issue are not verified and not run.
+- The report's gate lines stay `/gate PR <n>` and `/gate this branch`, which are phrases the port's gate reads. Its Audit line names the manifest and says the port's audit is not built yet. The sentence of the handoff on the audit's check script says the same. The source's `/audit:run` has no port to point at.
+
+The plugin keeps the source's name, `loop`, so the source's `loop` is uninstalled before this one is installed in the same profile. A profile with both would list `/loop:run` for either, a prediction no run has shown. `docs/decisions.md`, decision 10, gives the reason for each and what is not verified.
+
+## Uninstall
+
+In the Agents window, the Agent Customizations editor's Uninstall. In Copilot CLI or a Copilot session, `/plugin uninstall loop`. The documentation gives the command the manifest's name alone, so with two installed plugins named `loop` the command does not say which one it removes.
+
+An uninstall leaves each repository's record under `.reimagine/loop/`, the exclude lines a run added, and the branches, commits, pushes and pull requests of its runs.
+
+## License
+
+Apache-2.0. See `LICENSE`.
