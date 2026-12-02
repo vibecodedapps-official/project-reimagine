@@ -12,6 +12,7 @@ Nothing under `.reimagine/` is ever staged, and no commit contains a record file
 | `review-<n>[-<slug>].md` | Step 1, after each review | The saved reply of a review of pass `<n>`. The slug is the group's, and is absent for the group `all`. A `.json` is only in a record the source's gate wrote |
 | `diff-<n>[-<slug>].patch` | Step 1, before a stand-in review | The stand-in's input |
 | `pre-<k>.status`, `.patch`, `.hashes` | Step 2, before each implementer call | The tree before the call, for restoring it after a failed call |
+| `commit-<n>.txt` | Step 2, before the commit | The message of the commit of pass `<n>` |
 | `audit-manifest.json` | Step 4, when the run did not come from a manifest | The minimal manifest for the audit; `audit-manifest-run<n>.json` from run 2 on |
 
 Pass numbers and the `pre-<k>` counter run across runs, so no run rewrites a file an earlier run wrote, except `passes.json`, `findings.json`, `report.md` and the review files of a pass that Resume repeats.
