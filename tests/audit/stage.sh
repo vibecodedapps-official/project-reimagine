@@ -116,9 +116,10 @@ run "no subcommand" 120 "" "stage: usage: <subcommand> <arguments>"
 run "unknown subcommand" 120 "" "stage: usage: unknown subcommand: bogus" bogus
 newrun
 put "$d/report.md" 'revision: sha256:old\nhello\n'
+put "$d/2026-10-24-0912-app-1/report.md" 'revision: sha256:old\nhello\n'
 run "an argument that starts with a dash" 120 "" "stage: usage: an argument starts with a dash: -x" revision-of -x
 run "an argument that starts with a dash, after a path" 120 "" "stage: usage: an argument starts with a dash: -n" revision-of "$d/report.md" -n
-run "a dash inside an argument is no dash" 0 "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03" "" revision-of "$d/report.md"
+run "a dash inside an argument is no dash" 0 "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03" "" revision-of "$d/2026-10-24-0912-app-1/report.md"
 if command -v cygpath > /dev/null 2>&1; then
 	newrun
 	put "$d/report.md" 'revision: sha256:old\nhello\n'
@@ -404,8 +405,7 @@ run "missing-positions, no missing.txt" 121 "" "stage: cannot read: $d/tmp/missi
 
 # ---------------------------------------------------------------------------
 # slice-add: the sections of an id start and end only at a line outside a code fence.
-# The ledgers and the expected sections are those of the source's lint check on the slice
-# programs, with the source line each section now carries.
+# The ledgers hold headings inside a code fence; each expected section starts with its source line.
 newrun
 mkdir -p "$d/ledger"
 cat > "$d/ledger/5.md" << 'EOF'

@@ -43,11 +43,12 @@ document at its sha, never the digest. Agents: one `audit:digester` per chunk.
       failure part way included. A file whose path holds one of `{ } * ? [ ] " ' $` or a
       backtick is never named in a script argument: it is not chunked, and the corpus's first
       chunk lists it as `not read: path holds a character the audit cannot pass`.
-   5. Number the chunks from 1 across all corpora in source order. For chunk `N`, write
-      `guidelines/chunk-N.md`: the source name, its sha, its read path and mode from the
-      brief, the file list with sizes, the chunk's total bytes and, in the corpus's first
-      chunk only, its skipped binary files. A byte-range chunk lists its one entry
-      `<path> bytes <start>-<end>` and adds the range's first line number
+   5. Make `guidelines/` in the run directory with
+      `sh "<scripts>/forms.sh" mkdirs "<run dir>/guidelines"`. Number the chunks from 1 across all
+      corpora in source order. For chunk `N`, write `guidelines/chunk-N.md`: the source name, its
+      sha, its read path and mode from the brief, the file list with sizes, the chunk's total bytes
+      and, in the corpus's first chunk only, its skipped binary files. A byte-range chunk lists its
+      one entry `<path> bytes <start>-<end>` and adds the range's first line number
       (`sh "<scripts>/forms.sh" count lines "<file>" 1 <start>`, plus 1), its line count
       (`sh "<scripts>/forms.sh" count lines "<file>" <start+1> <end-start>`, plus 1 when the range's
       last byte is not an LF), and the file's total size.

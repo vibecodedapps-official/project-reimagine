@@ -35,6 +35,13 @@ const listUnder = (lines, key) => {
   return items;
 };
 
+// The host shows < and > in a description escaped; a quoted empty value is still empty.
+const assertDescription = (text, who) => {
+  const bare = (text ?? '').replace(/^(["'])(.*)\1$/, '$2').trim();
+  assert.ok(bare, `${who} has an empty description`);
+  assert.ok(!bare.includes('<') && !bare.includes('>'), `${who}: the host shows < and > in a description escaped`);
+};
+
 const SKILLS = ['act', 'audit', 'handoff', 'resume', 'run'];
 const AGENTS = {
   adversary: ['read', 'search', 'execute', 'edit'],
@@ -102,7 +109,7 @@ test('each skill\'s frontmatter is name, the folder\'s name, and description, an
     const lines = frontmatter(read(`skills/${skill}/SKILL.md`));
     assert.deepEqual(keys(lines), ['name', 'description'], skill);
     assert.equal(value(lines, 'name'), skill);
-    assert.ok(value(lines, 'description'), `${skill} has an empty description`);
+    assertDescription(value(lines, 'description'), skill);
   }
 });
 
@@ -111,7 +118,7 @@ test('each agent file\'s frontmatter is name, description, tools and include-cus
     const lines = frontmatter(read(`agents/${agent}.md`));
     assert.deepEqual(keys(lines), ['name', 'description', 'tools', 'include-custom-instructions'], agent);
     assert.equal(value(lines, 'name'), agent);
-    assert.ok(value(lines, 'description'), `${agent} has an empty description`);
+    assertDescription(value(lines, 'description'), agent);
     assert.equal(value(lines, 'tools'), '', `${agent}: tools is a list`);
     assert.deepEqual(listUnder(lines, 'tools'), tools, agent);
     assert.equal(value(lines, 'include-custom-instructions'), 'true');
@@ -140,7 +147,9 @@ test('handoff.sh check accepts the worked example of the loop\'s handoff.md', ()
   const section = lines.slice(lines.indexOf('## Example'));
   const open = section.indexOf('`handoff.md`:') + 2;
   assert.ok(open > 1 && section[open] === '```', 'the example\'s fence was not found');
-  const example = section.slice(open + 1, section.indexOf('```', open + 1));
+  const close = section.indexOf('```', open + 1);
+  assert.ok(close > open, 'the example\'s closing fence was not found');
+  const example = section.slice(open + 1, close);
   const dir = mkdtempSync(join(tmpdir(), 'audit-handoff-'));
   try {
     const path = join(dir, 'handoff.md').replace(/\\/g, '/');

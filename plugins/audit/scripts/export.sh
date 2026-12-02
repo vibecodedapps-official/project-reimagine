@@ -20,11 +20,13 @@
 #                             written as the pointer file
 #   not-written <n>           entry number n (counted from 1) has a path with a newline or a
 #                             backslash, with an empty, "." or ".." component or a leading
-#                             slash, or, where the destination's file system ignores case
-#                             (found by one probe file in <dest dir>), one whose path, or a
-#                             folder of it, differs only in case from an entry already
-#                             written or from a folder of one, clashes as a file against a
-#                             folder, or is already there: nothing is written for it
+#                             slash, is a mode 120000 blob that holds a newline (its target
+#                             would need more than one line), or, where the destination's
+#                             file system ignores case (found by one probe file in
+#                             <dest dir>), one whose path, or a folder of it, differs only
+#                             in case from an entry already written or from a folder of
+#                             one, clashes as a file against a folder, or is already
+#                             there: nothing is written for it
 # <dest dir> is expected to hold no file of an earlier export (the caller removes the tree
 # first); where case is ignored, a file already there is listed, not overwritten. The case
 # comparison of the entries folds ASCII only; the file already there catches the rest.
@@ -156,6 +158,11 @@ emit() {
 			git -C "$repo" cat-file blob "$oid" > "$out" || return $?
 		fi
 		if [ "$tag" = l ]; then
+			if [ "$(wc -l < "$out")" -ne 0 ]; then
+				rm -f "$out"
+				printf 'not-written %s\n' "$n"
+				continue
+			fi
 			target=$(cat "$out")
 			printf 'symlink %s %s\n' "$path" "$target"
 			continue

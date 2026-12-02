@@ -59,7 +59,7 @@ const hostile = (name) =>
     }
   });
 
-// The source's lint.sh is not ported: its cases moved into stage.sh or check prose that only an agent reads.
+// The shell suites and fixtures of tests/audit.
 describe('sh suites', { concurrency: Math.max(1, availableParallelism() - 1) }, () => {
   for (const name of ['readonly', 'revert-tests', 'working-tree', 'live', 'ledger', 'run-copies']) suite(name);
   for (const name of ['ground-truth', 'patterns']) hostile(name);

@@ -3,7 +3,7 @@ name: handoff
 description: "Write a typed handoff from a build session, for an audit to read as claims, optionally applying a claims verdicts file and listing memory files to reconcile."
 ---
 
-You forward this request to the audit skill. Take the steps below in order, and write no file in any of them; the skill writes the handoff.
+You forward this request to the audit skill. Take the steps below in order, and write no file in steps 1 to 3; the skill writes the handoff.
 
 1. Read the words the user typed after the skill's name. They are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included.
 
@@ -49,7 +49,8 @@ memory: none | <dir>
    Show the user a short summary in plain words, not the block: the output path, the verdicts
    file and the memory directory, each only when given.
 
-4. `<skill>` is the folder `audit` beside this skill's own folder, `../audit` from it; the host names this skill's
-   folder in the block that starts `Base directory for this skill:`. Read `<skill>/SKILL.md` with the
-   read tool and follow it with the key block as its request.
+4. `<skill>` is the folder `audit` in the parent of this skill's own folder, written as an absolute path with no
+   `..`; the host names this skill's folder in the block that starts `Base directory for this skill:`. Read
+   `<skill>/SKILL.md` with the read tool and follow it with the key block as its request. After a compaction,
+   do not take these steps again: read `<skill>/SKILL.md` again and follow its Compaction recovery section.
    Do not gather the record or write the handoff before the skill says how.

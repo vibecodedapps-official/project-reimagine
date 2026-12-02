@@ -53,17 +53,18 @@ in split mode as in normal mode.
    entry. Every id lands in exactly one part, so the cut ends and is the same each
    time. Remove `tmp/block.md` with `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/block.md"` when the slices are written.
 
-3. Launch one merger per group or part, scope `<group>` (or `<group>-<k>`), scratch
-   folder `<run dir>/tmp/agents/7-<group>/`. The prompt holds the paths of
-   `common.md`, its slice, the three ledger files "for duplicate checks only", the
-   line count of `common.md` and the slice as in step 6, and the output path
-   `converged/<group>.md` (or `converged/<group>-<k>.md`). It reads its slice and opens a ledger section, found
-   with the search tool, only to settle a suspected duplicate inside the slice, recording each
-   section it opened and why under its own `opened:` heading, apart from `runs:`.
-   Each item holds the defect, its sources, each position's severity and label, the
-   disposition, the gate, the absorbed ids, every site those ids give for the defect and a
-   ledger section pointer, with no `C<n>` id yet, and the `absorbs` and `gate` lines in
-   the forms of step 6. Each file ends with `status: complete`.
+3. Make `converged/` in the run directory with
+   `sh "<scripts>/forms.sh" mkdirs "<run dir>/converged"`. Launch one merger per group or part,
+   scope `<group>` (or `<group>-<k>`), scratch folder `<run dir>/tmp/agents/7-<group>/`. The prompt
+   holds the paths of `common.md`, its slice, the three ledger files "for duplicate checks only",
+   the line count of `common.md` and the slice as in step 6, and the output path
+   `converged/<group>.md` (or `converged/<group>-<k>.md`). It reads its slice and opens a ledger
+   section, found with the search tool, only to settle a suspected duplicate inside the slice,
+   recording each section it opened and why under its own `opened:` heading, apart from `runs:`.
+   Each item holds the defect, its sources, each position's severity and label, the disposition, the
+   gate, the absorbed ids, every site those ids give for the defect and a ledger section pointer,
+   with no `C<n>` id yet, and the `absorbs` and `gate` lines in the forms of step 6. Each file ends
+   with `status: complete`.
 
 4. Launch the final merger, scope `converged`, scratch folder
    `<run dir>/tmp/agents/7-converged/`, with the paths of

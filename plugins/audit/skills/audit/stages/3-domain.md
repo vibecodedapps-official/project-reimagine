@@ -16,15 +16,16 @@ per code base.
    the `git -C "<run dir>" hash-object --no-filters "<run dir>/<file>"` hashes of `audit-brief.md`, `common.md`, `claims.md`,
    `groups.md` and every `forge/<bundle>/` file, the pinned sha of each code base, and
    `plugin_version`.
-3. **Questions.** For each code base `<source>`, write `domain/<source>-questions.md`, one
-   block per ticket. Each question asks how `<source>` handles something the ticket
-   changes: one question per behavior, rule, input, output or edge case that the ticket
-   text, its acceptance criteria, or a `claim` line of `claims.md` tagged with the ticket
-   says the change adds, alters or removes. When the source is the system the change ports
-   or replaces, the questions are parity questions: does the change do what the source
-   does, case by case. Number them `<ticket>-M<n>`, and give each the id of the group in
-   `groups.md` whose files it concerns and the claim numbers it covers. A ticket with no
-   question for this source is listed with `none`.
+3. **Questions.** Make `domain/` in the run directory with
+   `sh "<scripts>/forms.sh" mkdirs "<run dir>/domain"`. For each code base `<source>`, write
+   `domain/<source>-questions.md`, one block per ticket. Each question asks how `<source>` handles
+   something the ticket changes: one question per behavior, rule, input, output or edge case that
+   the ticket text, its acceptance criteria, or a `claim` line of `claims.md` tagged with the ticket
+   says the change adds, alters or removes. When the source is the system the change ports or
+   replaces, the questions are parity questions: does the change do what the source does, case by
+   case. Number them `<ticket>-M<n>`, and give each the id of the group in `groups.md` whose files
+   it concerns and the claim numbers it covers. A ticket with no question for this source is listed
+   with `none`.
 4. **Launch.** Queue one `audit:mapper` per code base (SKILL.md, Queue and Agent launch
    rules); maps follow the digests and come before pass one. A `_test` `hold` that
    names stage 3 holds them, as `fault-injection.md` says. The scope id is `<source>`.

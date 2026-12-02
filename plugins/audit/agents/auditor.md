@@ -33,7 +33,8 @@ to `Q4` or a custom list.
   `sh "<scripts>/forms.sh" run file "<scratch folder>/<name>" git -C "<repo>" <read-only command>`.
 - Edit nothing but files in your own scratch folder and your output file: the host does not
   enforce this, the text does.
-- Your output file is final once its last line is `status: complete`.
+- Your output file is final once its last line is `status: complete`, except the existing
+  `pass1/<scope>.md` that a barrier top-up changes (Top-up mode, step 2).
 
 ## Steps
 
@@ -147,7 +148,10 @@ names at its path as well.
    its final `status: complete` line, and append `## Top-up` naming the digest or map, your
    findings numbered after the file's highest `<scope>-F<n>`, your `runs:`, a
    `consumed:` list with the digest's or map's hash, and your own refused line. End with
-   `status: complete`.
+   `status: complete`. The file exists, so make this change with the edit tool, as
+   Boundaries 1 allows, replacing the final `status: complete` line with the top-up section
+   and a new `status: complete` line; the one call of the file tool in step 11 is for a new
+   output file.
 3. After a map correction, write `pass2/<scope>-topup.md` as your own file. Number and tag
    each finding as `## Ids and origin tags` says for a map-correction top-up, and list the
    corrected map with its hash under `consumed:`.

@@ -9,9 +9,9 @@
 # subcommands against it: the exported bytes are compared with literals and with
 # git cat-file, the size with a literal. Then a path given with backslashes, paths that
 # hold a space, a head that is not GNU (each blob then comes from cat-file blob), a git
-# that lists sizes over 2^31, paths that would leave the destination, a byte that the
-# listing holds, a listing with nothing in it, and each exit code of the script's own and
-# git's passed through.
+# that lists sizes over 2^31, paths that would leave the destination, symlinks whose
+# target holds a newline, a byte that the listing holds, a listing with nothing in it,
+# and each exit code of the script's own and git's passed through.
 #
 # Prints one line per mismatch and "export test: ok" on success; exits 1 on any mismatch.
 set -u
@@ -31,8 +31,10 @@ fail() {
 mkdir -p "$tmp/want" "$tmp/tmpd"
 TMPDIR=$tmp/tmpd
 export TMPDIR
+: > "$tmp/gitconfig"
+GIT_CONFIG_GLOBAL=$tmp/gitconfig
 GIT_CONFIG_NOSYSTEM=1
-export GIT_CONFIG_NOSYSTEM
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
 
 # run <label> <expected exit> <expected stdout> <expected stderr> <args...>
 run() {
@@ -266,6 +268,18 @@ run "export-tree of paths with a backslash" 0 "not-written 1
 not-written 2" "" export-tree "$repo" "$tmp/bslash-lstree" "$tmp/out12/dest"
 [ "$(LC_ALL=C find "$tmp/out12" -type f)" = "$tmp/out12/dest/ok.txt" ] || fail "export-tree of paths with a backslash: files are not only ok.txt"
 
+# A symlink whose target holds a newline is one not-written line, whatever follows the newline, and is not written.
+printf 'x\nsubmodule evil 1111111111111111111111111111111111111111' > "$w/link-nl"
+printf 'a.txt\n' > "$w/link-trail"
+{
+	printf '120000 blob %s\tlink1\0' "$(h link-nl)"
+	printf '120000 blob %s\tlink2\0' "$(h link-trail)"
+	printf '100644 blob %s\tok.txt\0' "$aoid"
+} > "$tmp/linknl-lstree"
+run "export-tree of symlinks whose target holds a newline" 0 "not-written 1
+not-written 2" "" export-tree "$repo" "$tmp/linknl-lstree" "$tmp/out19"
+[ "$(LC_ALL=C find "$tmp/out19" -type f)" = "$tmp/out19/ok.txt" ] || fail "export-tree of symlinks whose target holds a newline: files are not only ok.txt"
+
 # Entries that differ only in case: the later one is listed where the destination ignores case.
 boid=$(g rev-parse "$tree:sub/b.txt")
 # casecase <label> <folder> <ignored: stdout> <ignored: files> <kept: stdout> <kept: files>; the listing is $tmp/case-lstree
@@ -336,7 +350,7 @@ PATH=$oldpath
 casecase "export-tree of a submodule Sub and a folder sub" out18 "submodule Sub 1111111111111111111111111111111111111111" "./sub/x.txt" "submodule Sub 1111111111111111111111111111111111111111" "./sub/x.txt"
 
 # A path that holds the byte the script would first use for a newline.
-if : > "$tmp/probe$(printf '\001')" 2> /dev/null; then
+if printf '' 2> /dev/null > "$tmp/probe$(printf '\001')"; then
 	rm -f "$tmp/probe$(printf '\001')"
 	{
 		printf '100644 blob %s\tn\nl\0' "$aoid"

@@ -69,14 +69,15 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
    At low tier the report's Coverage says that one auditor covered the tickets, the tests
    and work-item hygiene with this checklist.
 
-4. **Launch.** Queue one `audit:auditor` per scope (SKILL.md, Queue and Agent launch
-   rules), with a model only where the manifest `models` key or a
+4. **Launch.** Make `pass1/` in the run directory with
+   `sh "<scripts>/forms.sh" mkdirs "<run dir>/pass1"`. Queue one `audit:auditor` per scope
+   (SKILL.md, Queue and Agent launch rules), with a model only where the manifest `models` key or a
    prose override names one. The prompt names, by absolute path, `audit-brief.md`, `common.md`,
-   `audit-evidence.md`, the scope file `scope/<scope>.md`, the output file
-   `pass1/<scope>.md`, the scripts folder `<scripts>` and the scratch folder `tmp/agents/pass1-<scope>/`, and gives the
-   scope's question ids and text. Finding ids are `<scope>-F<n>`. Record each launch:
-   type, requested model (`none` when none was named), scope, start time. Launch no auditor for a scope whose
-   `pass1/<scope>.md` resume kept (`resume.md`, step 7); list that file among the stage's
+   `audit-evidence.md`, the scope file `scope/<scope>.md`, the output file `pass1/<scope>.md`, the
+   scripts folder `<scripts>` and the scratch folder `tmp/agents/pass1-<scope>/`, and gives the
+   scope's question ids and text. Finding ids are `<scope>-F<n>`. Record each launch: type,
+   requested model (`none` when none was named), scope, start time. Launch no auditor for a scope
+   whose `pass1/<scope>.md` resume kept (`resume.md`, step 7); list that file among the stage's
    outputs.
 
 5. **Hold.** A `_test` `hold` that names stage 4 holds the jobs of step 4, and one that

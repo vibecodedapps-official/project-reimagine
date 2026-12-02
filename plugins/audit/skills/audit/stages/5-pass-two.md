@@ -16,13 +16,14 @@ restate the finding schema or the output contract.
    `running` (SKILL.md, State files), with the `git -C "<run dir>" hash-object --no-filters "<run dir>/<file>"` hashes of
    its inputs.
 
-2. **Launch.** For each scope that clears the barrier, queue one `audit:adversary` (SKILL.md,
-   Queue and Agent launch rules), with a model only where the
+2. **Launch.** Before the first launch, make `pass2/` in the run directory with
+   `sh "<scripts>/forms.sh" mkdirs "<run dir>/pass2"`. For each scope that clears the barrier, queue
+   one `audit:adversary` (SKILL.md, Queue and Agent launch rules), with a model only where the
    manifest `models` key or a prose override names one. Each is a new agent, never a fork and never
-   the continuation of another agent, so it starts without pass one's framing. The prompt
-   names, by absolute path, `audit-brief.md`, `common.md`, `audit-evidence.md`, the scope
-   file `scope/<scope>.md`, the one report `pass1/<scope>.md`, the output file
-   `pass2/<scope>.md`, the scripts folder `<scripts>` and the scratch folder `tmp/agents/pass2-<scope>/`, and gives the
+   the continuation of another agent, so it starts without pass one's framing. The prompt names, by
+   absolute path, `audit-brief.md`, `common.md`, `audit-evidence.md`, the scope file
+   `scope/<scope>.md`, the one report `pass1/<scope>.md`, the output file `pass2/<scope>.md`, the
+   scripts folder `<scripts>` and the scratch folder `tmp/agents/pass2-<scope>/`, and gives the
    scope's question ids and text and how much to attack at the tier:
 
    | Tier | Verified OK items and outward-trace entries to attack |

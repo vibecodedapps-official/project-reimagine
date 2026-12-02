@@ -3,7 +3,7 @@ name: resume
 description: "Resume an audit run by its id, from the first stage that is incomplete or whose inputs changed, or from a named stage, optionally with a file of approved live check results."
 ---
 
-You forward this request to the audit skill. Take the steps below in order, and write no file in any of them.
+You forward this request to the audit skill. Take the steps below in order, and write no file in steps 1 to 3.
 
 1. Read the words the user typed after the skill's name. They are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included.
 
@@ -53,7 +53,8 @@ memory: none
    Show the user a short summary in plain words, not the block: the run id, and the stage or
    the live file when given.
 
-4. `<skill>` is the folder `audit` beside this skill's own folder, `../audit` from it; the host names this skill's
-   folder in the block that starts `Base directory for this skill:`. Read `<skill>/SKILL.md` with the
-   read tool and follow it with the key block as its request.
+4. `<skill>` is the folder `audit` in the parent of this skill's own folder, written as an absolute path with no
+   `..`; the host names this skill's folder in the block that starts `Base directory for this skill:`. Read
+   `<skill>/SKILL.md` with the read tool and follow it with the key block as its request. After a compaction,
+   do not take these steps again: read `<skill>/SKILL.md` again and follow its Compaction recovery section.
    Do not decide which stages rerun, or act on the run yourself.

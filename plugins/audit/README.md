@@ -22,7 +22,7 @@ These are the documented forms. No install of `audit` from this catalog was run.
 ## Requirements
 
 - `node` on the PATH, which the audit uses to read the time, and `git`.
-- A POSIX `sh` with `awk`, which the audit's scripts run on. On Windows, Git for Windows'.
+- A POSIX `sh` with `awk`, which the audit's scripts run on, with `sh` on the PATH of the session's shell.
 - On Windows, Git for Windows. The script that runs a bundle's tests also calls Windows PowerShell, which Windows includes.
 - `jq` for four parts: reading a GitHub pull request, the live checks, the validation of `work-items.jsonl`, and the check for collisions with open pull requests. On Windows, `winget install jqlang.jq`; on macOS, `brew install jq`, or the `/usr/bin/jq` that macOS 15 and later ship.
 
@@ -55,7 +55,7 @@ Everything else goes in the manifest.
 
 Before it does anything else, the audit prints what it read: bundles, references, sources of truth, claims files, effort, budget, model overrides, and how each ticket was found. Then it asks you to pause background fetch, for example VS Code `git.autofetch`, since a fetch during the run can stop it. Nothing is pre-approved, since a pattern wide enough to cover git reads would also cover a git option that writes a file or runs a program: every call follows the session's permission level. Under a level that asks, a run is expected to ask before each script it runs, each git read, each `gh` read, each reading of the time, and wherever else the host's own policy does not approve. `git fetch` and every write of `/audit:act` are never pre-approved; the audit asks for each in words first. The audit tells you once, before stage 1, where it may prompt. Its agents hold the host's `edit` tool, so an agent's edit may prompt too: that they edit nothing but files in their own scratch folder and their output file is a rule of the text, not of the host, and the read-only check covers the audited repositories only (see The read-only boundary).
 
-So a run with no one to answer needs a permission mode that lets its commands run. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
+So a run with no one to answer needs a permission level that lets its commands run. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
 
 Commands, which are skills of the plugin that the host lists under these names:
 
@@ -211,9 +211,9 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - The host reports no token counts, so an agent's record holds `tokens` as null and says why; its start, end and duration are the session's own reads of the time.
 - The agents' files give `name`, `description`, `tools` and `include-custom-instructions: true`, and no model. The agents hold the host's `edit` tool, so editing nothing but their scratch folder and their output file is a rule of the text.
 - The plugin data directory is `<data>` under `COPILOT_HOME`, else `~/.copilot`, which an uninstall leaves.
-- Apart from the time read and a repository's own commands, which run as the repository gives them, no command holds a pipe, a redirect, `&&`, a shell variable or program text. Four scripts of the port, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh`, run what the source wrote inline, and the twelve scripts of the source run through `forms.sh run`; the scripts take a path written with backslashes or with forward slashes. No script needs `jq` where the source's step needed none. The time is read with `node -e`, and the files a session or an agent composes are written with the file tool.
+- Apart from the time read and a repository's own commands, which run as the repository gives them, no command holds a pipe, a redirect, `&&`, a shell variable or program text. Four scripts of the port, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh`, run what the source wrote inline, and eleven of the source's twelve scripts run through `forms.sh run`, and `collisions.sh` through `forge.sh collisions`; the scripts take a path written with backslashes or with forward slashes. No script needs `jq` where the source's step needed none. The time is read with `node -e`, and the files a session or an agent composes are written with the file tool.
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
-- The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the bundle takes the source's stop message.
+- The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
 - A question is asked in the reply with its answer forms, and silence ends the turn. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
 - The version is 0.1.0, the port's, where the source's is 0.1.36.
 

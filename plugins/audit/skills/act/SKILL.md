@@ -3,7 +3,7 @@ name: act
 description: "Act on items of a finished audit report that the user names by id, such as C1 and C4: after approval and checks, the skill makes local commits for those fixes, one per item with --per-item."
 ---
 
-You forward this request to the audit skill. Take the steps below in order, and write no file in any of them.
+You forward this request to the audit skill. Take the steps below in order, and write no file in steps 1 to 3.
 
 1. Read the words the user typed after the skill's name. They are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included.
 
@@ -49,8 +49,9 @@ memory: none
    Show the user a short summary in plain words, not the block: the run id, the item ids, and
    one commit per item when `--per-item` is given.
 
-4. `<skill>` is the folder `audit` beside this skill's own folder, `../audit` from it; the host names this skill's
-   folder in the block that starts `Base directory for this skill:`. Read `<skill>/SKILL.md` with the
-   read tool and follow it with the key block as its request.
+4. `<skill>` is the folder `audit` in the parent of this skill's own folder, written as an absolute path with no
+   `..`; the host names this skill's folder in the block that starts `Base directory for this skill:`. Read
+   `<skill>/SKILL.md` with the read tool and follow it with the key block as its request. After a compaction,
+   do not take these steps again: read `<skill>/SKILL.md` again and follow its Compaction recovery section.
    Approval, checks and commits happen in the skill, and only for the items listed; do
    not act on any item yourself.

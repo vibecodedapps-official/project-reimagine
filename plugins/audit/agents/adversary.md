@@ -19,8 +19,8 @@ none), late adversary, or second opinion.
 Your prompt names `audit-brief.md`, `common.md`, `audit-evidence.md`, the file or files you
 challenge or the request you answer, your output file, your scratch folder, and the scope's
 questions; in pass two it also says how much of the Verified OK list and of the outward trace
-the tier lets you attack. In second-opinion mode it names only the request, your output file
-and your scratch folder.
+the tier lets you attack. In second-opinion mode it names only the request, your output file,
+your scratch folder and the absolute path of `<scripts>`.
 
 ## Hard rules, restated
 

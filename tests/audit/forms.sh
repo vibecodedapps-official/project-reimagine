@@ -411,7 +411,6 @@ run "count lines of a range at the end" 0 1 "" count lines cnt.txt 4 10
 run "count records of a range at the end" 0 2 "" count records cnt.txt 4 10
 run "count bytes of a range at the end" 0 2 "" count bytes cnt.txt 4 10
 run "count bytes of a range past the end" 0 0 "" count bytes cnt.txt 9 10
-run "count, backslashes" 0 5 "" count bytes 'cnt.txt'
 mkdir cd
 cp cnt.txt cd/cnt.txt
 run "count, backslashes in a folder" 0 5 "" count bytes 'cd\cnt.txt'

@@ -41,16 +41,16 @@ adversary runs, `ledger/7.md`, `gate.md`, `converged.md`, and in split mode
       at every tier, every `## <id>` of `live/findings.md`.
 
    2. Launch one fresh `audit:adversary` in late adversary mode, per `SKILL.md`, "Agent launch
-      rules": the tool the host gives for launching an agent, waiting for its reply, never
-      in the background, a model named on the launch only where a prose override or the
-      manifest `models` key gives one for the adversary role, scope `late`, scratch folder `<run dir>/tmp/agents/7-late/`
-      (`7-late-<n>/` for a relaunch). The prompt holds the paths of `audit-brief.md`,
-      `common.md`, `audit-evidence.md`, `ledger/5.md`, `ledger/6.md`,
-      `tmp/late-ids.txt`, and, whichever exist, `live/findings.md`, `live/claims.md`,
-      each carried file `live/findings.md` names and each result copy the derived files
-      cite (`live.md`, "Derivation"), for the adversary to read in full; the output
-      path `late/adversary.md`, which the agent writes itself; and the absolute path of
-      `<scripts>`.
+      rules": the tool the host gives for launching an agent, waiting for its reply, never in the
+      background, a model named on the launch only where a prose override or the manifest `models`
+      key gives one for the adversary role, scope `late`, scratch folder
+      `<run dir>/tmp/agents/7-late/` (`7-late-<n>/` for a relaunch). The prompt holds the paths of
+      `audit-brief.md`, `common.md`, `audit-evidence.md`, `ledger/5.md`, `ledger/6.md`,
+      `tmp/late-ids.txt`, and, whichever exist, `live/findings.md`, `live/claims.md`, each carried
+      file `live/findings.md` names and each result copy the derived files cite (`live.md`,
+      "Derivation"), for the adversary to read in full; the output path `late/adversary.md`, which
+      the agent writes itself; and the absolute path of `<scripts>`. Make `late/` before the launch
+      with `sh "<scripts>/forms.sh" mkdirs "<run dir>/late"`.
 
    3. What the agent writes. For each listed id one block
       `### verdict on <id>: <verdict>`, the verdict one of `survives`, `downgraded`,

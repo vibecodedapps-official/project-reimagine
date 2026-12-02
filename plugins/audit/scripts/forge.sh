@@ -43,7 +43,8 @@
 # Exit 120 with one line on stderr `forge: usage: <what>` on a usage error: the count, an
 # unknown subcommand, field or sink word, an empty argument or one with a line break, a
 # host, owner or repo that holds a character outside letters, digits and ._:- or starts
-# with -, a number that is not digits. Exit 121 with one line `forge: cannot <what>:
+# with -, a number that is not digits (collisions checks no number: it passes on
+# collisions.sh's own refusal and status). Exit 121 with one line `forge: cannot <what>:
 # <path>` when this script itself cannot read, make, write or move a file. Any other
 # code, and all other stderr, is the wrapped program's (git, gh, jq, collisions.sh).
 # Nothing is run on exit 120 or 121 from a check made before the run.
