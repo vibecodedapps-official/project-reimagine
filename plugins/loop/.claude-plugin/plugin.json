@@ -1,0 +1,8 @@
+{
+  "name": "loop",
+  "version": "0.1.0",
+  "description": "The port of reimagine-engine's loop plugin to the Copilot harness: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.",
+  "author": { "name": "vibecodedapps.net" },
+  "repository": "https://github.com/vibecodedapps-official/project-reimagine",
+  "license": "Apache-2.0"
+}
