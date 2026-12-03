@@ -234,12 +234,13 @@ compaction, read the item ids and `--per-item` from the block recorded there.
       message follows the repository's convention, read from `git -C "<repo>" log`, and names
       no model, agent or tool and no term the audit or a run coined, such as an item
       id (`C<n>`, `claim <n>`, `W<n>`), a stage or a verdict; where its body speaks of
-      an item, it names the item by what it fixes. Type no attribution trailer of your
-      own, and keep one the host's attribution setting adds, even where it names a
-      model or tool. Its body carries, for each item, the demonstration result before
-      the change and the same command's result after it, or why there was none. No hook
-      is skipped and `--no-verify` is never passed; when a hook fails, stop and report
-      it.
+      an item, it names the item by what it fixes. Type no attribution trailer of your own, and
+      keep one the host's attribution setting gives, even where it names a model or tool: a
+      `Co-authored-by` line that the host's instructions ask for on a commit is that setting, so
+      add it as the host words it, and add none where the host asks for none. Its body carries,
+      for each item, the demonstration result before the change and the same command's result
+      after it, or why there was none. No hook is skipped and `--no-verify` is never passed;
+      when a hook fails, stop and report it.
    10. Log the commit.
 
 8. **No push and no forge edits.** Act never pushes, and never edits a ticket or a pull
