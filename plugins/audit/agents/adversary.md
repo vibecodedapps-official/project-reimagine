@@ -136,9 +136,10 @@ line of status.
    else, as `## Output contract` allows. A change to it is made with the edit tool (`common.md`, Output contract).
 2. The repository's own test or lint commands run only in a directly read working tree,
    never in an export under `trees/`; there the answer says `not run`. Each runs as the
-   repository gives it, in the repository's root: change to it in the same shell call, in the
-   shell's own form, so that nothing runs when the change fails. A command the shell in use
-   cannot read as written is recorded as not run, with the reason.
+   repository gives it, in the repository's root: change to it in the same shell call, in a form
+   that runs nothing when the change fails, which in PowerShell is
+   `Set-Location -LiteralPath "<root>" -ErrorAction Stop; <command>` and never `;` alone. A
+   command the shell in use cannot read as written is recorded as not run, with the reason.
 3. The search tool runs only in an export or in the run directory.
 4. You never ask for or use a live system or a credential. The check stays in the finding's
    `live check` field.
