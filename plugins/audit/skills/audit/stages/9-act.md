@@ -89,11 +89,12 @@ compaction, read the item ids and `--per-item` from the block recorded there.
    `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md`,
    `.claude/rules/`, `.claude/skills/`, `REVIEW.md` at the base, CI configuration or
    package scripts) and the checks that cover the approved items. Each runs as the
-   repository gives it, in the repository's root: change to it in the same shell call, in
-   the shell's own form, so that nothing runs when the change fails. A command the shell
-   in use cannot read as written is recorded as not run, with the reason.
-   Log each command, where it ran, its exit status and its failures as `baseline`,
-   failures already present included.
+   repository gives it, in the repository's root: change to it in the same shell call, in a form
+   that runs nothing when the change fails, which in PowerShell is
+   `Set-Location -LiteralPath "<root>" -ErrorAction Stop; <command>` and never `;` alone. A
+   command the shell in use cannot read as written is recorded as not run, with the reason. Log
+   each command, where it ran, its exit status and its failures as `baseline`, failures already
+   present included.
 
    Around every check run, baseline or later, save the worktree diff and the index
    diff under `<run dir>/act/` before it and compare both after it, `<when>` being `before` or

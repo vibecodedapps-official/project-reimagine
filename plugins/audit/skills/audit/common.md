@@ -62,9 +62,10 @@ Every rule holds in every stage, for the orchestrator and for every agent.
      file tool;
    - when a question needs a run in a directly read tree, the repository's own test or
      lint commands, which may write ignored build output, run as the repository gives
-     them, in the repository's root: change to it in the same shell call, in the shell's
-     own form, so that nothing runs when the change fails. A command the shell cannot
-     read as written is recorded as not run, with the reason.
+     them, in the repository's root: change to it in the same shell call, in a form that runs
+     nothing when the change fails, which in PowerShell is
+     `Set-Location -LiteralPath "<root>" -ErrorAction Stop; <command>` and never `;` alone. A
+     command the shell cannot read as written is recorded as not run, with the reason.
 
    No git command an agent runs takes `-c`, `--output`, `-O`, `--open-files-in-pager`,
    `--upload-pack` or `--exec`, since each writes a file or runs a program. There is no interpreter
