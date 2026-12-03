@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `gate` plugin 0.1.27 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
 
-No run on the host has shown this port. The hand run is item 9 of `docs/acceptance.md` in the port's repository, not yet run.
+Status: the port ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). No run has shown a pull request target, a manifest target, a `gh` read or Copilot CLI.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ These are the documented forms. No install of `gate` from this catalog was run.
 
 ## Use
 
-Say it in plain words, or type `/gate` followed by the same words. `/gate` is the name the Agents window listed for the source's skill (`docs/acceptance.md`, items 1 (b) and 3); the port's own listing was not run.
+Say it in plain words, or type `/gate` followed by the same words. `/gate` is the name the Agents window lists for this skill (`docs/acceptance.md`, item 9 (a)).
 
 - `reimagine gate PR 73`
 - `gate PR <n>`, or `gate PR 73 and 74`, or a pull request URL
@@ -62,7 +62,7 @@ Invoking the gate by name approves, for that run only: fix commits on each targe
 
 These always ask: a force push, `--no-verify`, a merge, a rebase, an amend, a reset, anything that deploys, such as a push that triggers a deploy, a change to repository settings and a new issue. A permission you deny is final; the gate does not retry it or work around it, and a denied commit or push ends the run `blocked`.
 
-Nothing is pre-approved. Under Manual permissions the window asked for a script call (`docs/acceptance.md` in the port's repository, item 2), so a run is expected to ask at each script call, each reading of the time, the `gh` reads, the commit and the push, and at whatever else the host's own policy does not approve (`docs/decisions.md`, decisions 5 and 9).
+Nothing is pre-approved. Under Manual permissions the window asked for a script call (`docs/acceptance.md` in the port's repository, item 2), so a run is expected to ask at each script call, each reading of the time, the `gh` reads, the commit and the push, and at whatever else the host's own policy does not approve (`docs/decisions.md`, decisions 5 and 9). In the two runs of item 9 the window asked 70 and 81 times, at each of those but the `gh` reads, which the runs did not make, and at most git commands; it did not ask at the agent launches or at the writes of the record's files, but for the one patch that also changed the exclude file.
 
 The commit of a refused push stays local, and the next run on the branch pushes it first, also to a branch the remote does not have yet, asking again where a push must ask, then reviews the branch afresh; when the remote has moved on, the run ends `blocked`, naming the branch; a "no fixes" run ends `blocked` on the commit instead. A dirty working tree ends the run `blocked` before it starts; the gate never stashes, resets or cleans.
 
