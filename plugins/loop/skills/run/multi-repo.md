@@ -8,7 +8,7 @@ The primary is the `<checkout>` of Step 0, Primary checkout (the toplevel of the
 
 **Host.** Every repository has the same host class and hostname. A mismatch ends the run `blocked`. Off github.com, every `gh` command except `gh api` that names a repository passes `-R <host>/<owner>/<repo>`.
 
-**Commands.** Run git as `git -C "<path>" <command>`. Run `gh` with `-R`, or inside the checkout: change to it in the same shell call, in the shell's own form, so that nothing runs when the change fails. `gh api` takes no `-R`: for an additional repository, write its owner and name in the endpoint, in double quotes (for example `"repos/owner/app-infra/pulls/<n>"`). Spell each API read out on one line with its endpoint and `--hostname <host>`.
+**Commands.** Run git as `git -C "<path>" <command>`. Run `gh` with `-R`, or inside the checkout: change to it in the same shell call, in a form that runs nothing when the change fails, which in PowerShell is `Set-Location -LiteralPath "<path>" -ErrorAction Stop; <command>` and never `;` alone. `gh api` takes no `-R`: for an additional repository, write its owner and name in the endpoint, in double quotes (for example `"repos/owner/app-infra/pulls/<n>"`). Spell each API read out on one line with its endpoint and `--hostname <host>`.
 
 **Step 0.1.** Read the instruction files and the ask-first rules of every repository and union them. The permission statement lists each repository's push and pull request.
 
