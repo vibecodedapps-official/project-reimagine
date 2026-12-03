@@ -33,7 +33,7 @@ In Copilot CLI or a Copilot session:
 /plugin install rules@project-reimagine
 ```
 
-These are the documented forms. The install of 0.2.0 from the catalog was not run, in either place. What was run is the install of the plugin's 0.2.0 from its folder in the Agents window (`docs/acceptance.md`, item 6), and the install of `review` from the catalog in Copilot CLI (item 7 (a)).
+These are the documented forms. The install of 0.2.0 from the catalog was not run, in either place. What was run is the install of the plugin's 0.2.0 from its folder in the Agents window (`docs/acceptance.md`, item 6), and the install of `review` from the catalog, in Copilot CLI and in the Agents window (item 7).
 
 The plugin keeps the source's name, `rules`, so uninstall the source's `rules` before you install this one in the same profile. In the Agents window the source's hook, which names its script in `args` beside `command`, denied every shell call (item 1 (d)), and no run shows what a profile does with two plugins of one name.
 
@@ -62,7 +62,7 @@ A draft for someone else, such as a reply, a ticket comment or an email, is chec
 
 The plan file `rules-plan.json`, the state file `rules-state.json` and a lock folder `rules.lock` are in `project-reimagine/rules` under `$COPILOT_HOME`, else under `~/.copilot`. The state file holds the digests you declined, the options last written and whether `/rules` created the instruction file. The script saves its plan there before it prints it; `status` and `session-start` write nothing.
 
-The script works the folder out from `COPILOT_HOME` in the environment of the shell that runs it. The hook's process had that variable in the Agents window (item 6); whether a session's shell has it was not run. Where it does not, the script reads and writes under `~/.copilot` while the host may read another folder. Look at the `target:` line before you answer yes.
+The script works the folder out from `COPILOT_HOME` in the environment of the shell that runs it. The hook's process had that variable in the Agents window (item 6), and so had a session's shell there (item 7 (c)). Where a shell does not, the script reads and writes under `~/.copilot` while the host may read another folder. Look at the `target:` line before you answer yes.
 
 The command line is `node rules.mjs <verb> [args]`, with the verbs `status`, `plan`, `remove`, `apply`, `decline` and `session-start`, and no folder argument. Any argument a verb does not take is refused for `status`, `plan`, `remove`, `apply` and `decline`. `session-start` given any argument prints nothing and exits 0, as it does on every error, so a hook entry in the source's form, with a folder after `session-start`, shows no notice.
 
@@ -205,7 +205,7 @@ A read through `gh` or an MCP tool whose text holds a listed string is denied to
 
 ## What differs from the source
 
-- The block goes in `copilot-instructions.md` under `$COPILOT_HOME`, else under `~/.copilot`. The source writes `CLAUDE.md` under `$CLAUDE_CONFIG_DIR`, else under `~/.claude`. Copilot CLI reads `~/.copilot/copilot-instructions.md` and does not list `~/.claude/CLAUDE.md` (`docs/architecture.md`, Instructions). That `COPILOT_HOME` moves the file the host reads, and that a session's shell has `COPILOT_HOME`, were not run (item 8). A link at the target is followed as in the source, and the outbound list stays in the config folder.
+- The block goes in `copilot-instructions.md` under `$COPILOT_HOME`, else under `~/.copilot`. The source writes `CLAUDE.md` under `$CLAUDE_CONFIG_DIR`, else under `~/.claude`. Copilot CLI reads `~/.copilot/copilot-instructions.md` and does not list `~/.claude/CLAUDE.md` (`docs/architecture.md`, Instructions). That `COPILOT_HOME` moves the file the host reads was not run (item 8); a session's shell in the Agents window has the variable (item 7 (c)). A link at the target is followed as in the source, and the outbound list stays in the config folder.
 - The block's markers are the source's, with different options: `core` and `style` here, `core` and `windows` in the source. A block the source wrote with the option `windows` is reported here as malformed and left alone, and the source does the same with a block written here with `style`, so one file cannot serve both plugins. That arises only where `copilot-instructions.md` is a link to the source host's instruction file, since a link at the target is followed.
 - The plan, state and lock files are in `project-reimagine/rules` under that folder. The source keeps them in the plugin's data directory, which it hands to the script as an argument; no plugin variable reaches a session's shell (item 2 (j)), so the script works the folder out itself and takes no folder argument. A command in the source's form, with a folder, fails and writes nothing. An uninstall leaves the folder; delete it by hand.
 - There is no `windows` rule. The source's second rule file, `rules/windows.md`, says what Bash does on Windows, and a session in the Agents window on Windows had no tool of that name (item 2 (j)); Copilot CLI and the Copilot app were not run. The options are `core` and `style`, and the default is `core` on every platform; the source's default on Windows adds `windows`. The owner can overturn this (`docs/decisions.md`, decision 8).

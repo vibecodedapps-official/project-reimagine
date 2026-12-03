@@ -8,7 +8,7 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 - `audit`: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.
 - `review`: a review of a pull request someone else wrote, ending in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.
 
-Status: the five plugins are on `main` and in the catalog, and no version is tagged. Little of the port has run on the host so far. The outbound check of `rules` ran in the Agents window as it is here, and `review` was installed in Copilot CLI from the catalog in a local folder. No session has run `gate`, `loop`, `audit`, the `review` skill or the rest of `rules`, and no install from the catalog on GitHub was run. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
+Status: the five plugins are on `main` and in the catalog, and no version is tagged. Little of the port has run on the host so far. In the Agents window, the outbound check of `rules` ran as it is here, and `review` was installed from the catalog on GitHub and ran one first review to its drafts. In Copilot CLI, `review` was installed from the catalog, on GitHub and in a local folder. No session has run `gate`, `loop`, `audit`, the rest of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
 
 ## Requirements
 
@@ -39,13 +39,13 @@ In Copilot CLI or a Copilot session:
 /plugin install review@project-reimagine
 ```
 
-These are the documented forms. What was run is the add of the catalog from a local folder and the install of `review` from it, in Copilot CLI (`docs/acceptance.md`, item 7 (a)). The add of the repository from GitHub and an install in the Agents window from the catalog were not run.
+These are the documented forms. What was run, for `review` alone (`docs/acceptance.md`, item 7): in the Agents window, the add of the marketplace and the install in the editor; and from a shell, `copilot plugin marketplace add vibecodedapps-official/project-reimagine` and `copilot plugin install review@project-reimagine`, which copy the plugin, and the same from a local folder, which loads it from that folder. The `/plugin` forms inside a session were not run.
 
 After installing `rules`, run `/rules`. It shows the change to your instruction file as a diff and writes nothing until you answer yes.
 
 ## Use
 
-Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. No run has shown the port's own listing in either place.
+Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. The Agents window lists the port's `/review:run` (item 7 (b)); no run has shown the port's other names there, or any name in Copilot CLI.
 
 - Rules: `/rules` adds the house rules block or updates it, `/rules --remove` takes it out, and `/rules --options core,style` adds the reply style. See `plugins/rules/README.md` for the outbound check and the skills `draft`, `handoff-prompt` and `refactor`.
 - Loop: say `reimagine loop #12 and #15` or `run the loop on AB#4567, plan only`, or type `/loop:run` followed by the same words. The bare `/loop` may be the host's own command. See `plugins/loop/README.md`.
