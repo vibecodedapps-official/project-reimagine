@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.62. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a refactor review against the rules, a handoff prompt and a check on drafts written for other people.
 
-Status: no session has run the block, the notice, the skills or an install of 0.2.0 from the catalog. `docs/acceptance.md`, item 8, is that run, and it has not been run. The outbound check ran in the Agents window on 2026-12-02 (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included.
+Status: the block, the notice at session start and the skill `/rules` ran in the Agents window on 2026-12-02, from an install of 0.2.0 from the catalog (`docs/acceptance.md`, item 8). The outbound check ran there the same day (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included. No session has run `draft`, `handoff-prompt` or `refactor`, and none of this has run in Copilot CLI.
 
 ## What it installs
 
@@ -33,7 +33,7 @@ In Copilot CLI or a Copilot session:
 /plugin install rules@project-reimagine
 ```
 
-These are the documented forms. The install of 0.2.0 from the catalog was not run, in either place. What was run is the install of the plugin's 0.2.0 from its folder in the Agents window (`docs/acceptance.md`, item 6), and the install of `review` from the catalog, in Copilot CLI and in the Agents window (item 7).
+These are the documented forms. What was run is the install of 0.2.0 from the catalog in the Agents window's editor (`docs/acceptance.md`, item 8), the install of 0.2.0 from its folder there (item 6), and the install of `review` from the catalog, in Copilot CLI and in the Agents window (item 7). The install of `rules` in Copilot CLI was not run.
 
 The plugin keeps the source's name, `rules`, so uninstall the source's `rules` before you install this one in the same profile. In the Agents window the source's hook, which names its script in `args` beside `command`, denied every shell call (item 1 (d)), and no run shows what a profile does with two plugins of one name.
 
@@ -48,7 +48,7 @@ Run `/rules`. It shows the change as a diff and asks before it writes. Once per 
 - `/rules --options core,style`: pick which parts go in the block. `core` is always included. `style` adds the reply style. Without `--options` a block keeps the options it has, and a new block takes the ones last written, else `core`.
 - `/rules --adopt --options core`: both at once, in either order.
 
-Any other argument is refused, and nothing runs. The skill's name is `rules` and so is its plugin's, and the Agents window listed the skill `gate` of the plugin `gate` as `/gate` (items 1 (b) and 3); that this one is listed as `/rules` was not run. A skill of a plugin is otherwise listed as `/<plugin>:<skill>` there, and Copilot CLI's documentation gives `/<skill>`, so `draft`, `handoff-prompt` and `refactor` are expected under `/rules:` in the window and under their own names in the CLI, which no run has shown.
+Any other argument is refused, and nothing runs. The skill's name is `rules` and so is its plugin's, and the Agents window listed the skill `gate` of the plugin `gate` as `/gate` (items 1 (b) and 3); this one is listed as `/rules` too (item 8 (g)). A skill of a plugin is otherwise listed as `/<plugin>:<skill>` there, and the window lists `/rules:draft`, `/rules:handoff-prompt` and `/rules:refactor` (item 8 (g)). Copilot CLI's documentation gives `/<skill>`, so the three are expected under their own names in the CLI, which no run has shown.
 
 Run `refactor` in a repository for a read-only review of the whole tree against the house rules and the repository's own instruction files: the root `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `.claude/rules/**/*.md`, and no file they import. It launches one read-only agent per area and then one agent per area that tries to refute the findings. The findings come back in bundles; on your yes it writes one ticket file per bundle, and prints a `reimagine loop <path>, thorough` line for each. The line needs the `loop` plugin, which the same catalog lists.
 
@@ -56,7 +56,7 @@ Ask for a handoff prompt, or run `handoff-prompt`, for a prompt that carries thi
 
 A draft for someone else, such as a reply, a ticket comment or an email, is checked by `draft`, each version before it is shown or published, with a diagram or table sent with it. An email draft, or a draft with a table for a chat, is one HTML file in the scratch directory the house rules name, ready to open in a browser and paste, and the reply shows its text. The name under which a Copilot CLI session reaches `rules:draft` was not verified.
 
-`rules` and `refactor` set `disable-model-invocation: true`, a key the pages document and no run has shown. The skills write nothing in `allowed-tools`, so the host may ask before each call they make, a `node` or `git` call among them (`docs/decisions.md`, decision 5).
+`rules` and `refactor` set `disable-model-invocation: true`, and the host left both out of the list of skills it gave a session (item 8 (g)). The skills write nothing in `allowed-tools`, so the host may ask before each call they make, a `node` or `git` call among them (`docs/decisions.md`, decision 5).
 
 ## The data folder
 
@@ -92,9 +92,9 @@ When the block in your file is older than the plugin's, the first message of a s
 {"additionalContext":"rules: the house rules in <path> are older than this plugin's; tell the user that /rules updates them"}
 ```
 
-The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. The line is context for the session, which is asked to tell you; no run shows that it does.
+The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. The line is context for the session, which is asked to tell you. In the one session that tested it the session did not tell the owner unasked, and repeated the line when asked whether anything at its start spoke of the house rules (item 8 (d)).
 
-The entry has no matcher and a timeout of 10 seconds. In the Agents window a `SessionStart` hook ran when the first message was sent, not when the session opened, and `additionalContext` from such an entry reached the session (`docs/architecture.md`, Hooks; items 2 (h) and (i)). That an `exec` entry under `SessionStart` runs was not verified.
+The entry has no matcher and a timeout of 10 seconds. In the Agents window a `SessionStart` hook ran when the first message was sent, not when the session opened, and `additionalContext` from such an entry reached the session (`docs/architecture.md`, Hooks; items 2 (h) and (i)). An entry in the form of `exec` under `SessionStart` ran there too (item 8 (d)).
 
 ## Outbound check
 
@@ -205,7 +205,7 @@ A read through `gh` or an MCP tool whose text holds a listed string is denied to
 
 ## What differs from the source
 
-- The block goes in `copilot-instructions.md` under `$COPILOT_HOME`, else under `~/.copilot`. The source writes `CLAUDE.md` under `$CLAUDE_CONFIG_DIR`, else under `~/.claude`. Copilot CLI reads `~/.copilot/copilot-instructions.md` and does not list `~/.claude/CLAUDE.md` (`docs/architecture.md`, Instructions). That `COPILOT_HOME` moves the file the host reads was not run (item 8); a session's shell in the Agents window has the variable (item 7 (c)). A link at the target is followed as in the source, and the outbound list stays in the config folder.
+- The block goes in `copilot-instructions.md` under `$COPILOT_HOME`, else under `~/.copilot`. The source writes `CLAUDE.md` under `$CLAUDE_CONFIG_DIR`, else under `~/.claude`. Copilot CLI reads `~/.copilot/copilot-instructions.md` and does not list `~/.claude/CLAUDE.md` (`docs/architecture.md`, Instructions). In the Agents window `COPILOT_HOME` moves the file the host reads (item 8 (c), with no file of that name in `~/.copilot`), and a session's shell has the variable (items 7 (c) and 8 (a)). A link at the target is followed as in the source, and the outbound list stays in the config folder.
 - The block's markers are the source's, with different options: `core` and `style` here, `core` and `windows` in the source. A block the source wrote with the option `windows` is reported here as malformed and left alone, and the source does the same with a block written here with `style`, so one file cannot serve both plugins. That arises only where `copilot-instructions.md` is a link to the source host's instruction file, since a link at the target is followed.
 - The plan, state and lock files are in `project-reimagine/rules` under that folder. The source keeps them in the plugin's data directory, which it hands to the script as an argument; no plugin variable reaches a session's shell (item 2 (j)), so the script works the folder out itself and takes no folder argument. A command in the source's form, with a folder, fails and writes nothing. An uninstall leaves the folder; delete it by hand.
 - There is no `windows` rule. The source's second rule file, `rules/windows.md`, says what Bash does on Windows, and a session in the Agents window on Windows had no tool of that name (item 2 (j)); Copilot CLI and the Copilot app were not run. The options are `core` and `style`, and the default is `core` on every platform; the source's default on Windows adds `windows`. The owner can overturn this (`docs/decisions.md`, decision 8).
