@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `gate` plugin 0.1.27 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
 
-Status: the port ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). No run has shown a pull request target, a manifest target, a `gh` read or Copilot CLI.
+Status: the port ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ In Copilot CLI or a Copilot session:
 /plugin install gate@project-reimagine
 ```
 
-These are the documented forms. No install of `gate` from this catalog was run.
+These are the documented forms. The install of `gate` from this catalog ran in the Agents window (`docs/acceptance.md`, item 10 (a)).
 
 ## Use
 
@@ -118,7 +118,7 @@ When the run came from a manifest, that file gains a top-level `gate` key with t
 ## What differs from the source
 
 - The reviewer is the stand-in alone: no child session is started and no engine is detected. The record's `engine` is `stand-in`, and a review's saved output is a `.md` file.
-- Every agent is launched with the host's tool as its general-purpose agent and waited for, never in the background. A review launch passes its pass's level as the reasoning effort even where the host's own instructions tell a session to leave it unset, and the report's Log names a review that was launched without it. A launch the host refuses for the model or the effort it names is made once more without it, and the report's Log names it. A call that returned is judged on its reply, and an overrun of a budget is named in the Log.
+- Every agent is launched with the host's tool as its general-purpose agent and waited for, never in the background. A review launch passes its pass's level as the reasoning effort even where the host's own instructions tell a session to leave it unset, and the report's Log names a review that was launched without it. The host does not enforce that: two of the ten review launches of acceptance items 9 and 10 went out with no level, as the host's instructions ask, so a pass's level is a request on this host. A launch the host refuses for the model or the effort it names is made once more without it, and the report's Log names it. A call that returned is judged on its reply, and an overrun of a budget is named in the Log.
 - `gate.models` takes model ids as the host lists them, with no default; the source's short names are not passed.
 - No command holds `&&`, a pipe or a redirect; every git command is `git -C "<root>"`, every other command runs after a change of folder in a form that runs nothing when the change fails (in PowerShell `Set-Location -LiteralPath "<root>" -ErrorAction Stop; <command>`), and `scripts/numstat.mjs`, the port's one new script, runs git and `split.mjs` itself. The time is read with `node -e`, and the record files are written with the session's file tool. The message of a commit is one of them and reaches git with `git commit -F`, so no shell reads it. It ends with the host's `Co-authored-by` line when the host's attribution setting asks a session for one, and with none when it does not: in the editor the setting is `chat.agentHost.copilot.includeCoAuthoredBy`, and with it off a session's instructions held no such request (one session, 2026-12-02).
 - The instruction files read are the host's: `copilot-instructions.md` and `instructions/**/*.instructions.md` in the folder `COPILOT_HOME` names, else `~/.copilot`, and the repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`.

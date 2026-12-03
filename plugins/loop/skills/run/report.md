@@ -69,13 +69,13 @@ Where a caller shows only the last message of a run, the header alone must let a
 
 ### Attended or unattended
 
-State the mode: attended when any action prompted, else unattended. List the prompts the Step 0.1 permission statement predicted and Step 0.6 saw, each with how it was answered; the prompts predicted and not seen; the prompts seen and not predicted. For each question the run asked, give the wait from question to reply (question waits are outside the run budget).
+State the mode: attended when the run asked a question or a call was denied; unattended when the permission level the session states approves every action the run took; otherwise not known, since the host does not show a session the approval prompts for its tool calls. A prompt counts as seen only when the run asked it as a question or a call was denied, and the section never says that no prompt occurred because none was seen. List the prompts the Step 0.1 permission statement predicted and Step 0.6 saw, each with how it was answered; the questions predicted and not asked; the prompts seen and not predicted. A predicted approval prompt is listed as not visible to the session, never as not seen. For each question the run asked, give the wait from question to reply (question waits are outside the run budget).
 
 ### Risk
 
 - The floor trigger that applied, or `none`. When an edit touched a sensitive area and did not trigger the floor, say why (an incidental edit).
 - The effort hint, the effort in force for reviewers, and the final reviewer's effort (`risk.md`).
-- Every launch made again without a field, or with no model named after a tool error, with its role, the field and the reason.
+- Every launch made again without a field, made with no effort field where these rules give it an effort, or made with no model named after a tool error, with its role, the field and the reason.
 - The `.reimagine.json` `models` in force, and the values the run reported and ignored.
 
 ### What changed
