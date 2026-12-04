@@ -488,9 +488,12 @@ describe('the time a pass took', { concurrency }, () => {
   });
 
   test('a pass whose times cannot be read is no measure', async () => {
-    await ok([three[0], { ...three[1], started: '...' }, three[2]], HIGH, '4', ['22', '50', NOW]);
-    await ok([three[0], { ...three[1], ended: '2026-10-25T09:00:00Z' }, three[2]], HIGH, '4', ['22', '50', NOW]);
-    await ok([three[0], { ...three[1], started: '2026-09-31T09:40:40Z' }, three[2]], HIGH, '4', ['22', '50', NOW]);
+    // The high pass is the only one at the next level, so leaving it out falls back to the xhigh passes, the longest 40 minutes.
+    for (const times of [{ started: '...' }, { ended: '2026-10-25T09:00:00Z' }, { started: '2026-09-31T09:40:40Z' }]) {
+      const passes = [three[0], { ...three[1], ...times }, { ...three[2], level: 'xhigh' }];
+      await ok(passes, CAPPED, '4', ['39', '50', NOW]);
+      await ok(passes, HIGH, '4', ['40', '50', NOW]);
+    }
   });
 
   test('a pass that ends before it starts is no measure where it is the only one at its level', async () => {
@@ -506,8 +509,9 @@ describe('the time a pass took', { concurrency }, () => {
   });
 
   test('a latest pass that started after <now> is no measure', async () => {
-    await ok(three, CAPPED, '4', ['25', '50', '2026-10-25T10:00:00Z']);
-    await ok(three, HIGH, '4', ['26', '50', '2026-10-25T10:00:00Z']);
+    const early = [three[0], { ...three[2], n: 2 }];
+    await ok(early, CAPPED, '4', ['39', '50', '2026-10-25T10:05:04Z']);
+    await ok(early, HIGH, '4', ['40', '50', '2026-10-25T10:05:04Z']);
   });
 
   test('with no time that can be read, the time the budgets give stays', async () => {
@@ -580,8 +584,8 @@ describe('validation errors', { concurrency }, () => {
 
   const good = pass(1, 1, 'xhigh');
   const second = pass(2, 1, 'high');
-  const entry = (i, mutate, line) =>
-    test(line, async () => {
+  const entry = (name, i, mutate, line) =>
+    test(`an entry with ${name}`, async () => {
       const passes = i === 0 ? [mutate(good)] : [good, mutate(second)];
       await bad(record(passes), 1, `next: passes.json: ${line}`);
     });
@@ -595,28 +599,28 @@ describe('validation errors', { concurrency }, () => {
       await bad(record([good, value]), 1, 'next: passes.json: passes[1] is not an object');
     });
   }
-  entry(1, (p) => ({ ...p, n: 3 }), 'passes[1].n is 3, not 2');
-  entry(0, without('n'), 'passes[0].n is missing, not 1');
-  entry(0, (p) => ({ ...p, n: '1' }), 'passes[0].n is "1", not 1');
-  entry(0, (p) => ({ ...p, run: 0 }), 'passes[0].run is 0, not a whole number of 1 or more');
-  entry(0, (p) => ({ ...p, run: 1.5 }), 'passes[0].run is 1.5, not a whole number of 1 or more');
-  entry(0, (p) => ({ ...p, run: '1' }), 'passes[0].run is "1", not a whole number of 1 or more');
-  entry(0, without('run'), 'passes[0].run is missing, not a whole number of 1 or more');
+  entry('an n out of order', 1, (p) => ({ ...p, n: 3 }), 'passes[1].n is 3, not 2');
+  entry('no n', 0, without('n'), 'passes[0].n is missing, not 1');
+  entry('an n that is a string', 0, (p) => ({ ...p, n: '1' }), 'passes[0].n is "1", not 1');
+  entry('a run of 0', 0, (p) => ({ ...p, run: 0 }), 'passes[0].run is 0, not a whole number of 1 or more');
+  entry('a run that is not whole', 0, (p) => ({ ...p, run: 1.5 }), 'passes[0].run is 1.5, not a whole number of 1 or more');
+  entry('a run that is a string', 0, (p) => ({ ...p, run: '1' }), 'passes[0].run is "1", not a whole number of 1 or more');
+  entry('no run', 0, without('run'), 'passes[0].run is missing, not a whole number of 1 or more');
   test('a run below the run before it', async () => {
     await bad(record([pass(1, 2, 'xhigh'), pass(2, 1, 'high')]), 1, 'next: passes.json: passes[1].run is 1, below the run of passes[0]');
   });
-  entry(0, (p) => ({ ...p, level: 'low' }), 'passes[0].level is "low", not medium, high or xhigh');
-  entry(0, (p) => ({ ...p, level: 'max' }), 'passes[0].level is "max", not medium, high or xhigh');
-  entry(0, without('level'), 'passes[0].level is missing, not medium, high or xhigh');
-  entry(0, (p) => ({ ...p, status: 'done' }), 'passes[0].status is "done", not running, complete or failed');
-  entry(0, without('status'), 'passes[0].status is missing, not running, complete or failed');
-  entry(0, without('findings'), 'passes[0].findings is missing or not an object');
-  entry(0, (p) => ({ ...p, findings: [] }), 'passes[0].findings is missing or not an object');
-  entry(0, (p) => ({ ...p, findings: null }), 'passes[0].findings is missing or not an object');
-  entry(0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'skip', reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is "skip", not fix, defer or reject');
-  entry(0, (p) => ({ ...p, findings: { 'a.mjs|x': { reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
-  entry(0, (p) => ({ ...p, findings: { 'a.mjs|x': 1 } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
-  entry(0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'fix' }, 'b "q"': { bucket: null } } }), 'passes[0].findings["b \\"q\\""].bucket is null, not fix, defer or reject');
+  entry('a level of low', 0, (p) => ({ ...p, level: 'low' }), 'passes[0].level is "low", not medium, high or xhigh');
+  entry('a level of max', 0, (p) => ({ ...p, level: 'max' }), 'passes[0].level is "max", not medium, high or xhigh');
+  entry('no level', 0, without('level'), 'passes[0].level is missing, not medium, high or xhigh');
+  entry('a status of done', 0, (p) => ({ ...p, status: 'done' }), 'passes[0].status is "done", not running, complete or failed');
+  entry('no status', 0, without('status'), 'passes[0].status is missing, not running, complete or failed');
+  entry('no findings', 0, without('findings'), 'passes[0].findings is missing or not an object');
+  entry('findings that is an array', 0, (p) => ({ ...p, findings: [] }), 'passes[0].findings is missing or not an object');
+  entry('findings that is null', 0, (p) => ({ ...p, findings: null }), 'passes[0].findings is missing or not an object');
+  entry('a bucket of skip', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'skip', reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is "skip", not fix, defer or reject');
+  entry('a finding with no bucket', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
+  entry('a finding that is a number', 0, (p) => ({ ...p, findings: { 'a.mjs|x': 1 } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
+  entry('a null bucket under an id that holds quotes', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'fix' }, 'b "q"': { bucket: null } } }), 'passes[0].findings["b \\"q\\""].bucket is null, not fix, defer or reject');
 
   test('the first failure wins within an entry', async () => {
     await bad(record([{ ...good, n: 9, level: 'low', status: 'x', findings: 1 }]), 1, 'next: passes.json: passes[0].n is 9, not 1');

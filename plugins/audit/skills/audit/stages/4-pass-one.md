@@ -94,7 +94,8 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
       report, with `none` when no claim is assigned. A `_test` `fail` entry with role
       `auditor` and this scope or `any` applies.
    3. On a failure, follow the ladder (SKILL.md, Roles); its relaunch as launched
-      takes the same prompt. A failed scope counts as done for the barrier and for the
+      takes the same prompt except for a scratch folder of its own (SKILL.md, Agent
+      launch rules, rule 3). A failed scope counts as done for the barrier and for the
       stage, and gets no pass two.
    4. On success, check that the report has a `runs:` heading and a `consumed:` heading;
       either may say none. `consumed:` names each digest and map read, with its hash.
@@ -149,7 +150,7 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
    the run ends `partial`. Pass two may already run for the scopes that cleared; it does
    not wait for this step.
 
-10. **Read-only check.** Run the check of SKILL.md (Read-only check), which writes
+10. **Read-only check.** Run the check of SKILL.md (Read-only check) and write
     `baseline/4-check.md`.
 
 11. **Entry last.** Once the check has passed, write the stage 4 entry (SKILL.md, State

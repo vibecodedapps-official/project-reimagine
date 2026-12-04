@@ -14,7 +14,7 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 
 ## Before merging
 <a check not run because only the merge or a deploy after it runs it, with what to watch; a check that fails without this change too, with the evidence>
-<on a continued branch: this branch carries <n> commits from before this change; they were reviewed with it, and they are listed here>
+<for a new pull request on a continued branch: this branch carries <n> commits from before this change; they were reviewed with it, and they are listed here>
 <commits on the branch that are not the loop's, as `steps/7-publish.md`, 7.2, says>
 
 ## Follow-ups

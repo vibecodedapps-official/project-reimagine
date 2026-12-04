@@ -287,11 +287,10 @@ function ingest(argv) {
     const earlier = entry.passes[n];
     if (earlier === undefined) continue;
     const prior = isObject(earlier) ? earlier.prior : null;
-    if (prior === null || prior === undefined) delete ledger.findings[id];
-    else {
-      entry.state = prior;
-      delete entry.passes[n];
-    }
+    delete entry.passes[n];
+    // An entry no earlier pass saw is pass n's own; one without a prior keeps the state it has, for want of another.
+    if (passKeys(entry).length === 0) delete ledger.findings[id];
+    else if (prior !== null && prior !== undefined) entry.state = prior;
   }
 
   const warnings = unmatched(ledger, highestPass(ledger));

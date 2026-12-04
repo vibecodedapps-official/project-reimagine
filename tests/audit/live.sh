@@ -283,6 +283,38 @@ set_line "$v" "$w/b.md" 10 "- result_file: data/../../rows.txt"
 broken "result_file .." "live b.md:10: result_file 'data/../../rows.txt' $under"
 set_line "$v" "$w/b.md" 10 '- result_file: data\..\rows.txt'
 broken "result_file ..\\" "live b.md:10: result_file 'data\..\rows.txt' $under"
+# Nor through a link: the file, or a folder between it and the live file's directory. On
+# Windows a junction stands in for a symbolic link, which needs extra rights. A host that
+# makes neither skips the case, and the skip is printed.
+dirlink() { # <target> <link>
+	if ln -s "$1" "$2" 2> /dev/null && [ -h "$2" ]; then return 0; fi
+	rm -rf "$2"
+	command -v cygpath > /dev/null 2>&1 || return 1
+	cmd //c mklink //J "$(cygpath -w "$2")" "$(cygpath -w "$1")" > /dev/null 2>&1 && [ -h "$2" ]
+}
+mkdir -p "$w/outside"
+cp "$w/rows.txt" "$w/outside/rows.txt"
+if dirlink "$w/outside" "$w/linked" && dirlink "$w/outside" "$w/data/inner"; then
+	set_line "$v" "$w/b.md" 10 "- result_file: linked/rows.txt"
+	broken "result_file under a linked folder" "live b.md:10: result_file 'linked/rows.txt' goes through a link"
+	set_line "$v" "$w/b.md" 10 '- result_file: linked\rows.txt'
+	broken "result_file under a linked folder, backslash" "live b.md:10: result_file 'linked\rows.txt' goes through a link"
+	set_line "$v" "$w/b.md" 10 "- result_file: data/inner/rows.txt"
+	broken "result_file under a linked inner folder" "live b.md:10: result_file 'data/inner/rows.txt' goes through a link"
+	rm -rf "$w/f5" && mkdir "$w/f5"
+	set_line "$v" "$w/b.md" 10 "- result_file: linked/rows.txt"
+	run "import result_file under a linked folder" 1 "live b.md:10: result_file 'linked/rows.txt' goes through a link" "" import b.md report.md f5
+	[ -z "$(ls -A "$w/f5/live")" ] || fail "import result_file under a linked folder: live/ is not empty"
+else
+	echo "live test: skipped result_file under a linked folder: no link was made"
+fi
+if ln -s rows.txt "$w/rows-link.txt" 2> /dev/null && [ -h "$w/rows-link.txt" ]; then
+	set_line "$v" "$w/b.md" 10 "- result_file: rows-link.txt"
+	broken "result_file a link" "live b.md:10: result_file 'rows-link.txt' goes through a link"
+else
+	rm -f "$w/rows-link.txt"
+	echo "live test: skipped result_file a link: no symbolic link to a file was made"
+fi
 # A backslash in a path is printed as is, under dash too.
 set_line "$v" "$w/b.md" 10 '- result_file: out\new\table.txt'
 broken "result_file backslashes" "live b.md:10: result_file 'out\\new\\table.txt' is not a readable file"

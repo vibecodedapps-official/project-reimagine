@@ -1,4 +1,4 @@
-// The thirty files of the source's audit plugin that are copies, at revision bb5d125ba0dbf7e722be296895c16214fa60a5d9 of
+// The thirty files of the source's audit plugin that are copies, at revision 3127dcb412354bb0d3b3928462dc430981bde647 of
 // the source, pinned by sha256, and the folders that hold them and the port's own files and nothing else. The port's own
 // are the scripts export.sh, forge.sh, forms.sh and stage.sh, their suites of the same names, and skill.test.mjs;
 // copies.test.mjs and sh.test.mjs are the source's, edited for the port; every other file of the two lists is a copy.
@@ -13,7 +13,7 @@ const COPIES = [
   ['plugins/audit/scripts/collisions.sh', '90e7ce9e10642e2fa895fea11284e53961996b6e368504ba9147500942e23543'],
   ['plugins/audit/scripts/handoff.sh', 'ae1de2f7820a035b11f1192e7219e0a2842585aee0124ad2bd01aed18a5204cd'],
   ['plugins/audit/scripts/ledger.sh', '93a4f1025f9b1cade0c3e252658e8ed5ae8068b523ecbb721e28170bf9f1be5d'],
-  ['plugins/audit/scripts/live.sh', '628703ca07c3bead616ec45c43a9db901e03f2a8f0ab59498fa4d77c7798e0e6'],
+  ['plugins/audit/scripts/live.sh', '814c2b5c2921c6bdcc1995dc8567bc6b756fb5a3d9716b7fb0c4e98a708e7cdf'],
   ['plugins/audit/scripts/memory.sh', 'b42fe3e07389530fbda12e4ddf6ccd5e1c067ab91b456e0dd25b6680fd854b14'],
   ['plugins/audit/scripts/readonly.sh', '4f9b36f5a6f10612d2ae9c1871d1135331ac0982a07e318a2d812f4f1d086bcb'],
   ['plugins/audit/scripts/registry.sh', '48b9ae41a6738fd4d5281d86f77786cf19cb6cf61b72c678e3c4769ee0945016'],
@@ -31,7 +31,7 @@ const COPIES = [
   ['tests/audit/fixture/verify.sh', '8df922d9d6060ebdbdd02cb9ff8de2e3840e9e85d28047f39e2372c18444ed85'],
   ['tests/audit/handoff.sh', 'de927f12bea69e1e5145e1d877d3f94f47e4421eed9172e51b237261998c26f7'],
   ['tests/audit/ledger.sh', '7455cec264f939ad42468f6052a795e66f2707529b12a7beb3be0cd20a1d5688'],
-  ['tests/audit/live.sh', '82412365e007bad68953182041fd3434fb2d85a0683a44ee74511178fb622620'],
+  ['tests/audit/live.sh', 'c0b5958f21ae383ef880a030214eea63de350e513e7841a601af874a54dec6d1'],
   ['tests/audit/memory.sh', '6d49e479e73ddf73cc88caa44604d272d4cdb0d1a66f33bb22ea5ac6d10783c1'],
   ['tests/audit/readonly.sh', '0ab7960fa5059db2463a2975b9da16d4c450eb7d13e4f844d9c8c8fd6a7d00a6'],
   ['tests/audit/registry.sh', '0d739d314d1ed95de0a7d14bce39f217a68b3a32008a78edc026437ef45c75a5'],

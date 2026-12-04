@@ -2,7 +2,7 @@
 
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.36 to the Copilot harness. Status: the port ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI.
+The port of reimagine-engine's `audit` plugin 0.1.37 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1 has not run on the host.
 
 ## Install
 
@@ -26,7 +26,7 @@ These are the documented forms. The install from this catalog ran in the Agents 
 - On Windows, Git for Windows. The script that runs a bundle's tests also calls Windows PowerShell, which Windows includes.
 - `jq` for four parts: reading a GitHub pull request, the live checks, the validation of `work-items.jsonl`, and the check for collisions with open pull requests. On Windows, `winget install jqlang.jq`; on macOS, `brew install jq`, or the `/usr/bin/jq` that macOS 15 and later ship.
 
-Without `jq`, a GitHub pull request cannot be read, so give a `file:` export of it instead. The live checks, the validation of `work-items.jsonl` and the collision check are skipped, and everything else runs. Stage 1 says what it will skip.
+Without `jq`, a GitHub pull request cannot be read, so give a `file:` export of it in the manifest instead (see `pr` below). The live checks, the validation of `work-items.jsonl` and the collision check are skipped, and everything else runs. Stage 1 says what it will skip.
 
 ## Use
 
@@ -42,7 +42,7 @@ Inputs in the request:
 - `in <path>`: the repository. The default is the session's repository.
 - `branch <b> against <base>`: audit a branch instead of a pull request.
 - `tickets <id>, <id>`: the tickets the work answers to.
-- `file:<path>`: an exported ticket or pull request (see below).
+- `file:<path>`: an exported ticket (see below). An exported pull request goes in the manifest.
 - A path ending in `.json`: the manifest. The loop's handoff writes this file.
 
 Phrases the audit recognizes:
@@ -55,18 +55,18 @@ Everything else goes in the manifest.
 
 Before it does anything else, the audit prints what it read: bundles, references, sources of truth, claims files, effort, budget, model overrides, and how each ticket was found. Then it asks you to pause background fetch, for example VS Code `git.autofetch`, since a fetch during the run can stop it. Nothing is pre-approved, since a pattern wide enough to cover git reads would also cover a git option that writes a file or runs a program: every call follows the session's permission level. Under a level that asks, a run is expected to ask before each script it runs, each git read, each `gh` read, each reading of the time, and wherever else the host's own policy does not approve. `git fetch` and every write of `/audit:act` are never pre-approved; the audit asks for each in words first. The audit tells you once, before stage 1, where it may prompt. Its agents hold the host's `edit` tool, so an agent's edit may prompt too: that they edit nothing but files in their own scratch folder and their output file is a rule of the text, not of the host, and the read-only check covers the audited repositories only (see The read-only boundary).
 
-So a run with no one to answer needs a permission level that lets its commands run. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
+So a run with no one to answer needs a permission level that lets its commands run, and no question to stop at. One is asked whatever the level: a GitHub pull request bundle, a `base` that is a remote-tracking ref, or a ref missing locally asks before its fetch. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
 
 Commands, which are skills of the plugin that the host lists under these names:
 
 - `/audit:run <manifest or inputs>`: start a run. It takes no flags.
-- `/audit:resume <run-id> [--from <stage>] [--live <file>]`: continue a run, or rerun from a stage.
+- `/audit:resume <run-id> [--from <stage>] [--live <file>]`: continue a run, or rerun from a stage. `--live` cannot go with a `--from` of 1 to 5.
 - `/audit:act <run-id> <item-id...> [--per-item]`: commit the approved items.
-- `/audit:handoff [--out <path>] [--verdicts <claims-verdicts.md>] [--memory <dir>]`: write a typed handoff from a build session.
+- `/audit:handoff [--out <path>] [--verdicts <claims-verdicts.md> [--memory <dir>]]`: write a typed handoff from a build session.
 
 ## The manifest
 
-A JSON file. Relative paths in it are relative to the manifest's directory. Every key below is shown; only `bundles` is needed.
+A JSON file. Relative paths in it are relative to the manifest's directory. Every key below but `_test` is shown; only `bundles` is needed.
 
 ```json
 {
@@ -87,14 +87,13 @@ A JSON file. Relative paths in it are relative to the manifest's directory. Ever
   "questions": "./questions.md",
   "models": { "adversary": "<model id>", "second-opinion": "<model id>" },
   "budget": 90,
-  "max_agents": 8,
-  "_test": {}
+  "max_agents": 8
 }
 ```
 
-- `bundles`: the work to audit, one entry per repository.
+- `bundles`: the work to audit, one entry per pull request or branch; one repository may have several.
   - `repo`: the local checkout.
-  - `pr`, or `branch` with `base`: what to audit.
+  - `pr`, or `branch` with `base`: what to audit. An exported pull request is `"pr": "file:<path>"`, with `branch` and `base` beside it.
   - `tickets`: the ticket ids or `file:` exports.
   - `ticket_token`: how commit messages name an exported ticket; `{n}` stands for its id, or for the number of an `ado:` or `sf:` id.
   - `run_once`: glob patterns for run-once files, such as database migrations.
@@ -191,9 +190,11 @@ When a finding needs live data, the report holds a `live <id>` block with the ex
 
 ## Act
 
-`/audit:act <run-id> <item-id...>` commits the items you approve, by id. It first checks that the report is unchanged, that HEAD is the bundle branch, and that the tracked tree is clean; it never stashes, resets, cleans or checks out. It shows commits made since the audit and asks before it goes on. It runs the checks before the first change, makes one commit per ticket and repository (or per item with `--per-item`), shows each staged diff and asks before each commit. It never skips hooks. Act never pushes, and never edits a ticket unless you say so for that item.
+`/audit:act <run-id> <item-id...>` commits the items you approve, by id. It first checks that the report is unchanged, that HEAD is the bundle branch, and that the tracked tree is clean; it never stashes, resets, cleans or checks out. It shows commits made since the audit and asks before it goes on. An item whose fix is a rebase or merge of the branch runs first, after its own question; a rebase rewrites the branch's history.
 
-A post you ask for, and every drafted ticket or pull request text, is written for its reader: on a ticket, what changed, what happens next and who decides; on a pull request, what its reviewer needs about the code. It holds no audit id, stage, verdict or other term the audit coined, and no model, agent or tool; the evidence and the ids stay in the run directory. It ends with what was and was not committed, whether a force push is owed, and the log path.
+Act runs the checks before the first change, makes one commit per ticket and repository (or per item with `--per-item`), shows each staged diff and asks before each commit. It never skips hooks. Act never pushes, and never edits a ticket unless you say so for that item. Act ends with what was and was not committed, whether a force push is owed, and the log path.
+
+A post you ask for, and every drafted ticket or pull request text, is written for its reader: on a ticket, what changed, what happens next and who decides; on a pull request, what its reviewer needs about the code. It holds no audit id, stage, verdict or other term the audit coined, and no model, agent or tool; the evidence and the ids stay in the run directory.
 
 ## Handoff
 
@@ -223,7 +224,7 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
 - The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
 - A question is asked in the reply with its answer forms, and silence ends the turn. In the Agents window the questions of the hand run went out through the host's question tool, as a form, in the sessions whose model the host chose, and as text in the one session at a fixed model; either way the run went on at the answer. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
-- The version is 0.1.0, the port's, where the source's is 0.1.36.
+- The version is 0.1.1, the port's, where the source's is 0.1.37.
 
 No run has shown these on the host: a script call with its folder written with forward slashes; a launch of the mapper or the digester; an agent batch of more than one launch in one message; a model id the host refuses; a command that outlasts more than one read of a foreground call, and the stop at 72 minutes; a live check; and Copilot CLI.
 

@@ -4,7 +4,7 @@
 //   plan           show the change and save it; takes --options <list> and --adopt
 //   remove         show the removal of the block and save it
 //   apply          write the saved change (a backup first), or delete a file this plugin created
-//   decline        record the saved change's digest so the session notice stays quiet
+//   decline        record the saved change's digest so the session notice stays quiet; a saved removal is dropped and nothing recorded
 //   session-start  print one notice line when the block is stale and not declined; never writes
 // The plan and state files are in project-reimagine/rules under $COPILOT_HOME, else under ~/.copilot.
 // Everything above main() is pure: it takes file text, options and rule texts.
@@ -394,7 +394,7 @@ export function diff(before, after, from, to) {
   return out.join('\n');
 }
 
-const configDir = (env, home) => env.COPILOT_HOME || join(home, '.copilot');
+export const configDir = (env, home = homedir()) => env.COPILOT_HOME || join(home, '.copilot');
 
 // The folder of the plan and state files: project-reimagine/rules in $COPILOT_HOME, else in ~/.copilot.
 export const dataDirOf = (env, home = homedir()) => join(configDir(env, home), 'project-reimagine', 'rules');
@@ -412,9 +412,9 @@ export const loadTexts = (root = ROOT) =>
   Object.fromEntries(Object.values(PARTS).map((f) => [f, readFileSync(join(root, 'rules', f), 'latin1').replace(/\r\n/g, '\n')]));
 export const pluginVersion = (root = ROOT) => JSON.parse(readFileSync(join(root, '.claude-plugin', 'plugin.json'), 'utf8')).version;
 export const readText = (path) => { try { return readFileSync(path, 'latin1'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
-const readJson = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw e; } };
+const readJson = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; if (e instanceof SyntaxError) refuse(`${path} cannot be read as JSON; delete it and run /rules again`); throw e; } };
 export const loadState = (dataDir) => ({ created: false, declined: [], ...readJson(join(dataDir, STATE_FILE)) });
-const save = (dataDir, file, value) => { mkdirSync(dataDir, { recursive: true }); writeAtomic(join(dataDir, file), `${JSON.stringify(value, null, 2)}\n`, undefined, 'utf8'); };
+const save = (dataDir, file, value) => { mkdirSync(dataDir, { recursive: true }); writeAtomic(join(dataDir, file), `${JSON.stringify(value, null, 2)}\n`, undefined, 'utf8', 0o600); };
 const stamp = (now) => now.toISOString().replace(/\D/g, '').slice(0, 14);
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -438,12 +438,13 @@ function locked(dataDir, fn) {
   try { return fn(); } finally { rmSync(lock, { recursive: true, force: true }); }
 }
 
-// Writes beside the target, then renames over it. On Windows a rename that fails, as when another process holds the
-// file, is retried once after a short wait.
-function writeAtomic(path, text, backup, encoding = 'latin1') {
+// Writes beside the target, then renames over it. The temporary file has mode, by default the target's, from the start.
+// On Windows a rename that fails, as when another process holds the file, is retried once after a short wait.
+function writeAtomic(path, text, backup, encoding = 'latin1', mode = existsSync(path) ? statSync(path).mode & 0o777 : undefined) {
   const tmp = `${path}.reimagine-tmp-${process.pid}`;
-  try { writeFileSync(tmp, text, encoding); } catch (e) { refuse(`could not write ${tmp} (${e.code}); nothing was written`); }
-  if (existsSync(path)) chmodSync(tmp, statSync(path).mode & 0o777);
+  // A directory at that path stays, so the refusal is what is reported.
+  try { writeFileSync(tmp, text, { encoding, mode }); } catch (e) { try { rmSync(tmp, { force: true }); } catch {} refuse(`could not write ${tmp} (${e.code}); nothing was written`); }
+  if (mode !== undefined) chmodSync(tmp, mode);
   try { renameSync(tmp, path); } catch (e) {
     if (process.platform === 'win32') {
       sleep(500);
@@ -523,6 +524,7 @@ function run(verb, dataDir, { options, adopt }, { env, now, home }) {
     const p = readJson(join(dataDir, PLAN_FILE)) ?? {};
     if (!p.path) refuse('there is no planned change; run /rules again');
     if (verb === 'decline') {
+      if (p.remove) { save(dataDir, PLAN_FILE, {}); return [`rules: kept the block in ${p.path}; the file was not changed`]; }
       state.declined = [...new Set([...state.declined, p.digest])].filter(Boolean);
       save(dataDir, STATE_FILE, state);
       save(dataDir, PLAN_FILE, {});
@@ -533,13 +535,18 @@ function run(verb, dataDir, { options, adopt }, { env, now, home }) {
     if (fileHash(before) !== p.before) refuse(`${p.path} changed after the diff was shown, so nothing was written; run /rules again`);
     if (before !== null && statSync(p.path).nlink > 1) refuse(`${p.path} has multiple hard links, so nothing was written`);
     const after = Buffer.from(p.after, 'base64').toString('latin1');
+    // Once the target is changed, a record that cannot be saved is reported after what was done.
+    const done = (line) => {
+      const record = (file, value, what) => { try { save(dataDir, file, value); } catch (e) { if (e instanceof Refusal) refuse(`${line}, but did not ${what}: ${e.message.replace('; nothing was written', '')}`); throw e; } };
+      record(STATE_FILE, state, 'record it');
+      record(PLAN_FILE, {}, 'clear the saved plan');
+      return [`rules: ${line}`];
+    };
     if (p.remove && state.created && after === '') {
       rmSync(p.path);
       state.created = false;
       delete state.options;
-      save(dataDir, STATE_FILE, state);
-      save(dataDir, PLAN_FILE, {});
-      return [`rules: removed ${p.path}, which /rules had created and which held nothing else`];
+      return done(`removed ${p.path}, which /rules had created and which held nothing else`);
     }
     let backup;
     if (before !== null) {
@@ -547,11 +554,11 @@ function run(verb, dataDir, { options, adopt }, { env, now, home }) {
       try { copyFileSync(p.path, backup, constants.COPYFILE_EXCL); } catch (e) { refuse(`could not back up ${p.path} to ${backup} (${e.code}); nothing was written`); }
     } else mkdirSync(dirname(p.path), { recursive: true });
     writeAtomic(p.path, after, backup);
+    // A file written over that holds no block is the user's, even where /rules once created one there.
     if (before === null) state.created = true;
+    else if (inspect(before).kind === 'absent') state.created = false;
     if (p.remove) delete state.options; else state.options = p.options;
-    save(dataDir, STATE_FILE, state);
-    save(dataDir, PLAN_FILE, {});
-    return [`rules: wrote ${p.path}${backup ? `; the backup is ${backup}` : ''}`];
+    return done(`wrote ${p.path}${backup ? `; the backup is ${backup}` : ''}`);
   }
   t.text = readText(t.path);
   const plan = planTarget({ text: t.text, options, recorded: state.options, version: pluginVersion(), texts: loadTexts(),

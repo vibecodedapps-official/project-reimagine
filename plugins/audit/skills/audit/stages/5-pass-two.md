@@ -177,7 +177,7 @@ restate the finding schema or the output contract.
    budget expired, still write the inventory and `ledger/5.md` from what is on disk,
    through step 6 with the same temporary file and move, so stage 8 can use them.
 
-8. **Read-only check.** Run the check of SKILL.md (Read-only check), which writes
+8. **Read-only check.** Run the check of SKILL.md (Read-only check) and write
    `baseline/5-check.md`.
 
 9. **Entry last.** Once the check has passed, write the stage 5 entry (SKILL.md, State

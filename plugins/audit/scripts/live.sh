@@ -404,6 +404,21 @@ END {
 EOF
 }
 
+# linked <dir> <path>: success when <path> under <dir>, or a folder between them, is a
+# symbolic link or a junction. A / or a \ ends a folder's name, as on Windows.
+linked() {
+	[ -h "$1/$2" ] && return 0
+	lk_pre=$1
+	lk_rest=$2
+	while :; do
+		lk_part=${lk_rest%%[/\\]*}
+		[ "$lk_part" = "$lk_rest" ] && return 1
+		lk_pre=$lk_pre/$lk_part
+		[ -h "$lk_pre" ] && return 0
+		lk_rest=${lk_rest#*[/\\]}
+	done
+}
+
 # run_check <path> <name> <dir>: validate the live file at <path>, naming it <name> in
 # the messages, with each result_file taken relative to <dir>. Prints the errors; returns
 # 0 when none, 1 when there are errors. Leaves in $tmp/files one line per result_file,
@@ -424,7 +439,10 @@ run_check() {
 	[ "$rcc" = 0 ] || return 1
 	while IFS=$tab read -r fh fl fp; do
 		rp=$3/$fp
-		if [ ! -f "$rp" ] || [ ! -r "$rp" ]; then
+		if linked "$3" "$fp"; then
+			printf '%s\n' "live $2:$fl: result_file '$fp' goes through a link"
+			rcc=1
+		elif [ ! -f "$rp" ] || [ ! -r "$rp" ]; then
 			printf '%s
 ' "live $2:$fl: result_file '$fp' is not a readable file"
 			rcc=1
@@ -818,6 +836,11 @@ mode_import() {
 		cbad=0
 		while IFS=$tab read -r fh fl fp; do
 			rp=$cdir/$fp
+			if linked "$cdir" "$fp"; then
+				printf '%s\n' "live $file:$fl: result_file '$fp' goes through a link"
+				cbad=1
+				continue
+			fi
 			cp "$rp" "$pdir/$fh.txt" 2>/dev/null || fail2 "cannot copy $fp to $pdir/$fh.txt"
 			if [ ! -s "$pdir/$fh.txt" ]; then
 				printf '%s

@@ -108,12 +108,13 @@ from 2, `ledger/mandatory.txt`, and `ledger/6.md`.
      batch's scope marks the completion failed, as `fault-injection.md` says.
 
    The ladder (SKILL.md, Roles) applies to each batch on its own. The relaunch takes the
-   same prompt, scope and output file.
+   same prompt, scope and output file, except for a scratch folder of its own (SKILL.md,
+   Agent launch rules, rule 3).
    A swap the ladder makes has the role second opinion, and its reason the error, no `status: complete`,
    the unacknowledged inputs, the count of missing positions, or `_test.fail`. When the ladder (SKILL.md, Roles) ends, stage 6 fails for that batch; its answer, when it exists, stays where it is. The other batches
    still run to the end and are checked as above.
 
-5. **Write `ledger/6.md` once,** when every batch has finished, from the answer files.
+5. **Write `ledger/6.md`,** when every batch has finished, from the answer files.
    Every part below is appended, so a `ledger/6.md` that is already there, as after a stage 6 that stopped part way
    and runs again, is removed first with `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/ledger/6.md"`;
    with no such file the command does nothing.
@@ -163,8 +164,8 @@ from 2, `ledger/mandatory.txt`, and `ledger/6.md`.
      unacknowledged inputs with their batches, any failed shell step, and the line
      `No finding passes the review gate on stage 6's account.`
 
-   The file is complete then and is not rewritten. Step 6 may only append to
-   `## Stage failure`.
+   The file is complete then. Only the one repair of step 6 writes it again; otherwise
+   step 6 may only append to `## Stage failure`.
 
 6. **Check the ledger.** Run
    `sh "<scripts>/forms.sh" run file "<run dir>/tmp/check6.txt" ledger check "<run dir>" --through 6 --stage6 complete`,
@@ -172,7 +173,11 @@ from 2, `ledger/mandatory.txt`, and `ledger/6.md`.
    (`sh "<scripts>/forms.sh" count lines "<run dir>/tmp/check6.txt"`) and its
    first 50 lines (the read tool, lines 1 to 50). It checks one position
    per id, each position's provenance line in the answer files, the mandatory set, the
-   `## Seen, no position` list and the `X<n>` additions. A nonzero exit fails stage 6:
+   `## Seen, no position` list and the `X<n>` additions. On a nonzero exit, when a part you
+   wrote in step 5 is the cause (a position section, the additions copy or the
+   `## Seen, no position` list), write `ledger/6.md` again by step 5 with it fixed
+   and rerun this check once. A second nonzero exit, or a problem in an answer file
+   rather than a part you wrote, fails stage 6:
    append `## Stage failure` with the review-gate line when it is not there yet, then the
    `ledger: ` lines from `tmp/check6.txt` with `sh "<scripts>/forms.sh" append "<run dir>/tmp/check6.txt" "<run dir>/ledger/6.md"`,
    and list them in the stage entry.

@@ -10,8 +10,8 @@ pass on an approval the user gave and gives none of its own.
   for whom) or money (another paid run after one ends included), an authority I lack, a
   fact that no tool, integration or file in the session can give, or input that avoids
   a costly or hard-to-undo mistake. Put open decisions together, each in full: what
-  each option does, the recommendation first, and what would overturn it. Do the work
-  that doesn't depend on the answer first.
+  each option does and what blocks it, the recommendation first, and what would overturn
+  it. Do the work that doesn't depend on the answer first.
 - When the request itself is wrong, say so first, with the evidence and what you would do
   instead, then do that.
 - A review is read-only unless I ask for changes.
