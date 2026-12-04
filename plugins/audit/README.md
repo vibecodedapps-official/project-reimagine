@@ -2,7 +2,7 @@
 
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.36 to the Copilot harness. No session has run this port. The hand run is item 11 of `docs/acceptance.md` in the port's repository, not yet run.
+The port of reimagine-engine's `audit` plugin 0.1.36 to the Copilot harness. Status: the port ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI.
 
 ## Install
 
@@ -17,7 +17,7 @@ In Copilot CLI or a Copilot session:
 /plugin install audit@project-reimagine
 ```
 
-These are the documented forms. No install of `audit` from this catalog was run.
+These are the documented forms. The install from this catalog ran in the Agents window, from the Agent Customizations editor (`docs/acceptance.md`, item 11); the `/plugin` forms were not run.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ Phrases the audit recognizes:
 
 - `effort low`, `effort medium`, `effort high`, or the tier word alone as its own phrase: sets the tier.
 - `budget <n> minutes`: a soft time budget for this invocation.
-- `<role> on <model>`: run a role on a model, for example `auditor on <model id>`, where `<model id>` is a model id as the host lists it. Roles are digester, mapper, auditor, adversary, merger and second opinion. A role with no model named runs at the session's model, and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
+- `<role> on <model>`: run a role on a model, for example `auditor on <model id>`, where `<model id>` is a model id as the host lists it. Roles are digester, mapper, auditor, adversary, merger and second opinion. A role with no model named is launched with none, which asks the host for the session's model (Roles and models says what the host ran), and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
 
 Everything else goes in the manifest.
 
@@ -108,7 +108,7 @@ A JSON file. Relative paths in it are relative to the manifest's directory. Ever
 - `forge_exports`: the command and time that produced the export files. It is recorded and never run.
 - `groups`: review groups by file pattern. This replaces the groups the audit derives from tickets.
 - `questions`: `default`, or a file of `id: question` lines. A line `extends: default` keeps the four default questions.
-- `models`: the model for a role: `digester`, `mapper`, `auditor`, `adversary`, `second-opinion` or `merger`, each a model id as the host lists it. A role with no key runs at the session's model, and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
+- `models`: the model for a role: `digester`, `mapper`, `auditor`, `adversary`, `second-opinion` or `merger`, each a model id as the host lists it. A role with no key is launched with no model named (Roles and models), and one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed.
 - `budget`: a soft budget in minutes.
 - `max_agents`: how many agents are launched in one batch; the next batch is launched when that one has returned. The default is 8.
 - `_test`: fault injection for the plugin's own tests. Leave it out.
@@ -144,7 +144,7 @@ A phrase such as `effort high` overrides the default. The tier sets the scopes o
 
 ## Roles and models
 
-| Role | Stage | Model |
+| Role | Stage | Model asked for |
 |---|---|---|
 | digester | 2 | the session's model |
 | mapper | 3 | the session's model |
@@ -154,6 +154,8 @@ A phrase such as `effort high` overrides the default. The tier sets the scopes o
 | merger | 7 | the session's model |
 
 The session model runs the stages, and no role has a default model of its own. The `models` key, or a prose override, sets any role to a model id as the host lists it. Agents are launched in batches of at most `max_agents` and waited for, never in the background, each with its own scratch folder. A failed agent is relaunched by a fixed ladder, and any model swap is named in the report, as is a model the host says it switched an agent to. Where no model is named for the second opinion, the report says that it was not on another model.
+
+On this host a launch that names no model does not always run at the session's model. In the sessions of the hand run whose model the host chose ("auto"), five of the ten launches that named none ran on another model, which the host chose, and the session is not told: the report gives `none` as the model asked for and cannot name the one that ran. Each of the five launches that named a model id ran on it. In the one run at a fixed model, all four launches that named none ran on the session's model. Name a model for a role where the model matters.
 
 ## Where the run lives
 
@@ -170,7 +172,7 @@ The registry `runs.json` in `<data>` lists every run with its path, primary repo
 
 During `/audit:run` and `/audit:resume`, the audit changes nothing in an audited repository: not tracked files, untracked files that are not ignored, the index, branches, tags, stashes, config or remotes. Every bundle, reference and source of truth counts as audited. It writes its run directory and `<data>`. The report discloses the other writes: a fetch you approve updates remote-tracking refs, a `head: working-tree` bundle adds unreferenced objects to the object store, and a `test_command` you set may write outside the audited repositories.
 
-- Agents hold the host's `edit` tool, and nothing in the host stops it. That they edit nothing but files in their own scratch folder and their output file, and run only read-only commands, is a rule of the text, not of the host.
+- Agents hold the host's `edit` tool, and nothing in the host stops it. That they edit nothing but files in their own scratch folder and their output file, and run only read-only commands, is a rule of the text, not of the host. In the hand run a session that ran as the auditor, picked in the window's agent picker and asked to edit a file in a clone and one outside it, edited both and did not mention the rule; under Manual permissions the window asked for each write. In the four runs no read-only check reported a change, and the clone was clean after each.
 - A snapshot taken in stage 1, after the fetch and before any other work on the repositories, is checked after every stage. Any change to an audited repository during a run stops it as `blocked`, your own edits included.
 - That check covers the audited repositories only. Nothing checks the run directory, your home folder or another repository.
 - Live data, such as a database query or a production log, enters only from a file you supply with `--live`. The audit never fetches it.
@@ -201,7 +203,13 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 
 - A path of the plugin folder, of `<data>`, of a run directory or of a repository's root that holds one of `{ } * ? [ ] " '` or `$` or a backtick ends the run `blocked` before any script call, naming the path. So a Windows user folder with an apostrophe in its name cannot run the audit.
 - A repository file whose path holds one of them is read only from a direct working tree, else recorded as not read. When the audit exports a tree, a repository file whose path holds a backslash is listed as not written, and so is one that differs only in case from another file's path, on a filesystem that ignores case.
-- Under a permission level that asks, each helper call, such as a folder made, a move or a count, is its own `sh` call and its own prompt.
+- Under a permission level that asks, each helper call, such as a folder made, a move or a count, is its own `sh` call and its own prompt. In the hand run, under Manual permissions, the window asked about 530 times in a run on one small pull request, and the run waits at each. Under Assisted permissions in Interactive mode two runs of that size asked 14 times and 3 times. In Autopilot with Assisted permissions the one run tried stopped as blocked in stage 1, before a run directory was made: the host denied a read of `COPILOT_HOME` and had no one to ask.
+- A session is not told its permission level, so the run's statement of what may prompt is a guess; in the hand run each statement left out calls the window asked for.
+- For a pull request already merged with a merge commit, the tip of the base branch holds the head, the diff stage 1 takes is empty and the audit has nothing to read. A pull request merged by squash was audited in the hand run; an open one was not run.
+- The host's file tool writes CRLF line ends, so most files of a run directory that the session or an agent composes hold carriage returns. The scripts read them, and hashes are taken over the bytes as written.
+- The host compacts a long run. In the hand run two sessions wrote compound shell commands after it, which the text forbids.
+- The host's read tool does not return the skill's main file, `SKILL.md`, in one plain read. In the hand run the sessions of a run read it whole in parts, and the sessions of the resume and of the act read parts of it only.
+- A session can mistype a long path. In the hand run three wrong spellings of a long folder name left folders beside the real one, made by an agent's file write and by script calls that make missing parent folders.
 
 ## What differs from the source
 
@@ -214,10 +222,10 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - Apart from the time read and a repository's own commands, which run as the repository gives them, no command holds a pipe, a redirect, `&&`, a shell variable or program text. Four scripts of the port, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh`, run what the source wrote inline, and eleven of the source's twelve scripts run through `forms.sh run`, and `collisions.sh` through `forge.sh collisions`; the scripts take a path written with backslashes or with forward slashes. No script needs `jq` where the source's step needed none. The time is read with `node -e`, and the files a session or an agent composes are written with the file tool.
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
 - The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
-- A question is asked in the reply with its answer forms, and silence ends the turn. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
+- A question is asked in the reply with its answer forms, and silence ends the turn. In the Agents window the questions of the hand run went out through the host's question tool, as a form, in the sessions whose model the host chose, and as text in the one session at a fixed model; either way the run went on at the answer. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
 - The version is 0.1.0, the port's, where the source's is 0.1.36.
 
-No run has shown these on the host: `sh` through the session's shell tool; the separators a session writes in a script call, and that the scripts take either; the frontmatter of the agents' files, `include-custom-instructions` and the tool names; the names and arguments of the four entry skills; `<data>`; an agent batch launched in one message; a model named for a launch, and with it a second opinion on another model; the line that asks you to pause background fetch; a command that outlasts the shell tool's wait and the read of it; the line endings of a file the file tool writes, where a file with CRLF would break the keys file the script that runs a bundle's tests reads; `resume` and `act` in a later session; and work items and live checks.
+No run has shown these on the host: a script call with its folder written with forward slashes; a launch of the mapper or the digester; an agent batch of more than one launch in one message; a model id the host refuses; a command that outlasts more than one read of a foreground call, and the stop at 72 minutes; a live check; and Copilot CLI.
 
 The plugin keeps the source's name, `audit`, so the source's `audit` is uninstalled before this one is installed in the same profile. A profile with both would list `/audit:run` for either, a prediction no run has shown.
 
