@@ -2,7 +2,7 @@
 
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.37 to the Copilot harness. Status: the port ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI.
+The port of reimagine-engine's `audit` plugin 0.1.37 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1 has not run on the host.
 
 ## Install
 

@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `loop` plugin 0.1.40 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1 has not run on the host.
 
 ## Requirements
 

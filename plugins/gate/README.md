@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `gate` plugin 0.1.28 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
 
-Status: the port ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI.
+Status: the port's 0.1.0 ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI. The port's 0.1.1 has not run on the host.
 
 ## Requirements
 
