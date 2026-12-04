@@ -51,7 +51,11 @@ function level(files, depth) {
     const folders = new Set(files.filter((f) => f.segs.length > d).map((f) => f.segs.slice(0, d).join('/')));
     const keyOf = (f) => (f.segs.length > d ? f.segs.slice(0, d).join('/') : folders.has(f.path) ? f.path : '.');
     const byKey = new Map();
-    for (const f of files) byKey.set(keyOf(f), [...(byKey.get(keyOf(f)) ?? []), f]);
+    for (const f of files) {
+      const key = keyOf(f);
+      if (byKey.has(key)) byKey.get(key).push(f);
+      else byKey.set(key, [f]);
+    }
     if (byKey.size === 1 && files.some((f) => f.segs.length > d)) continue;
     const prefix = files[0].segs.slice(0, d - 1).join('/');
     return [...byKey].map(([key, own]) => ({ key, prefix, files: own, lines: sum(own) }));

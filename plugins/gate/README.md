@@ -1,6 +1,6 @@
 # gate
 
-The port of reimagine-engine's `gate` plugin 0.1.27 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
+The port of reimagine-engine's `gate` plugin 0.1.28 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
 
 Status: the port ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI.
 
@@ -60,7 +60,7 @@ The gate never gives a level of `low`, `max` or `ultra`.
 
 Invoking the gate by name approves, for that run only: fix commits on each target's branch and pushing that branch. Nothing else: no new branch, no pull request, no comment, no edit of a pull request body, no ticket comment and no issue. Your instruction files win: an ask-first rule there still prompts.
 
-These always ask: a force push, `--no-verify`, a merge, a rebase, an amend, a reset, anything that deploys, such as a push that triggers a deploy, a change to repository settings and a new issue. A permission you deny is final; the gate does not retry it or work around it, and a denied commit or push ends the run `blocked`.
+These always ask: a force push, `--no-verify`, a merge, a rebase, an amend, a reset, anything that deploys, such as a push that triggers a deploy, a change to repository settings and a new issue. A target's branch that is behind its remote is fast-forwarded with `git merge --ff-only`, which is not a merge of that list. A pull request's head branch is checked out in your checkout, and the run does not switch back. A permission you deny is final; the gate does not retry it or work around it, and a denied commit or push ends the run `blocked`.
 
 Nothing is pre-approved. Under Manual permissions the window asked for a script call (`docs/acceptance.md` in the port's repository, item 2), so a run is expected to ask at each script call, each reading of the time, the `gh` reads, the commit and the push, and at whatever else the host's own policy does not approve (`docs/decisions.md`, decisions 5 and 9). In the two runs of item 9 the window asked 70 and 81 times, at each of those but the `gh` reads, which the runs did not make, and at most git commands; it did not ask at the agent launches or at the writes of the record's files, but for the one patch that also changed the exclude file.
 
@@ -95,7 +95,7 @@ Unknown keys and bad values are reported and ignored. A file that does not parse
 
 Forges. On GitHub the gate takes a pull request or a branch, and judges before each push whether it triggers a deploy, from the workflow files under `.github/workflows`. On any other host, such as Azure DevOps or a local remote, it takes a branch only and has no file to read a deploy from, so it asks once before each target's first push. With nobody to answer, as in a `copilot -p` run, the run is denied at its first call that asks unless an option of that command approves calls, and with such an option it stops at the push question with its fix committed and not pushed, and the record names the commit. `"ask-push": false` drops the question, which a run that must finish alone on such a host needs.
 
-An untracked `.reimagine.json` is added to `.git/info/exclude`, so it does not make the tree dirty; a tracked one is read as it is. To commit the file after that, use `git add -f .reimagine.json`. Git can overwrite an excluded file when it checks out a branch that tracks one, so keep a copy if a branch of yours commits it.
+An untracked `.reimagine.json` is added to the repository's git exclude file, which all its worktrees share, so it does not make the tree dirty; a tracked one is read as it is. To commit the file after that, use `git add -f .reimagine.json`. Git can overwrite an excluded file when it checks out a branch that tracks one, so keep a copy if a branch of yours commits it.
 
 ## How a run ends
 
@@ -113,7 +113,7 @@ The folder is the one the source's gate uses in the same repository, so a branch
 
 ## The manifest
 
-When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. The report suggests `/audit:run` on it, which needs the audit plugin.
+When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. The report suggests `/audit:run`, which needs the audit plugin, on the manifest the run updated or wrote.
 
 ## What differs from the source
 

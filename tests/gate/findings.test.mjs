@@ -765,6 +765,7 @@ describe('the ledger across passes', { concurrency }, () => {
       const dir = kase([ledger, review]);
       copyFileSync(join(dir, ledger), join(dir, 'findings.json'));
       const first = await run(dir, pass, 'findings.json', review);
+      assert.equal(first.status, 0, `${ledger} with ${review}: ${first.stderr}`);
       const written = ledgerText(dir);
       const again = await run(dir, pass, 'findings.json', review);
       assert.equal(again.stdout, first.stdout, `${ledger} with ${review}`);
@@ -772,11 +773,38 @@ describe('the ledger across passes', { concurrency }, () => {
       assert.equal(again.status, 0);
     }
     const dir = kase(['spike4d.json', 'spike4b.json']);
-    await run(dir, '1', 'findings.json', 'spike4d.json');
-    await run(dir, '2', 'findings.json', 'spike4b.json');
+    assert.equal((await run(dir, '1', 'findings.json', 'spike4d.json')).status, 0);
+    assert.equal((await run(dir, '2', 'findings.json', 'spike4b.json')).status, 0);
     const written = ledgerText(dir);
-    await run(dir, '2', 'findings.json', 'spike4b.json');
+    assert.equal((await run(dir, '2', 'findings.json', 'spike4b.json')).status, 0);
     assert.equal(ledgerText(dir), written);
+  });
+
+  test('re-ingesting a pass keeps an entry seen in an earlier pass whose record of that pass has no prior', async () => {
+    const ledger = {
+      findings: {
+        'src/b.js|old defect two': {
+          file: 'src/b.js',
+          summary: 'old defect two',
+          first_pass: 1,
+          state: 'deferred',
+          passes: { 1: { line: 3, bucket: 'defer', reason: 'later', prior: null }, 2: { line: 3, bucket: 'defer', reason: 'later' } },
+        },
+      },
+    };
+    const dir = kase([], { 'findings.json': text(ledger), 'review.md': 'No findings.\n\n```json\n[]\n```\n' });
+    succeeded(await run(dir, '2', 'findings.json', 'review.md'));
+    assert.deepEqual(JSON.parse(ledgerText(dir)), {
+      findings: {
+        'src/b.js|old defect two': {
+          file: 'src/b.js',
+          summary: 'old defect two',
+          first_pass: 1,
+          state: 'deferred',
+          passes: { 1: { line: 3, bucket: 'defer', reason: 'later', prior: null } },
+        },
+      },
+    });
   });
 
   test('re-ingesting a pass with another review replaces the earlier one', async () => {

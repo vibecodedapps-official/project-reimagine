@@ -231,10 +231,10 @@ test('plugin.json names the plugin rules at version 0.2.0, with a description of
 
 test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'ad6199df2ddd1f51221cff5290bde481975b77f011e8dda076a1c06e337ce752');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), '118dd34679667ce495cc59dde656d94f20dcf5d0c9bcba3aeeb396415a4f9269');
   assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '97a4133ab93b4706c4b4e9649d9ff715e0a9e19dc811ac6630e73ec2cb2be7da');
-  assert.equal(sha(join(PLUGIN, 'rules/core.md')), 'dfa887a50620241cda88d58ed93bd1e3519110960389ebbe252b0f8a3259f1f4');
-  assert.equal(sha(join(PLUGIN, 'rules/style.md')), 'd02d15d3f7c6495a3ad3a5419b0876752e0d66ebf6772d9285d3275b7b71e992');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), '2c0f87278c2391fd3474c883e84a7c014aa0cdf6041c43d1ac753eed70fb6975');
+  assert.equal(sha(join(PLUGIN, 'rules/style.md')), 'e83d30c37971e3108c70faa8e57a09241eb803629971df831316b6e203e15a69');
   assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
 });
 

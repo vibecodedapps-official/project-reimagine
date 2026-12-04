@@ -95,7 +95,9 @@ result's text, approver and time; a `result_file` result's text is its copy
 3. **Decide the terminal state** from stages 1 to 7; stage 8's own entry is `running`.
    The state is `reported` when every applicable stage 1 to 7 entry is `complete` or
    `not_applicable`, and `partial` when any of them failed, is `running` or missing, or
-   the budget expired (`SKILL.md`, "Terminal states"). It is final only once step 12
+   the budget expired (`SKILL.md`, "Terminal states"). A `complete` entry that lists an
+   output that does not exist counts as failed, with the missing output as its reason.
+   It is final only once step 12
    writes stage 8 `complete`; a failed read-only check in step 11 makes the run
    `blocked`.
 

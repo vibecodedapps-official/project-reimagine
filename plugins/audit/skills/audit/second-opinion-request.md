@@ -100,7 +100,10 @@ Also consider the coverage gaps the pass-two files list.
 
 - One line per finding position, starting with the finding id and a colon (a leading
   "- " is fine): "<id>: <agree | disagree | restore requested | recalibrate <from> -> <to>>;
-  <evidence>; <reason>". Give a position for every id your slots name and for no other.
+  <evidence>; <reason>". Give a position for every id your slots name. For a finding at
+  low or note after pass two, which its pass-two verdict neither downgraded nor dropped
+  and live/findings.md does not list, give only the recalibration of ask 5, when this
+  request has it. Give no other position.
 - Evidence per common.md: a quote (repo@sha:path:line), a search, or a run, naming the
   repo and commit.
 - At most 3,000 words in total, and at most two quoted lines per citation.

@@ -95,8 +95,8 @@ report: sha256:<hex>
 - A result of more than one line, such as the rows a query returns, goes in a file:
   `- result_file: <path>` in place of `- result:`, at the same position. An entry has
   exactly one of the two. The path is relative to the `--live` file's directory and
-  stays under it: not absolute, no drive letter, no `..` component. The test is on the
-  path as written: a symlink in that directory is followed, and a file beside the
+  stays under it: not absolute, no drive letter, no `..` component, and neither the file
+  nor a folder on the way to it is a symbolic link or a junction. A file beside the
   `--live` file, such as an `.env`, passes. Its copy goes to the second opinion, the
   late adversary and the report, so read a `--live` file someone else wrote before
   importing it, and keep it in a directory that holds only its results. Leading spaces

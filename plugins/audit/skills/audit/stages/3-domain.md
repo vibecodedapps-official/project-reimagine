@@ -43,7 +43,7 @@ per code base.
       entry's `output_hashes` map. These are the final map hashes that the barrier of
       stage 4 compares with each pass-one report's `consumed:` list.
 6. **End.** When every code base is complete or failed:
-   1. Run the read-only check (SKILL.md, Read-only check), which writes
+   1. Run the read-only check (SKILL.md, Read-only check) and write
       `baseline/3-check.md`.
    2. Write the stage 3 entry last: status `complete` when every map completed, else
       `failed` with the failed sources in a `failed_scopes` list; outputs: every question

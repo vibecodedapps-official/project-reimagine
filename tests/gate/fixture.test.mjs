@@ -70,7 +70,21 @@ describe('gate fixture builder', { concurrency: true }, () => {
         const out = join(tmp, 'out');
         if (name === 'defers') mkdirSync(out);
 
-        const built = await run('node', [build, name, out]);
+        // Settings git reads from outside its config files, which the builder must keep from changing a sha.
+        const xdg = join(tmp, 'xdg');
+        mkdirSync(join(xdg, 'git'), { recursive: true });
+        writeFileSync(join(xdg, 'git', 'ignore'), 'docs/\n');
+        writeFileSync(join(xdg, 'git', 'attributes'), '*.md working-tree-encoding=UTF-16LE\n');
+        const hostile = {
+          ...process.env,
+          XDG_CONFIG_HOME: xdg,
+          GIT_DEFAULT_HASH: 'sha256',
+          GIT_CONFIG_PARAMETERS: "'i18n.commitencoding'='ISO-8859-1'",
+          GIT_CONFIG_COUNT: '1',
+          GIT_CONFIG_KEY_0: 'core.commentChar',
+          GIT_CONFIG_VALUE_0: ';',
+        };
+        const built = await run(process.execPath, [build, name, out], { env: hostile });
         assert.equal(built.status, 0, built.stderr);
         assert.equal(built.stderr, '');
         const manifestPath = `${fwd(out)}/audit-manifest.json`;
@@ -131,20 +145,95 @@ describe('gate fixture builder', { concurrency: true }, () => {
         const copy = join(tmp, 'copy');
         await gitIn(tmp)('clone', '--quiet', '--branch', 'feat/percentile', fwd(join(out, 'origin.git')), copy);
         const childEnv = { ...env };
-        const tests = await run('node', ['--test'], { cwd: copy, env: childEnv });
+        const tests = await run(process.execPath, ['--test'], { cwd: copy, env: childEnv });
         assert.equal(tests.status, 0, tests.stdout + tests.stderr);
 
         const source = join(copy, 'src', 'stats.mjs');
         const text = readFileSync(source, 'utf8');
         assert.equal(text.split('sorted[rank]').length, 2, 'the source holds sorted[rank] once');
         writeFileSync(source, text.replace('sorted[rank]', 'sorted[rank - 1]'));
-        const fixed = await run('node', ['--test'], { cwd: copy, env: childEnv });
+        const fixed = await run(process.execPath, ['--test', '--test-reporter=tap'], { cwd: copy, env: childEnv });
         assert.notEqual(fixed.status, 0, fixed.stdout);
+        assert.deepEqual(fixed.stdout.match(/^\s*not ok \d+ - .*$/gm).map((line) => line.trim().replace(/^not ok \d+ - /, '')), ['percentile returns the nearest-rank value']);
       } finally {
         rmSync(tmp, { recursive: true, force: true });
       }
     });
   }
+
+  test('keeps a backslash in a directory name off Windows', { skip: process.platform === 'win32' }, async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'gate-fixture-backslash-'));
+    try {
+      const out = join(tmp, 'a\\b');
+      const built = await run(process.execPath, [build, 'converges', out]);
+      assert.equal(built.status, 0, built.stderr);
+      assert.equal(built.stdout, `${out}/audit-manifest.json\n`);
+      assert.deepEqual(readdirSync(tmp), ['a\\b']);
+      assert.deepEqual(readdirSync(out).sort(), ['audit-manifest.json', 'origin.git', 'repo']);
+      assert.equal(JSON.parse(readFileSync(join(out, 'audit-manifest.json'), 'utf8')).bundles[0].repo, `${out}/repo`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('a failure that is not a git call exits 2 and leaves no temporary directory', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'gate-fixture-error-'));
+    try {
+      const temp = join(tmp, 'temp');
+      mkdirSync(temp);
+      writeFileSync(join(tmp, 'file'), 'kept\n');
+      const env = { ...process.env, TEMP: temp, TMP: temp, TMPDIR: temp };
+      const r = await run(process.execPath, [build, 'converges', join(tmp, 'file', 'out')], { cwd: tmp, env });
+      assert.equal(r.status, 2, r.stderr);
+      assert.equal(r.stdout, '');
+      assert.equal(r.stderr, `build.mjs: ENOTDIR: not a directory, mkdir '${join(tmp, 'file', 'out')}'\n`);
+      assert.deepEqual(readdirSync(temp), []);
+      assert.deepEqual(readdirSync(tmp).sort(), ['file', 'temp']);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('a git call that fails after the directory is made removes what the build made there', { skip: process.platform === 'win32' }, async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'gate-fixture-undo-'));
+    try {
+      const bin = join(tmp, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'git'), '#!/bin/sh\ncase " $* " in *" clone "*) echo "fatal: clone refused" >&2; exit 128;; esac\nPATH="$REAL_PATH" exec git "$@"\n', { mode: 0o755 });
+      const temp = join(tmp, 'temp');
+      mkdirSync(temp);
+      const empty = join(tmp, 'empty');
+      mkdirSync(empty);
+      const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, REAL_PATH: process.env.PATH, TMPDIR: temp };
+      for (const dir of [join(tmp, 'absent', 'out'), empty]) {
+        const r = await run(process.execPath, [build, 'converges', dir], { cwd: tmp, env });
+        assert.equal(r.status, 2, r.stderr);
+        assert.equal(r.stdout, '');
+        assert.equal(r.stderr, 'build.mjs: git clone --quiet failed: fatal: clone refused\n');
+        assert.deepEqual(readdirSync(temp), []);
+      }
+      assert.deepEqual(readdirSync(tmp).sort(), ['bin', 'empty', 'temp']);
+      assert.deepEqual(readdirSync(empty), []);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  test('names the cause of a git call that fails', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'gate-fixture-nogit-'));
+    try {
+      const bin = join(tmp, 'bin');
+      mkdirSync(bin);
+      const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
+      env.PATH = bin;
+      const r = await run(process.execPath, [build, 'converges', join(tmp, 'out')], { cwd: tmp, env });
+      assert.equal(r.status, 2, r.stderr);
+      assert.equal(r.stdout, '');
+      assert.equal(r.stderr, 'build.mjs: git init --quiet failed: spawnSync git ENOENT\n');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 
   test('rejects a bad command line with exit 2 and the usage line', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'gate-fixture-usage-'));
@@ -157,11 +246,13 @@ describe('gate fixture builder', { concurrency: true }, () => {
         { args: [], problem: 'build.mjs: no variant given' },
         { args: ['bogus', join(tmp, 'x')], problem: 'build.mjs: unknown variant "bogus"' },
         { args: ['converges'], problem: 'build.mjs: no directory given' },
+        { args: ['converges', ''], problem: 'build.mjs: no directory given' },
+        { args: ['converges', join(tmp, 'x'), 'surplus'], problem: 'build.mjs: unexpected argument "surplus"' },
         { args: ['converges', full], problem: `build.mjs: directory is not empty: ${full}` },
         { args: ['converges', join(full, 'keep.txt')], problem: `build.mjs: not a directory: ${join(full, 'keep.txt')}` },
       ];
       for (const { args, problem } of cases) {
-        const r = await run('node', [build, ...args]);
+        const r = await run(process.execPath, [build, ...args], { cwd: tmp });
         assert.equal(r.status, 2, `${args.join(' ')}: ${r.stderr}`);
         assert.equal(r.stdout, '');
         assert.equal(r.stderr, `${problem}\n${usage}\n`);

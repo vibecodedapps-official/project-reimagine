@@ -74,7 +74,7 @@ document at its sha, never the digest. Agents: one `audit:digester` per chunk.
    final digest hashes that the barrier of stage 4 compares with each pass-one report's
    `consumed:` list.
 6. **End.** When every chunk is complete or failed:
-   1. Run the read-only check (SKILL.md, Read-only check), which writes
+   1. Run the read-only check (SKILL.md, Read-only check) and write
       `baseline/2-check.md`.
    2. Write the stage 2 entry last: status `complete` when every chunk completed, else
       `failed` with a `failed_scopes` list naming each failed chunk and its files; outputs:

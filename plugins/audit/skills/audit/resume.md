@@ -36,8 +36,7 @@ when the invocation block says `command: resume`; the rules of
      7 to 10. Stage 1 then rebuilds its inputs from `manifest.json`'s `source` key
      merged with the prose inputs recorded in it, as step 5 does for hashing; the block's
      `manifest: none` and empty inputs are ignored.
-   - Otherwise read `audit-brief.md`, `common.md` and `audit-evidence.md`, and go on
-     with step 3.
+   - Otherwise read `audit-brief.md` and `common.md`, and go on with step 3.
 
 3. **Check the head and base shas.** Every forge read of this step and of step 5 names
    the host stage 1 used, read from its saved forge files: the host of the `url` in
@@ -272,9 +271,10 @@ when the invocation block says `command: resume`; the rules of
    and outputs and are reused as they are.
 
 8. **Take the baseline again.** When the first rerun stage is 1, stage 1 takes it.
-   Otherwise take it now, before any agent launches: move the `baseline/` files, except
-   the stage check files of reused stages, to `superseded/<k>/baseline/` with
-   `sh "<scripts>/forms.sh" move "<run dir>/baseline/<file>" "<run dir>/superseded/<k>/baseline/<file>"`, and run
+   Otherwise take it now, before any agent launches: move what is under `baseline/`,
+   the `baseline/<stage>/` folders included, except the stage check files of reused
+   stages, to `superseded/<k>/baseline/` with
+   `sh "<scripts>/forms.sh" move "<run dir>/baseline/<entry>" "<run dir>/superseded/<k>/baseline/<entry>"`, and run
    `sh "<scripts>/forms.sh" run print readonly snapshot "<repo>" "<run dir>" "<run dir>/baseline/<name>"` for each audited
    repository, which writes its new `baseline/<name>.marker` and snapshot files. The
    ignored base of the next check starts at the new baseline (`SKILL.md`, "Read-only

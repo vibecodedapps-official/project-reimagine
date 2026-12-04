@@ -4,11 +4,11 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { check, main, namedDirs, parseList } from '../../plugins/rules/scripts/outbound.mjs';
+import { check, listPath, main, namedDirs, parseList } from '../../plugins/rules/scripts/outbound.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../plugins/rules/scripts/outbound.mjs', import.meta.url));
 const dirs = [];
@@ -957,7 +957,7 @@ test('R405: -F and a message after other letters of a short-option cluster are r
   denied(w.shell('git commit -aqF msg.txt'), 'zqxlisted', file, w);
   denied(w.shell('git commit --allow-empty -qmzqxlisted'), 'zqxlisted', 'the command', w);
   denied(w.shell('git commit -amzqxlisted'), 'zqxlisted', 'the command', w);
-  denied(w.shell('git commit -aqm"zqxlisted here"'), 'zqxlisted', 'the command', w);
+  denied(w.shell('git commit -aqmzqxlisted'), 'zqxlisted', 'the command', w);
   none(w.shell('git commit --allow-empty -qmclean'));
   denied(w.shell('git commit -asqF msg.txt'), 'zqxlisted', file, w);
   denied(w.shell('git commit -asqmzqxlisted'), 'zqxlisted', 'the command', w);
@@ -1125,6 +1125,18 @@ test('R405: a file a message only names is still read, and a -F<file> after a te
   }
 });
 
+test('R405: the list is looked for beside a linked instruction file, not in the folder the link points into', (t) => {
+  const w = world();
+  mkdirSync(join(w.root, 'real'));
+  writeFileSync(join(w.root, 'real', 'copilot-instructions.md'), 'mine\n');
+  writeFileSync(join(w.root, 'real', 'rules-outbound.txt'), 'zqxother\n');
+  try { symlinkSync(join(w.root, 'real', 'copilot-instructions.md'), join(w.config, 'copilot-instructions.md')); } catch (e) { if (e.code === 'EPERM') { t.skip('symlinks are not permitted'); return; } throw e; }
+  assert.equal(listPath(w.env, w.home), w.listFile);
+  w.list('zqxlisted');
+  denied(w.shell('git commit --allow-empty -m zqxlisted'), 'zqxlisted', 'the command', w);
+  none(w.shell('git commit --allow-empty -m zqxother'));
+});
+
 test('R405: a push is denied where the hook cannot start git, and a commit is read as before', () => {
   const w = world();
   w.list('zqxlisted');
@@ -1136,6 +1148,21 @@ test('R405: a push is denied where the hook cannot start git, and a commit is re
   for (const part of ['git could not be started', 'ENOENT', dir, w.listFile]) assert.ok(r.reason.includes(part), `${r.reason} lacks ${part}`);
   none(w.shell('git commit --allow-empty -m clean', 'Bash', dir));
   denied(w.shell('git commit --allow-empty -m zqxlisted', 'Bash', dir), 'zqxlisted', 'the command', w);
+});
+
+test('R405: a push from a folder the hook cannot enter is denied as such, not as git that could not be started', (t) => {
+  const w = world();
+  w.list('zqxlisted');
+  // A folder that stats as one and that no process starts in: past the length a start takes on Windows, else with no search right.
+  let dir = join(w.root, 'shut');
+  if (process.platform === 'win32') { while (dir.length < 300) dir = join(dir, 'x'.repeat(40)); mkdirSync(dir, { recursive: true }); } else { mkdirSync(dir); chmodSync(dir, 0o600); }
+  try {
+    if (!spawnSync('git', ['--version'], { cwd: dir, env: w.env }).error) { t.skip('the host starts git in the folder'); return; }
+    const r = w.shell('git push', 'Bash', dir);
+    assert.equal(r.decision, 'deny', JSON.stringify(r));
+    const code = process.platform === 'win32' ? 'ENOENT' : 'EACCES';
+    for (const part of [`the folder ${dir} could not be entered (${code})`, w.listFile]) assert.ok(r.reason.includes(part), `${r.reason} lacks ${part}`);
+  } finally { if (process.platform !== 'win32') chmodSync(dir, 0o700); }
 });
 
 test('R405: the Bash tool on Windows names a file in the MSYS form, which is read', { skip: process.platform !== 'win32' && 'the MSYS form exists on Windows only' }, () => {
