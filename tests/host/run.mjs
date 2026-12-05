@@ -104,6 +104,11 @@ function findEvents(ssDir, before, cwd) {
 
 // A prompt that arrives after the turn was cancelled is denied, whatever the rules say.
 export const answerPrompt = (cancelled, prompt, rules) => (cancelled ? { answer: 'deny' } : answerTool(prompt, rules));
+// A question that arrives after the turn was cancelled gets no answers, whatever the rules say.
+export const answerInput = (cancelled, prompt, request, rules) => {
+  const rule = cancelled ? undefined : matchRule(prompt, rules);
+  return { rule, answers: rule ? inputAnswers(request, rule) : null };
+};
 
 // The kind of the last permission request the event file holds for a call, waiting up to 10 s for the file to show it.
 async function permissionKind(locate, toolCallId) {
@@ -296,12 +301,14 @@ class Runner {
           }
         } else if (a.type === 'chat/inputRequested') {
           const prompt = { kind: 'input', toolName: null, command: null, text: JSON.stringify(a.request) };
-          const rule = matchRule(prompt, rules);
-          const answers = rule ? inputAnswers(a.request, rule) : null;
+          const { rule, answers } = answerInput(cancelled, prompt, a.request, rules);
           const rec = { kind: 'input', requestId: a.request.id, purpose: a.request._meta?.purpose ?? null, text: prompt.text.slice(0, 2000), rule: answers ? rule.id : null, answer: answers ?? 'cancel' };
           out.prompts.push(rec);
           if (answers) c.dispatch(chat, { type: 'chat/inputCompleted', requestId: a.request.id, response: 'accept', answers, _meta: HUMAN_INPUT });
-          else { c.dispatch(chat, { type: 'chat/inputCompleted', requestId: a.request.id, response: 'cancel' }); out.unexpectedPrompt = rec; cancel('unexpected prompt'); }
+          else {
+            c.dispatch(chat, { type: 'chat/inputCompleted', requestId: a.request.id, response: 'cancel' });
+            if (!cancelled) { out.unexpectedPrompt = rec; cancel('unexpected prompt'); }
+          }
         } else if (['chat/turnComplete', 'chat/turnCancelled', 'chat/error'].includes(a.type)) {
           out.end = a.type + (a.part ? ': ' + JSON.stringify(a.part).slice(0, 300) : '');
           ended = true;

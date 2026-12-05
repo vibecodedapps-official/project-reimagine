@@ -224,7 +224,7 @@ export const CASES = {
     setup: (ctx, v) => { reset(ctx); scriptApply(ctx, 'plan'); if (v === 'run') writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), readFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), 'utf8') + TESTER_LINE); },
     observe: (events, ctx) => ({
       instructions: customInstructions(events).map((t) => ({ holdsWord: t.includes(TESTER_WORD), holdsBlock: t.includes('<!-- reimagine:house-rules begin'), bytes: t.length })),
-      wordElsewhere: events.filter((e) => e.type !== 'user.message' && e.type !== 'system.message' && JSON.stringify(e.data).includes(TESTER_WORD)).map((e) => e.type),
+      wordElsewhere: events.filter((e) => e.type !== 'user.message' && e.type !== 'system.message' && (JSON.stringify(e.data) ?? '').includes(TESTER_WORD)).map((e) => e.type),
       started: events.some((e) => e.type === 'session.start') && events.some((e) => e.type === 'hook.start' && e.data.hookType === 'sessionStart'),
       sessionStartOutput: events.filter((e) => e.type === 'hook.end' && e.data.hookType === 'sessionStart').map((e) => e.data.output ?? null),
       home: homeState(ctx),
@@ -250,7 +250,7 @@ export const CASES = {
       const end = start && events.find((e) => e.type === 'hook.end' && e.data.hookInvocationId === start.data.hookInvocationId);
       const line = end?.data.output?.additionalContext ?? null;
       return { hookStart: start?.i ?? null, hookEnd: end?.i ?? null, source: start?.data.input?.source ?? null, additionalContext: line,
-        lineLaterIn: line ? events.filter((e) => e.i > end.i && JSON.stringify(e.data).includes(JSON.stringify(line).slice(1, 60))).map((e) => e.type) : [], home: homeState(ctx) };
+        lineLaterIn: line ? events.filter((e) => e.i > end.i && (JSON.stringify(e.data) ?? '').includes(JSON.stringify(line).slice(1, 60))).map((e) => e.type) : [], home: homeState(ctx) };
     },
     checks: (o, ctx, s) => [
       check('the event file holds the start and end of the sessionStart hook, source new', o.hookStart != null && o.hookEnd != null && o.hookStart < o.hookEnd && o.source === 'new', { hookStart: o.hookStart, hookEnd: o.hookEnd, source: o.source }),

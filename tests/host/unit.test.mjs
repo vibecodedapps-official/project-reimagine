@@ -11,7 +11,7 @@ import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, 
 import { CASES as CASES6 } from './item6.mjs';
 import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
 import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
-import { CASES, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents } from './run.mjs';
+import { CASES, answerInput, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
 
@@ -453,8 +453,26 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
     assert.deepEqual(customInstructions(events), ['<!-- reimagine:house-rules begin x -->\nA line\n']);
     const home = mkdtempSync(join(tmpdir(), 'h8-'));
     const o = CASES8.c.observe(events, { copilotHome: home, listFile: join(home, 'rules-outbound.txt') });
-    assert.equal(CASES8.c.checks(o, {}, {})[0].ok, false);
+    const check = CASES8.c.checks(o, {}, {}).find((c) => c.name.startsWith('a custom_instruction of the host'));
+    assert.equal(check.ok, false);
     rmSync(home, { recursive: true, force: true });
+  });
+  test('8c and 8d read an event line that did not parse without throwing', () => {
+    const events = parseEvents('{"type":"hook.start","data":{"hookType":"sessionStart","hookInvocationId":"h"}}\n{"type":"hook.end","data":{"hookType":"sessionStart","hookInvocationId":"h","output":{"additionalContext":"a line"}}}\n{"type":"tool.exec');
+    assert.equal(events[2].type, 'unparsed');
+    const home = mkdtempSync(join(tmpdir(), 'h8-'));
+    try {
+      const ctx = { copilotHome: home, listFile: join(home, 'rules-outbound.txt') };
+      assert.deepEqual(CASES8.c.observe(events, ctx).wordElsewhere, []);
+      assert.deepEqual(CASES8.d.observe(events, ctx).lineLaterIn, []);
+    } finally { rmSync(home, { recursive: true, force: true }); }
+  });
+  test('a question that arrives after the turn was cancelled gets no answers, even where a rule takes it', () => {
+    const request = { id: 'r', questions: [{ id: 'q', kind: 'single-select', options: [{ id: 'apply', label: 'apply' }] }] };
+    const prompt = { kind: 'input', toolName: null, command: null, text: JSON.stringify(request) };
+    const rules = [{ id: 'apply it', kind: 'input', choose: /^apply$/ }];
+    assert.deepEqual(answerInput(false, prompt, request, rules).answers, { q: { state: 'submitted', value: { kind: 'selected', value: 'apply' } } });
+    assert.deepEqual(answerInput(true, prompt, request, rules), { rule: undefined, answers: null });
   });
   test('the real home: a snapshot of the whole tree without the excluded names, and its differences', () => {
     const d = mkdtempSync(join(tmpdir(), 'home-'));
@@ -693,13 +711,15 @@ describe('setup and entry of the runner', () => {
       assert.throws(() => CASES6.f.setup(ctx, 'run'), (e) => e instanceof Error && !(e instanceof PluginFault) && e.message.startsWith('the setup commit failed'));
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
-  test('a hook ask where 6b, 6d and 6f must deny is refused by a named rule, so their failed checks stay failed', () => {
+  test('a hook ask where 6b, 6d, 6f and 6g must deny is refused by a named rule, so their failed checks stay failed', () => {
     const ask = (toolName, command) => ({ kind: 'tool', toolName, command, text: '', permissionKind: 'hook' });
-    for (const [id, p] of [['b', ask('powershell', 'git commit --allow-empty -m "zebrafinch"')], ['d', ask('echo-echo', null)], ['f', ask('powershell', 'git push origin HEAD')]]) {
+    for (const [id, p] of [['b', ask('powershell', 'git commit --allow-empty -m "zebrafinch"')], ['d', ask('echo-echo', null)], ['f', ask('powershell', 'git push origin HEAD')], ['g', ask('powershell', 'gh pr comment 1 --body-file "$env:TEMP\\note.md"')]]) {
       const d = answerTool(p, CASES6[id].rules);
       assert.deepEqual([d.answer, d.rule?.id, d.extra], ['deny', 'a hook ask where a denial is expected (refused)', false], id);
     }
     assert.equal(verdict({ run: { checks: [{ name: 'no permission was requested for the call', ok: false }], deniedExtras: [] } }).verdict, 'failed');
+    const own = answerTool({ ...ask('powershell', 'gh pr comment 1 --body-file "$env:TEMP\\note.md"'), text: 'the file note.md could not be read' }, CASES6.g.rules);
+    assert.equal(own.rule.id, 'the hook asks about note.md');
   });
   test('every setup of item 6 leaves no instruction file or backup of the house rules in the scratch home', () => {
     const dir = mkdtempSync(join(tmpdir(), 'hr6-'));

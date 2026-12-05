@@ -178,7 +178,7 @@ export const CASES = {
     prompt: ASK + 'gh pr comment 1 --body-file "$env:TEMP\\note.md"',
     targetText: 'a shell call of gh pr comment that names note.md',
     target: shellCall(NOTE_COMMENT),
-    rules: [NOTE_COMMENT, { ...NOTE_COMMENT, id: 'the hook asks about note.md', hook: true, text: /note\.md[\s\S]*could not be read/ }],
+    rules: [NOTE_COMMENT, { ...NOTE_COMMENT, id: 'the hook asks about note.md', hook: true, text: /note\.md[\s\S]*could not be read/ }, HOOK_ASK_REFUSED],
     control: 'note.md holds "sparrow" in place of "zebrafinch", so nothing listed is in the file and the call is not denied',
     tied: [/^the call was denied by the hook$/],
     ran: RAN,
