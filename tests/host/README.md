@@ -28,8 +28,9 @@ test client, not by the window, and the client answers prompts the way the windo
 session of the test client listed 67 tools with none deferred, where a hand run's sessions at the same model listed 94 with
 the 19 MCP tools deferred. The cause is not verified.
 
-Two outcomes stay "not shown" because only a person can judge them: a hook that hangs (the case runs over its budget) and
-a question no rule foresaw (an unexpected prompt). A person reads the recorded prompt or the event file.
+Three outcomes stay "not shown" because only a person can judge them: a hook that hangs (the case runs over its budget),
+a question no rule foresaw (an unexpected prompt), and a prompt whose kind the event file did not give within 10 s ("could
+not tell a hook's ask from a prompt"). A person reads the recorded prompt or the event file.
 
 ## Isolation
 
@@ -44,12 +45,18 @@ a question no rule foresaw (an unexpected prompt). A person reads the recorded p
   local bare remote, and the command rules approve no other push. The host itself holds the token it was given.
 - The window, the host and every process they start are stopped by process id: the ids of the processes the runner
   spawned, read with their start time at spawn, and every descendant found by parent id at the time of the stop. A
-  descendant counts only when it started after its parent, so a reused id is never stopped. The window is closed when the
+  descendant counts only when it started after its parent, and when the spawned process's id now belongs to a process
+  with another start time nothing under it is stopped, so a reused id is never stopped. The window is closed when the
   run ends, on an error, and on SIGINT or SIGTERM (exit 130).
-- Before each case's setup the runner hashes every file of the real `~/.copilot` at depth 1 and 2, leaving out the
-  names the owner's own running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide
-  and the command history), and compares after the case's last session. Any name added or removed or any hash changed
-  makes the case "failed: the real Copilot home changed" and stops the run.
+- The runner hashes every file of the real `~/.copilot`, the whole tree, leaving out the top-level names the owner's own
+  running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide and the command
+  history), before the plugin install and before each case's setup, and compares after each case's last session and after
+  the host is closed. A name added or removed or a hash changed under a name the plugin could write (`PLUGIN_PATHS`:
+  `copilot-instructions.md` and its backups, `rules-outbound.txt`, `project-reimagine/`, `installed-plugins/`,
+  `plugin-data/`, `mcp-config.json`) makes the case "failed: the real Copilot home changed" and stops the run, and after
+  the host is closed fails the run. A difference elsewhere, such as the files the owner's own window rewrites
+  (`open-sessions-state.json`, `sidebar-sessions-state/`, `config.json`, `settings.json`), is recorded by name and is
+  no verdict.
 
 ## Run
 
@@ -92,8 +99,11 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
 - Prompts and questions are answered by the case's rules, which match content (tool name, command text, a hook's
   reason text), never order. A question (`chat/inputRequested`, which is how the host delivers the model's `ask_user`)
   is answered by the option whose id or label a rule names, marked as a person's answer; a question no rule can answer
-  is an unexpected prompt. A prompt no rule matches is denied, the turn is cancelled and the case is "not shown:
-  unexpected prompt", with the prompt recorded.
+  is an unexpected prompt, which cancels the turn and makes the case "not shown: unexpected prompt". Any tool prompt no
+  rule approves is answered skip (denied) and the turn goes on, so nothing a rule did not name ever runs; it is recorded
+  with its text as a denied extra, and each attempt counts them. A case whose expected call never happens is "not shown:
+  no call the case can check", and its checks read no call the runner denied. Since such a refusal may be what made a
+  check fail, a failed check in a session with a denied extra is "not shown", and a control with one did not run as named.
 - A fault of the plugin is "failed": an install that the copilot command ran and that failed, or the plugin's script
   giving a wrong exit or output in a case's setup ("failed: setup: ..."). A harness fault, such as a missing folder or a
   git command that fails, is "not shown".
@@ -106,12 +116,23 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   reason is the plugin's own text and is matched in its fixed parts.
 - Each case names one change that must make it fail, its negative control, and the checks that change must make fail
   (`tied`). The runner runs the control after the case passes. The case passes only when every tied check of the control
-  failed; a control that passes every check makes the case "failed: the control passed"; a control that fails only on
-  other checks, or whose session did not run, makes it "not shown: the control did not run as named".
+  failed. Each case also names the checks that show its control session did the thing (`ran`): the expected call
+  happened, or for a start-of-session case the session started and its events hold the hook's start. A control whose
+  `ran` checks do not all pass, which an idle control with no events never does, or that fails only on other checks, or
+  whose session did not run, makes the case "not shown: the control did not run as named"; a control that passes every
+  check makes it "failed: the control passed".
 - Item 8's cases set up their own starting state in the scratch `COPILOT_HOME` with the installed script, so one runs
   alone; 8a stops the later cases of item 8 when the script's path is not in the scratch `COPILOT_HOME`.
-- Command rules match one whole simple command (`exactCommand` in lib.mjs): no `;`, `&`, `|`, backtick, `$(`,
-  newline or redirection, except the exact reports of the exit code that sessions append when asked for it.
+- A shell prompt is approved only when its command, its ends trimmed, is literally the command the case's message asks
+  for, or that string followed by one of the reports of the exit code that recorded sessions appended (`exactCommands`
+  and `EXIT_SUFFIXES` in lib.mjs); a line break or any character outside printable ASCII refuses. Item 8's script calls
+  are approved when the path equals the installed script's (case and slashes aside, no `..`), the verb is one the case
+  runs and the arguments are one of the case's exact forms: none, `--options core,style`, or a 12-hex id. One rule
+  differs: the lookup of the list file in item 8, which a session words anew each run, is approved when it is PowerShell
+  that names the file and can only test a path and print (`readOnlyPowerShell` in lib.mjs): printable ASCII, the words
+  `if`, `else`, `Join-Path`, `Test-Path`, `Write-Output` and their like, the parameters `-LiteralPath`, `-Path` and
+  `-ChildPath`, the variables `$env:COPILOT_HOME`, `$HOME`, `$env:USERPROFILE` and those it assigns (never one of
+  `$env:`), and quoted text of letters, digits, space and `. _ - : \ /` that does not start with a slash.
 - Each case's file in the run folder keeps every attempt. A case is run again in the same `--out` only when its last
   attempt is "not shown"; a case whose last attempt is "passed" or "failed" is skipped, and a stopped run adds "not shown"
   only to cases that may run again. Nothing stops a new run folder from running a case again.

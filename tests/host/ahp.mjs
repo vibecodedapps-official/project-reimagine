@@ -74,14 +74,15 @@ export function recordRoot(pid) {
   return null;
 }
 
-// The root (when the process with its id still has its start time) and every process descended from it, walked by parent id:
-// a child counts only when it started no earlier than its parent, so a reused id is never taken for the harness's.
+// The root and every process descended from it, walked by parent id, or nothing when the root's id now belongs to a process
+// with another start time (or none): a child counts only when it started no earlier than its parent, so a reused id is never
+// taken for the harness's.
 export function descendants(procs, root) {
   if (!root) return [];
-  const out = [], seen = new Set();
   const start = procs.find((p) => p.pid === root.pid && p.created === root.created);
-  if (start) { out.push(start); seen.add(start.pid); }
-  const queue = [{ pid: root.pid, created: root.created }];
+  if (!start) return [];
+  const out = [start], seen = new Set([start.pid]);
+  const queue = [start];
   while (queue.length) {
     const parent = queue.shift();
     for (const p of procs) {

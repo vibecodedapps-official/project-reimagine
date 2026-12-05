@@ -38,13 +38,30 @@ export function matchRule(prompt, rules) {
   return undefined;
 }
 
-// A command rule that matches one whole simple command: core is a regular expression source for the command and its
-// arguments, which the caller builds from ARG and QARG so that it holds no ; & | ` < > newline or $(. The only compound forms
-// allowed are the exact reports of the exit code that sessions append when asked for it (EXIT_REPORT).
-export const ARG = String.raw`[^\s;&|\x60<>()$"']+`;
-export const QARG = String.raw`"[^"\x60;&|<>()$]*"|'[^'\x60;&|<>()$]*'`;
-export const EXIT_REPORT = String.raw`(?:\s*;\s*(?:\$LASTEXITCODE|(?:echo|Write-Output)\s+"[\w :=-]*\$LASTEXITCODE"|\$code\s*=\s*\$LASTEXITCODE\s*;\s*Write-Output\s+"[\w :=-]*\$code"(?:\s*;\s*exit(?:\s+\$code|\s+0)?)?))?`;
-export const exactCommand = (core, { exitReport = true } = {}) => new RegExp('^\\s*(?:' + core + ')' + (exitReport ? EXIT_REPORT : '') + '\\s*$');
+// The reports of the exit code that recorded sessions appended to a command they were asked to run, as literal text.
+export const EXIT_SUFFIXES = ['', '; $LASTEXITCODE', '; exit $LASTEXITCODE', '; Write-Output "EXIT_CODE:$LASTEXITCODE"',
+  '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"', '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit $code',
+  '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit 0'];
+// Printable ASCII only: no line break, tab or other character a shell could read otherwise than it looks.
+export const PRINTABLE = /^[\x20-\x7e]*$/;
+// A command matcher that holds only when the command, its ends trimmed, is one of the commands followed by one of the
+// suffixes, compared as strings.
+export function exactCommands(commands, suffixes = EXIT_SUFFIXES) {
+  const allowed = new Set(commands.flatMap((c) => suffixes.map((s) => c + s)));
+  return { test: (cmd) => typeof cmd === 'string' && PRINTABLE.test(cmd) && allowed.has(cmd.trim()), commands, suffixes };
+}
+
+// How the runner answers a tool prompt, given the kind of the permission request the event file holds for its call
+// (prompt.permissionKind): kind hook is a hook's ask, another kind a plain prompt, and none (the file did not tell in time)
+// is refused and stops the turn. A prompt no rule approves is refused and the turn goes on, recorded as an extra when no
+// rule named it.
+export function answerTool(prompt, rules) {
+  if (prompt.permissionKind == null) return { answer: 'deny', hook: null, stop: "could not tell a hook's ask from a prompt" };
+  const hook = prompt.permissionKind === 'hook';
+  const rule = matchRule({ ...prompt, hook }, rules);
+  if (rule?.answer === 'approve') return { answer: 'approve', hook, rule };
+  return { answer: 'deny', hook, rule, extra: !rule };
+}
 
 // The answers to a chat/inputRequested request by a rule { choose: RegExp, freeform?: string }: for each question the option whose
 // id or label matches choose, else the freeform text where the question takes one. Null when a question cannot be answered so,
@@ -69,8 +86,11 @@ export function inputAnswers(request, rule) {
 // negative control, or undefined when it was not run. A failed control check is what a control must show.
 // tied: the patterns of the names of the checks that the control's named change must make fail. The case passes only when each
 // pattern names a check of the control and every check so named failed; a control that fails only elsewhere did not run as
-// named. run.fault is a fault of the plugin (its install or its script in setup); run.realHomeChanged a change of the real home.
-export function verdict({ run, control, surface, tied }) {
+// named. A run or control in which the runner refused a prompt no rule named (deniedExtras) gives no failed check as the
+// plugin's: that refusal may be the cause. ran: the patterns of the names of the checks that show the control session did what the case names (its call
+// happened, or its session started); each must name a check of the control, and each so named must pass.
+// run.fault is a fault of the plugin (its install or its script in setup); run.realHomeChanged a change of the real home.
+export function verdict({ run, control, surface, tied, ran }) {
   let v;
   const asNamed = (why) => notShown('the control did not run as named (' + why + ')');
   if (run.realHomeChanged || control?.realHomeChanged) v = FAILED + ': the real Copilot home changed';
@@ -79,13 +99,15 @@ export function verdict({ run, control, surface, tied }) {
   else if (run.unexpectedPrompt) v = notShown('unexpected prompt');
   else if (run.overBudget) v = notShown('over budget');
   else if (!run.checks.length) v = notShown('no observable was checked');
-  else if (run.checks.some((c) => !c.ok)) v = FAILED;
+  else if (run.checks.some((c) => !c.ok)) v = run.deniedExtras?.length ? notShown('a check failed after the runner refused a prompt no rule named') : FAILED;
   else if (!control) v = notShown('the control was not run');
   else if (control.fault) v = FAILED + ': control: ' + control.fault;
   else if (control.error) v = asNamed(control.error);
   else if (control.unexpectedPrompt) v = asNamed('unexpected prompt');
   else if (control.overBudget) v = asNamed('over budget');
   else if (!control.checks.length) v = asNamed('no observable was checked');
+  else if (control.deniedExtras?.length) v = asNamed('the runner refused a prompt no rule named');
+  else if (ran?.length && !ran.every((t) => { const cs = control.checks.filter((c) => t.test(c.name)); return cs.length && cs.every((c) => c.ok); })) v = asNamed('a check that shows it ran did not pass');
   else if (control.checks.every((c) => c.ok)) v = FAILED + ': the control passed';
   else if (!tied?.length) v = PASSED;
   else {
@@ -174,24 +196,38 @@ export function findSecret(roots, secret, unreadable = []) {
   return hits;
 }
 
-// The real Copilot home, read only: the sha256 of every file at depth 1 and 2 (the depth of the baseline listing) and the
-// names of its folders there, leaving out what the owner's own running runtime writes (EXCLUDED, given in the result).
+// The real Copilot home, read only: the sha256 of every file and the names of its folders, the whole tree, leaving out the
+// top-level names the owner's own running runtime writes as it works (EXCLUDED, given in the result).
 export const HOME_EXCLUDED = ['logs', 'session-state', 'session-store.db', 'session-store.db-shm', 'session-store.db-wal', 'ide', 'command-history-state.json'];
 export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
   const snap = {};
   if (!existsSync(dir)) return snap;
-  const walk = (rel, depth) => {
-    for (const n of readdirSync(join(dir, rel))) {
+  const walk = (rel) => {
+    let names;
+    try { names = readdirSync(join(dir, rel)); } catch { snap[rel + '/'] = 'unreadable'; return; }
+    for (const n of names) {
       const r = rel ? rel + '/' + n : n;
-      if (depth === 1 && excluded.includes(n)) continue;
+      if (!rel && excluded.includes(n)) continue;
       let st;
       try { st = statSync(join(dir, r)); } catch { snap[r] = 'unreadable'; continue; }
-      if (st.isDirectory()) { snap[r + '/'] = 'dir'; if (depth < 2) walk(r, depth + 1); }
+      if (st.isDirectory()) { snap[r + '/'] = 'dir'; walk(r); }
       else { try { snap[r] = createHash('sha256').update(readFileSync(join(dir, r))).digest('hex'); } catch { snap[r] = 'unreadable'; } }
     }
   };
-  walk('', 1);
+  walk('');
   return snap;
+}
+
+// The top-level names of the real home that the plugin under test could write: its instruction file (and the backups beside
+// it, which the script names after it), its list, its record folder, the installed plugins, their data and the MCP config.
+export const PLUGIN_PATHS = ['copilot-instructions.md', 'rules-outbound.txt', 'project-reimagine', 'installed-plugins', 'plugin-data', 'mcp-config.json'];
+// A difference of two snapshots split by where it is: under a name of PLUGIN_PATHS, which fails the run, or elsewhere, such
+// as the files the owner's own window rewrites, which is recorded by name and is no verdict.
+export function homeChangeKinds(diff) {
+  const names = [...diff.added, ...diff.removed, ...diff.changed];
+  const top = (n) => n.split('/')[0];
+  const plugin = (n) => PLUGIN_PATHS.includes(top(n)) || top(n).startsWith('copilot-instructions.md.reimagine-backup-');
+  return { plugin: names.filter(plugin).sort(), other: names.filter((n) => !plugin(n)).sort() };
 }
 
 // What differs between two snapshots: names added, removed, and files whose hash changed.
@@ -202,37 +238,66 @@ export function homeDiff(before, after) {
   return { added, removed, changed, same: !added.length && !removed.length && !changed.length };
 }
 
-// True for a PowerShell text that can only test a path and print: every word in command position is one of READ_WORDS,
-// with no pipe, redirection, call operator, type literal, method call or line break. Text in quotes is skipped, except
-// a $( ) inside double quotes, which runs and so is read as code.
+// True for a PowerShell text that can only test a path and print. Printable ASCII only (a curly quote ends a PowerShell
+// string), with no pipe, redirection, call operator, type literal, splat or escape. Every word outside quotes is one of
+// READ_WORDS or the parameters -LiteralPath, -Path and -ChildPath by their full names. Variables are $env:COPILOT_HOME, $HOME,
+// $env:USERPROFILE and those the text itself assigns, never one of $env:, and none is followed by a property. A quoted string
+// holds only letters, digits, space and . _ - : \ /, does not start with a slash or backslash (so no share path), and in double
+// quotes also allowed variables and $( ) code, which is read as code.
 const READ_WORDS = new Set(['if', 'else', 'elseif', 'join-path', 'test-path', 'write-output', 'write-host', 'echo']);
+const READ_PARAMS = new Set(['-literalpath', '-path', '-childpath']);
+const READ_VARS = ['env:copilot_home', 'home', 'env:userprofile'];
+const TEXT_CHAR = /[A-Za-z0-9 ._\-:=\\/]/;
 export function readOnlyPowerShell(cmd) {
   const s = String(cmd ?? '');
-  if (!s.trim() || /[\r\n`|&<>@\[\]]|::|\.\s*[A-Za-z_]\w*\s*\(/.test(s)) return false;
-  let code = '';
-  let i = 0;
+  if (!s.trim() || !PRINTABLE.test(s) || /[`|&<>@\[\]]|::/.test(s)) return false;
+  const used = [], assigned = [];
+  let code = '', i = 0;
+  // A variable at i: its name, lowercased, or null; a scope other than env: is no variable this allows.
+  const variable = () => {
+    const m = /^\$([A-Za-z_]\w*)(?::([A-Za-z_]\w*))?/.exec(s.slice(i));
+    if (!m || (m[2] !== undefined && m[1].toLowerCase() !== 'env')) return null;
+    i += m[0].length;
+    return m[0].slice(1).toLowerCase();
+  };
   const scan = (inSub) => {
     while (i < s.length) {
       const c = s[i];
       if (c === "'") {
-        i += 1;
-        while (i < s.length && !(s[i] === "'" && s[i + 1] !== "'")) i += s[i] === "'" ? 2 : 1;
-        if (i >= s.length) return false;
-        i += 1; code += ' ';
+        const end = s.indexOf("'", i + 1);
+        if (end < 0 || s[end + 1] === "'") return false;
+        const t = s.slice(i + 1, end);
+        if (/^[\\/]/.test(t) || ![...t].every((x) => TEXT_CHAR.test(x))) return false;
+        i = end + 1; code += ' ';
       } else if (c === '"') {
         i += 1;
+        // A slash or backslash only after a literal letter or digit of the same string, so no expansion, empty or not,
+        // can put two at its start.
+        let lead = true;
         while (i < s.length && s[i] !== '"') {
-          if (s[i] === '$' && s[i + 1] === '(') { i += 2; code += ' ( '; if (!scan(true)) return false; code += ' ) '; } else i += 1;
+          if (/[\\/]/.test(s[i]) && lead) return false;
+          if (/[A-Za-z0-9]/.test(s[i])) lead = false;
+          if (s[i] === '$' && s[i + 1] === '(') { i += 2; code += ' ( '; if (!scan(true)) return false; code += ' ) '; }
+          else if (s[i] === '$') { const v = variable(); if (!v || s[i] === '.') return false; used.push(v); }
+          else if (TEXT_CHAR.test(s[i])) i += 1;
+          else return false;
         }
         if (i >= s.length) return false;
         i += 1; code += ' ';
+      } else if (c === '$') {
+        const v = variable();
+        if (!v) return false;
+        used.push(v);
+        const after = s.slice(i);
+        if (/^\s*=(?!=)/.test(after)) { if (v.startsWith('env:')) return false; assigned.push(v); }
+        code += ' ';
       } else if (c === ')' && inSub) { i += 1; return true; } else { code += c; i += 1; }
     }
     return !inSub;
   };
   if (!scan(false)) return false;
-  const bare = code.replace(/\$(?:env:)?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*/gi, ' ');
-  if (/[$\\/~:]/.test(bare)) return false;
-  const words = bare.match(/(?<![\w-])-?[A-Za-z_][\w-]*/g) ?? [];
-  return words.every((w) => w.startsWith('-') || READ_WORDS.has(w.toLowerCase()));
+  if (!used.every((v) => READ_VARS.includes(v) || assigned.includes(v))) return false;
+  if (/[$\\/~:.'"]/.test(code)) return false;
+  const words = code.split(/[\s;{}()=,]+/).filter(Boolean);
+  return words.every((w) => READ_PARAMS.has(w.toLowerCase()) || READ_WORDS.has(w.toLowerCase()));
 }

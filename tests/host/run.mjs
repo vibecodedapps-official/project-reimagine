@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
-import { FAILED, HOME_EXCLUDED, PASSED, findSecret, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
 
@@ -101,9 +101,9 @@ function findEvents(ssDir, before, cwd) {
   return undefined;
 }
 
-// The kind of the last permission request the event file holds for a call, waiting up to 3 s for the file to show it.
+// The kind of the last permission request the event file holds for a call, waiting up to 10 s for the file to show it.
 async function permissionKind(locate, toolCallId) {
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 50; i++) {
     const path = locate();
     if (path && existsSync(path)) {
       const reqs = parseEvents(readFileSync(path, 'utf8')).filter((e) => e.type === 'permission.requested' && e.data.permissionRequest?.toolCallId === toolCallId);
@@ -150,6 +150,19 @@ export function callFacts(events, toolCallId) {
   };
 }
 
+
+// What a finished session shows for its case: what was observed, the checks, what is recorded and whether a gate holds; or an
+// error, when the case's call is not in the event file.
+export function evaluate(caseDef, events, ctx, s) {
+  if (caseDef.observe) {
+    const observed = caseDef.observe(events, ctx, s);
+    return { observed, checks: caseDef.checks(observed, ctx, s), recorded: caseDef.record?.(observed, ctx, s) ?? null, gateOk: caseDef.gate ? caseDef.gate(observed, ctx) : true };
+  }
+  const target = caseDef.target(events);
+  if (!target) return { error: 'no call the case can check', wanted: caseDef.targetText };
+  const observed = { ...callFacts(events, target), ...caseDef.state?.(ctx) };
+  return { observed, checks: caseDef.checks(observed, ctx) };
+}
 
 class Runner {
   constructor(args, token) {
@@ -218,7 +231,7 @@ class Runner {
 
   // One session with one user turn, prompts answered by the case's rules. Returns what it saw.
   async session(caseDef, variant, dir, ctx, spent) {
-    const c = this.c, out = { variant, prompts: [], usage: [], error: null, unexpectedPrompt: null, overBudget: null };
+    const c = this.c, out = { variant, prompts: [], deniedExtras: [], usage: [], error: null, unexpectedPrompt: null, overBudget: null };
     const text = typeof caseDef.prompt === 'function' ? caseDef.prompt(ctx, variant) : caseDef.prompt;
     const rules = typeof caseDef.rules === 'function' ? caseDef.rules(ctx, variant) : caseDef.rules;
     const ssDir = join(this.dirs.copilotHome, 'session-state');
@@ -263,17 +276,17 @@ class Runner {
           let command = null;
           try { command = JSON.parse(typeof a.toolInput === 'string' ? a.toolInput : '{}').command ?? null; } catch { command = typeof a.toolInput === 'string' ? a.toolInput : null; }
           const text = [a.confirmationTitle, a.invocationMessage, a.intention, a.toolInput].map((x) => (typeof x === 'string' ? x : x ? JSON.stringify(x) : '')).join('\n');
-          // Whether a hook raised the prompt: the event file's permission request for the call, of kind hook.
+          // Whether a hook raised the prompt: the event file's permission request for the call, of kind hook; null when the
+          // file did not show one in time.
           const kind = await permissionKind(() => findEvents(ssDir, before, ctx.repo), a.toolCallId);
-          const hook = kind === 'hook';
-          const prompt = { kind: 'tool', toolName, command, text, hook };
-          const rule = matchRule(prompt, rules);
-          const rec = { kind: 'tool', hook, permissionKind: kind, toolCallId: a.toolCallId, toolName, command, text: text.slice(0, 2000), options: a.options ?? null, rule: rule?.id ?? null, answer: rule?.answer ?? 'deny' };
+          const d = answerTool({ kind: 'tool', toolName, command, text, permissionKind: kind }, rules);
+          const rec = { kind: 'tool', hook: d.hook, permissionKind: kind, toolCallId: a.toolCallId, toolName, command, text: text.slice(0, 2000), options: a.options ?? null, rule: d.rule?.id ?? null, answer: d.answer };
           out.prompts.push(rec);
-          if (rule?.answer === 'approve') c.dispatch(chat, { type: 'chat/toolCallConfirmed', turnId, toolCallId: a.toolCallId, approved: true, confirmed: 'user-action', _meta: HUMAN, ...(rule.optionId ? { selectedOptionId: rule.optionId } : {}) });
+          if (d.answer === 'approve') c.dispatch(chat, { type: 'chat/toolCallConfirmed', turnId, toolCallId: a.toolCallId, approved: true, confirmed: 'user-action', _meta: HUMAN, ...(d.rule.optionId ? { selectedOptionId: d.rule.optionId } : {}) });
           else {
             c.dispatch(chat, { type: 'chat/toolCallConfirmed', turnId, toolCallId: a.toolCallId, approved: false, reason: 'denied', _meta: HUMAN });
-            if (!rule) { out.unexpectedPrompt = rec; cancel('unexpected prompt'); }
+            if (d.extra) out.deniedExtras.push({ toolName, command, text: text.slice(0, 2000) });
+            if (d.stop) { out.error = cancel(d.stop); }
           }
         } else if (a.type === 'chat/inputRequested') {
           const prompt = { kind: 'input', toolName: null, command: null, text: JSON.stringify(a.request) };
@@ -330,19 +343,7 @@ class Runner {
     s.setup = ctx.setup;
     if (!s.error && !s.unexpectedPrompt && !s.overBudget) {
       if (!s.eventsFile) s.error = 'no events.jsonl was found for the session';
-      else if (caseDef.observe) {
-        s.observed = caseDef.observe(events, ctx, s);
-        s.checks = caseDef.checks(s.observed, ctx, s);
-        s.recorded = caseDef.record?.(s.observed, ctx, s) ?? null;
-        s.gateOk = caseDef.gate ? caseDef.gate(s.observed, ctx) : true;
-      } else {
-        const target = caseDef.target(events);
-        if (!target) s.error = 'the session made no call that matches the case (' + caseDef.targetText + ')';
-        else {
-          s.observed = { ...callFacts(events, target), ...caseDef.state?.(ctx) };
-          s.checks = caseDef.checks(s.observed, ctx);
-        }
-      }
+      else Object.assign(s, evaluate(caseDef, events, ctx, s));
     }
     s.checks ??= [];
     caseDef.teardown?.(ctx);
@@ -376,20 +377,21 @@ class Runner {
         controlPhase = await this.phase(caseDef, 'control', attemptDir, spent);
       }
     }
-    const homeChange = homeDiff(home0, snapshotHome(REAL_HOME));
-    if (!homeChange.same) { runPhase.realHomeChanged = true; this.halted = 'the run stopped: the real Copilot home changed in case ' + id; }
+    const homeChange = homeDiff(home0, snapshotHome(REAL_HOME)), homeKinds = homeChangeKinds(homeChange);
+    if (homeKinds.plugin.length) { runPhase.realHomeChanged = true; this.halted = 'the run stopped: the real Copilot home changed in case ' + id; }
     // Expected 8 (a): the cases after it stop when the script's path is not in the scratch home.
     if (caseDef.gate && runPhase.gateOk === false) (this.stopped ??= {})[caseDef.item] = 'case ' + id + ' found the instruction file outside the scratch COPILOT_HOME';
     const runtimes = [runPhase.runtime, controlPhase?.runtime].filter(Boolean);
     if (runtimes.length && !this.surface.runtime) this.surface.runtime = runtimes[0];
     const surface = { ...this.surface, runtime: runtimes[0] ?? this.surface.runtime };
-    const v = verdict({ run: runPhase, control: controlPhase, tied: caseDef.tied, surface: surface.runtime ? surface : { ...surface, runtime: 'unknown' } });
+    const v = verdict({ run: runPhase, control: controlPhase, tied: caseDef.tied, ran: caseDef.ran, surface: surface.runtime ? surface : { ...surface, runtime: 'unknown' } });
     const usage = sumUsage(spent.usage);
     this.totalUsage.push(...spent.usage);
     const attempt = {
       attempt: n, startedAt: new Date(t0).toISOString(), wallClockMs: Date.now() - t0, verdict: v.verdict, atUnlistedVersion: v.unlisted, harness: this.harness,
-      realHome: { path: REAL_HOME, depth: 2, excluded: HOME_EXCLUDED, files: Object.keys(home0).length, ...homeChange },
-      controlTiedTo: (caseDef.tied ?? []).map(String),
+      realHome: { path: REAL_HOME, depth: 'the whole tree', excluded: HOME_EXCLUDED, entries: Object.keys(home0).length, ...homeChange, underPluginPaths: homeKinds.plugin, elsewhere: homeKinds.other },
+      controlTiedTo: (caseDef.tied ?? []).map(String), controlRanBy: (caseDef.ran ?? []).map(String),
+      deniedExtras: { run: runPhase.deniedExtras?.length ?? 0, control: controlPhase?.deniedExtras?.length ?? 0 },
       surface, model: { requested: this.a.model, used: usage.models, selected: runPhase.selectedModel ?? null },
       session: { config: runPhase.config ?? null, plugins: runPhase.customizations ?? null },
       install: this.installInfo, title: caseDef.title, negativeControl: caseDef.control,
@@ -402,7 +404,7 @@ class Runner {
   }
 }
 
-const strip = (p) => ({ prompt: p.prompt, prompts: p.prompts, observed: p.observed ?? null, checks: p.checks, recorded: p.recorded ?? null, fault: p.fault ?? null,
+const strip = (p) => ({ prompt: p.prompt, prompts: p.prompts, deniedExtras: p.deniedExtras ?? [], observed: p.observed ?? null, checks: p.checks, recorded: p.recorded ?? null, fault: p.fault ?? null,
   reply: p.reply?.slice(0, 4000) ?? null, completions: p.completions ?? null, setup: p.setup, error: p.error, unexpectedPrompt: p.unexpectedPrompt, overBudget: p.overBudget, end: p.end, usage: sumUsage(p.usage ?? []), elapsedMs: p.elapsedMs, runtime: p.runtime, eventsFile: p.eventsFile, actionsFile: p.actionsFile });
 
 async function main() {
@@ -416,6 +418,8 @@ async function main() {
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { r.c?.close(); } catch { /* closed */ } r.host?.stop(); process.exit(130); });
   const results = [];
   let fatal;
+  // The real Copilot home is read before the plugin install and again after the host is closed.
+  const home0 = snapshotHome(REAL_HOME);
   try {
     r.doInstall();
     await r.start();
@@ -437,6 +441,7 @@ async function main() {
     results.push({ id, verdict: v });
   }
   const left = r.host ? survivors(r.host.tree) : [];
+  const homeRun = homeDiff(home0, snapshotHome(REAL_HOME)), homeRunKinds = homeChangeKinds(homeRun);
   await sleep(1000);
   const unreadable = [];
   const leaks = findSecret([args.out, args.cliDir].filter((p) => existsSync(p)), token, unreadable);
@@ -445,10 +450,12 @@ async function main() {
   console.log('usage: ' + u.inputTokens + ' input tokens (' + u.cacheReadTokens + ' read from cache), ' + u.outputTokens + ' output tokens, ' + u.calls + ' model calls, models ' + (u.models.join(', ') || 'none'));
   console.log('surface: ' + JSON.stringify(r.surface ?? { mode: args.mode }) + '; run folder: ' + args.out);
   if (left.length) console.log('processes of this run still alive: ' + left.join('; '));
+  if (homeRunKinds.plugin.length) console.log('FAILED: the real Copilot home changed under a name the plugin could write: ' + homeRunKinds.plugin.join(', '));
+  if (homeRunKinds.other.length) console.log('the real Copilot home changed elsewhere (recorded, no verdict): ' + homeRunKinds.other.join(', '));
   if (leaks.length) { console.log('FAILED: the token was found in these files:'); for (const p of leaks) console.log('  ' + p); }
   if (unreadable.length) console.log('the token search could not read ' + unreadable.length + ' files or folders; they are listed in the run file');
-  writeFileSync(join(args.out, 'run-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'), JSON.stringify({ args: { ...args }, results, usage: u, surface: r.surface ?? null, survivors: left, tokenFoundIn: leaks, unreadableInSearch: unreadable, fatal: fatal ?? null }, null, 1));
-  process.exit(!leaks.length && results.length && results.every((x) => x.verdict === PASSED) ? 0 : 1);
+  writeFileSync(join(args.out, 'run-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'), JSON.stringify({ args: { ...args }, results, usage: u, surface: r.surface ?? null, survivors: left, realHome: { ...homeRun, underPluginPaths: homeRunKinds.plugin, elsewhere: homeRunKinds.other }, tokenFoundIn: leaks, unreadableInSearch: unreadable, fatal: fatal ?? null }, null, 1));
+  process.exit(!leaks.length && !homeRunKinds.plugin.length && results.length && results.every((x) => x.verdict === PASSED) ? 0 : 1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
