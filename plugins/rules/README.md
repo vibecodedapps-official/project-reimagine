@@ -224,7 +224,7 @@ A read through `gh` or an MCP tool whose text holds a listed string is denied to
 
 ## Uninstall
 
-1. Run `/rules --remove` to take the block out. It gives back the original bytes of the file, except after `/rules --adopt`: an adopt moved your own copies of the rules into the block, and remove does not put them back. The backup that the adopt wrote, `<path>.reimagine-backup-<YYYYMMDDHHMMSS>`, holds the file as it was before the adopt, with those lines. A file the plugin created is deleted, unless you added text to it.
+1. Run `/rules --remove` to take the block out. It gives back the original bytes of the file, except after `/rules --adopt`: an adopt moved your own copies of the rules into the block, and remove does not put them back. The backup that the adopt wrote, `<path>.reimagine-backup-<YYYYMMDDHHMMSS>` or that name with a number added, holds the file as it was before the adopt, with those lines. A file the plugin created is deleted, unless you added text to it.
 2. In the Agents window, use the Agent Customizations editor's Uninstall. In Copilot CLI or a Copilot session, run `/plugin uninstall rules`.
 3. Delete the folder `project-reimagine/rules` under your config folder, and `rules-outbound.txt` there if you made it. The uninstall leaves both.
 
