@@ -85,9 +85,10 @@ node --test "tests/gate/*.test.mjs"
 node --test "tests/loop/*.test.mjs"
 node --test "tests/audit/*.test.mjs"
 node --test tests/tools/resync.test.mjs
+node --test tests/host/unit.test.mjs
 ```
 
-The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks, and with `--apply` takes the copies and moves their pins (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit>`.
+The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks, and with `--apply` takes the copies and moves their pins (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit>`. `tests/host/` also holds a runner of acceptance cases against a real agent host, which spends Copilot credits and is in no suite; its README says how to run it.
 
 Design documents:
 

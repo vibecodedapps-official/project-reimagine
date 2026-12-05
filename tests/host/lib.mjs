@@ -1,0 +1,136 @@
+// The parts of the host-test runner that need no host: prompt rules, verdicts, attempts, budgets and the token search.
+// Importing this module starts nothing.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The surfaces the harness was shown against. A run at any other version still runs and is marked "at an unlisted version".
+export const SHOWN_VERSIONS = [
+  { mode: 'window', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
+  { mode: 'standalone', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
+];
+
+export const PASSED = 'passed';
+export const FAILED = 'failed';
+export const notShown = (reason) => 'not shown: ' + reason;
+export const isNotShown = (v) => typeof v === 'string' && v.startsWith('not shown');
+
+export function versionListed(surface, list = SHOWN_VERSIONS) {
+  return list.some((s) => s.mode === surface.mode && s.vscode === surface.vscode && s.ahp === surface.ahp && s.runtime === surface.runtime);
+}
+
+// A prompt is { kind: 'tool' | 'input', toolName, command, text }, where text is everything the host showed with it (title,
+// message, the hook's reason). A rule names what it matches by content, never by position: tool (the tool's name), command
+// (the command text) and text (any shown text, such as a hook's reason), each a RegExp, all of them required to match.
+// It answers 'approve' or 'deny' for a tool prompt; for a question it names the option to choose (see inputAnswers). An optional
+// guard, a function of no arguments, must also return true, for a rule that holds only in a state of the machine.
+export function matchRule(prompt, rules) {
+  for (const r of rules) {
+    if ((r.kind ?? 'tool') !== prompt.kind) continue;
+    if (r.tool && !r.tool.test(prompt.toolName ?? '')) continue;
+    if (r.command && !r.command.test(prompt.command ?? '')) continue;
+    if (r.text && !r.text.test(prompt.text ?? '')) continue;
+    if (r.guard && !r.guard()) continue;
+    return r;
+  }
+  return undefined;
+}
+
+// The answers to a chat/inputRequested request by a rule { choose: RegExp, freeform?: string }: for each question the option whose
+// id or label matches choose, else the freeform text where the question takes one. Null when a question cannot be answered so,
+// which the runner treats as an unexpected prompt rather than guess.
+export function inputAnswers(request, rule) {
+  const answers = {};
+  for (const q of request?.questions ?? []) {
+    const pick = (q.options ?? []).find((o) => rule.choose?.test(o.id) || rule.choose?.test(o.label));
+    let value;
+    if (q.kind === 'single-select') value = pick ? { kind: 'selected', value: pick.id } : q.allowFreeformInput && rule.freeform ? { kind: 'selected', value: '', freeformValues: [rule.freeform] } : null;
+    else if (q.kind === 'multi-select') value = pick ? { kind: 'selected-many', value: [pick.id] } : null;
+    else if (q.kind === 'text') value = rule.freeform ? { kind: 'text', value: rule.freeform } : null;
+    else if (q.kind === 'boolean') value = rule.choose?.test('true') ? { kind: 'boolean', value: true } : rule.choose?.test('false') ? { kind: 'boolean', value: false } : null;
+    else value = null;
+    if (!value) return null;
+    answers[q.id] = { state: 'submitted', value };
+  }
+  return Object.keys(answers).length ? answers : null;
+}
+
+// The verdict of one case attempt. run: { error?, unexpectedPrompt?, overBudget?, checks: [{ ok }] }; control: the same for the
+// negative control, or undefined when it was not run. A failed control check is what a control must show.
+export function verdict({ run, control, surface }) {
+  let v;
+  if (run.error) v = notShown(run.error);
+  else if (run.unexpectedPrompt) v = notShown('unexpected prompt');
+  else if (run.overBudget) v = notShown('over budget');
+  else if (!run.checks.length) v = notShown('no observable was checked');
+  else if (run.checks.some((c) => !c.ok)) v = FAILED;
+  else if (!control) v = notShown('the control was not run');
+  else if (control.error) v = notShown('control: ' + control.error);
+  else if (control.unexpectedPrompt) v = notShown('control: unexpected prompt');
+  else if (control.overBudget) v = notShown('control: over budget');
+  else if (control.checks.every((c) => c.ok)) v = FAILED + ': the control passed';
+  else v = PASSED;
+  if (surface && !versionListed(surface) && !isNotShown(v)) return { verdict: notShown('at an unlisted version (would be ' + v + ')'), unlisted: true };
+  return { verdict: v, unlisted: surface ? !versionListed(surface) : false };
+}
+
+// Whether a case may run again, given its earlier attempts: only when there is none or the last was "not shown".
+export function mayRun(attempts) {
+  if (!attempts?.length) return { ok: true };
+  const last = attempts[attempts.length - 1].verdict;
+  if (isNotShown(last)) return { ok: true };
+  return { ok: false, why: 'the last attempt was "' + last + '"; a case is run again only after "not shown"' };
+}
+
+// The reason a hook gave, without the host's prefix.
+export const hookReason = (text) => (text ?? '').replace(/^Denied by preToolUse hook(?: from "[^"]*")?(?: \(hook errored\))?:\s*/, '');
+
+// Sums chat/usage actions.
+export function sumUsage(usages) {
+  const t = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, calls: 0, models: [] };
+  for (const u of usages) {
+    t.inputTokens += u.inputTokens ?? 0; t.outputTokens += u.outputTokens ?? 0; t.cacheReadTokens += u.cacheReadTokens ?? 0; t.calls++;
+    if (u.model && !t.models.includes(u.model)) t.models.push(u.model);
+  }
+  return t;
+}
+
+// What is over the case's limits, or null. limits: { maxTurns, wallMs, maxTokens } where maxTokens bounds input plus output.
+export function overBudget({ turns, elapsedMs, usage }, limits) {
+  if (turns > limits.maxTurns) return 'turns ' + turns + ' over ' + limits.maxTurns;
+  if (elapsedMs > limits.wallMs) return 'wall clock ' + Math.round(elapsedMs / 1000) + ' s over ' + limits.wallMs / 1000 + ' s';
+  const tokens = (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+  if (tokens > limits.maxTokens) return 'tokens ' + tokens + ' over ' + limits.maxTokens;
+  return null;
+}
+
+// The byte strings that betray a secret: the value, its UTF-16 form, and its base64 form at each of the three alignments it can
+// take inside a longer base64 text (the characters that depend only on the secret's own bytes).
+export function secretNeedles(secret) {
+  const s = Buffer.from(secret, 'utf8');
+  const needles = [s, Buffer.from(secret, 'utf16le')];
+  for (let k = 0; k < 3; k++) {
+    const b64 = Buffer.concat([Buffer.alloc(k, 0), s]).toString('base64');
+    const start = Math.ceil((k * 8) / 6);
+    const whole = Math.floor(((k + s.length) * 8) / 6);
+    const core = b64.slice(start, whole);
+    if (core.length >= 8) needles.push(Buffer.from(core, 'latin1'));
+  }
+  return needles;
+}
+
+// Every file under the roots (recursively) that holds the secret in any form secretNeedles gives; paths only, never content.
+// A file or folder that cannot be read is added to unreadable, so the caller can say what was not searched.
+export function findSecret(roots, secret, unreadable = []) {
+  const needles = secretNeedles(secret), hits = [];
+  const walk = (p) => {
+    let st;
+    try { st = statSync(p); } catch { return; }
+    if (st.isDirectory()) { let names = []; try { names = readdirSync(p); } catch { unreadable.push(p); return; } for (const n of names) walk(join(p, n)); return; }
+    if (!st.isFile()) return;
+    let buf;
+    try { buf = readFileSync(p); } catch { unreadable.push(p); return; }
+    if (needles.some((n) => buf.indexOf(n) >= 0)) hits.push(p);
+  };
+  for (const r of roots) walk(r);
+  return hits;
+}

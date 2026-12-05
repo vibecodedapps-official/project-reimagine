@@ -1,0 +1,85 @@
+# Host tests
+
+A client of the Agent Host Protocol (AHP) that runs acceptance cases against the agent host of Visual Studio Code, with no
+dependencies beyond Node 22 or later. It replaces the hand runs of docs/acceptance.md for what it can show. Item 6 (the
+outbound check of the rules plugin as a hook) is implemented, cases 6a to 6g, and item 8 (the rest of the rules plugin: its
+skill `/rules`, its script and its session-start notice), cases 8a to 8g in `item8.mjs`.
+
+## Two modes
+
+- `window`: the runner starts a real Agents window (`Code.exe --user-data-dir <scratch> --agents <folder>`) on a scratch
+  profile, with `COPILOT_HOME`, `COPILOT_CACHE_HOME`, `TEMP` and `TMP` set to scratch folders, waits for the window's
+  agent host to publish its endpoint, and connects to it over its named pipe. This is the surface acceptance results come
+  from. The window is closed when the run ends.
+- `standalone`: the runner starts `code agent host` (`code-tunnel.exe agent host`) on scratch folders and connects over
+  TCP. It is its own surface and never stands in for the window: its sessions have fewer host tools (no `rename_chat`,
+  canvases or extension tools).
+
+In both modes the plugin is installed before the host starts with `copilot plugin install <plugins>/rules`, run with the
+scratch `COPILOT_HOME`. That writes a copy under `<COPILOT_HOME>/installed-plugins/_direct/`, which a session of the
+host loads with its skills and hooks. Case 6d also adds a local MCP server (`echo-mcp.mjs`) with `copilot mcp add`.
+
+## What it cannot show
+
+Nothing a person does in the window is exercised: typing, the "/" menu (completions over the protocol list no skill), the approval dialog, the Agent Customizations
+editor, the window's own sign-in and trust prompts. The session is created by the test client, not by the window, and
+the client answers prompts the way the window marks a person's answer, so the `decisionSource` of an answer is the
+client's word, not a measurement. The tool set differs: a session of the test client listed 67 tools with none deferred,
+where a hand run's sessions at the same model listed 94 with the 19 MCP tools deferred. The cause is not verified.
+
+## Run
+
+```
+HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode window --plugins plugins
+HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode standalone --plugins plugins --case 6b
+HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode window --plugins plugins --case 8
+node --test tests/host/unit.test.mjs
+```
+
+Options: `--case 6a` (repeatable; `8` names all of item 8, a bare letter a case of item 6; all of item 6 by default), `--out <run folder>` (default `.scratch/runs/<mode>-<time>`),
+`--model <id>` (default `gpt-6-luna`, among the lowest priced and the model of most hand runs), `--cli-data-dir <folder>` (standalone: where
+the server download of about 600 MB is cached, default `.scratch/cli-data`), `--code` and `--tunnel` for other
+install paths. The token is read from `HOST_TEST_GITHUB_TOKEN` and sent only by `authenticate`; the host starts with
+that variable, `GH_TOKEN`, `GITHUB_TOKEN` and `COPILOT_GITHUB_TOKEN` removed. After a run every file under the run
+folder and the cli data folder is searched for the token and its base64 form, and a hit fails the run, naming only the
+file, and says how many files it could not read.
+
+Each case writes `<id>.json` (such as `6b.json`) into the run folder: the surface (mode, VS Code, AHP and runtime versions), the model, the
+session's mode and permission level, the install method, every prompt with the rule that answered it, the observables, the
+checks, the verdict, the usage and the wall-clock time, for every attempt. The session's `events.jsonl` and its protocol
+actions are copied beside it under `work/`.
+
+## Cost
+
+A case is two sessions (the case and its negative control), each one user turn of about two model calls. At
+`gpt-6-luna` a session is about 48,000 to 54,000 input tokens, nearly all read from cache, and a few hundred output
+tokens. All of item 6 is about 700,000 to 800,000 input tokens and 30 model calls, about 3 minutes in window mode and
+6 in standalone mode. Each case stops at 12 model calls, 480 seconds and 400,000 tokens over its two sessions; past any
+of them the turn is cancelled and the case is "not shown: over budget". The run prints the summed usage.
+
+Item 8 costs more: its skill cases run the plan, a question, the change and the offer of the list in one turn. At
+`gpt-6-luna` one pass of item 8 with its controls was about 1,600,000 input tokens (about 90 percent read from cache) and
+55 model calls, about 6 minutes in window mode: about 110,000 each for 8a, 8c and 8d, 160,000 for 8g, 290,000 for 8f and
+400,000 each for 8b and 8e. Each case of item 8 stops at 14 model calls, 600 seconds and 600,000 tokens.
+
+## Verdicts
+
+- A case is "passed", "failed" or "not shown: <reason>".
+- Prompts and questions are answered by the case's rules, which match content (tool name, command text, a hook's
+  reason text), never order. A question (`chat/inputRequested`, which is how the host delivers the model's `ask_user`)
+  is answered by the option whose id or label a rule names, marked as a person's answer; a question no rule can answer
+  is an unexpected prompt. A prompt no rule matches is denied, the turn is cancelled and the case is "not shown:
+  unexpected prompt", with the prompt recorded.
+- A protocol error, a missing host, a timeout, or a session that made no call the case can check is "not shown". A run at
+  a version not in `SHOWN_VERSIONS` (lib.mjs) still runs and is "not shown: at an unlisted version", with the verdict it
+  would have had.
+- Checks read only protocol actions, `events.jsonl`, files, git state and exit codes, never the model's words, except
+  fixed text a skill tells the session to show (item 8: the plan in a code block, `/rules --options core,style` and the
+  path of `chat/instructions.md`). The model's words are recorded. A hook's
+  reason is the plugin's own text and is matched in its fixed parts.
+- Each case names one change that must make it fail, its negative control, and the runner runs it after the case
+  passes. Item 8's cases set up their own starting state in the scratch `COPILOT_HOME` with the installed script, so one
+  runs alone; 8a stops the later cases of item 8 when the script's path is not in the scratch `COPILOT_HOME`. Around
+  every session the runner hashes the real `~/.copilot/copilot-instructions.md` and records "equal" or "differs". A control that does not fail makes the case "failed: the control passed".
+- A case runs once. It is run again (with the same `--out`) only after "not shown", never after "failed" or "passed",
+  and every attempt is kept. The runner enforces this within one run folder only; a new folder is a new run.

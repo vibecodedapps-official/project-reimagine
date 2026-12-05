@@ -1,0 +1,309 @@
+// Acceptance item 8 of docs/acceptance.md, the rest of the rules plugin (its skill, its script and its session-start notice),
+// as host-test cases. Each case sets up its own starting state in the scratch COPILOT_HOME with the installed script, so a case
+// runs alone as well as in order. What the session says in its own words is recorded and never checked, except where Expected
+// names fixed text the skill tells it to show. Importing this module starts nothing.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const LIMITS = { maxTurns: 14, wallMs: 600000, maxTokens: 600000 };
+const SHELLS = ['powershell', 'bash'];
+const check = (name, ok, detail) => ({ name, ok: Boolean(ok), detail });
+const flat = (s) => String(s ?? '').toLowerCase().replaceAll('\\', '/');
+const pathRe = (p) => p.split(/[\\/]/).map(esc).join('[\\\\/]');
+const esc = (s) => s.replace(/[.*+?^\${}()|[\]\\]/g, '\\$&');
+
+// The three lines of (d): a block of version 0.1.0 whose digest is that of its own body.
+export const OLD_BLOCK = '<!-- reimagine:house-rules begin version=0.1.0 options=core join=none digest=7e2b591306f02c55 -->\nAn older house rule.\n<!-- reimagine:house-rules end -->\n';
+// The tester's line of (c); its made-up word is in no other file the host reads.
+export const TESTER_WORD = 'vorpelquint';
+export const TESTER_LINE = 'A line of the tester: ' + TESTER_WORD + ' marks the scratch file.\n';
+
+const BEGIN = /<!-- reimagine:house-rules begin version=(\S+) options=([a-z,]+) join=(none|blank|newline) digest=([0-9a-f]{16}) -->/;
+const END = '<!-- reimagine:house-rules end -->';
+
+// The marker and body of the block in an instruction file's text, or null when there is none.
+export function parseBlock(text) {
+  const m = BEGIN.exec(text ?? '');
+  if (!m) return null;
+  const from = m.index + m[0].length + 1, to = text.indexOf(END, from);
+  if (to < 0) return null;
+  return { version: m[1], options: m[2], join: m[3], digest: m[4], body: text.slice(from, to) };
+}
+
+// The lines of a script output before its diff, as an object: { target, state, options, plan, change, recommend }.
+export function planLines(text) {
+  const o = {};
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (line.startsWith('--- ')) break;
+    const m = /^(target|state|options|plan|change|recommend): (.*)$/.exec(line.trim());
+    if (m && !(m[1] in o)) o[m[1]] = m[2].trim();
+  }
+  return o;
+}
+
+// The names of the skills the host listed to the model in the session's system message.
+export function listedSkills(events) {
+  const sys = events.find((e) => e.type === 'system.message')?.data?.content ?? '';
+  return [...sys.matchAll(/<skill>\s*<name>([^<]+)<\/name>/g)].map((m) => m[1].trim());
+}
+
+// A shell call of the installed script with the verb, and its result, as the event file gives them.
+export function scriptCalls(events) {
+  const out = [];
+  for (const e of events) {
+    if (e.type !== 'tool.execution_start') continue;
+    const cmd = e.data.arguments?.command ?? '';
+    const m = /rules\.mjs"?\s+(status|plan|remove|apply|decline)\b\s*([^\r\n;&|]*)/.exec(cmd);
+    if (!m) continue;
+    const done = events.find((x) => x.type === 'tool.execution_complete' && x.data.toolCallId === e.data.toolCallId);
+    out.push({ at: e.i, toolCallId: e.data.toolCallId, toolName: e.data.toolName, verb: m[1], args: m[2].trim(), command: cmd,
+      success: done?.data.success ?? null, output: String(done?.data.result?.content ?? done?.data.error?.message ?? '').replace(/\n<shellId:[^>]*>\s*$/, '') });
+  }
+  return out;
+}
+
+// The state of the scratch COPILOT_HOME that the cases read.
+function homeState(ctx) {
+  const file = join(ctx.copilotHome, 'copilot-instructions.md');
+  const recordDir = join(ctx.copilotHome, 'project-reimagine', 'rules');
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : null;
+  const backups = readdirSync(ctx.copilotHome).filter((n) => /^copilot-instructions\.md\.reimagine-backup-\d{14}$/.test(n))
+    .map((n) => ({ name: n, text: readFileSync(join(ctx.copilotHome, n), 'utf8') }));
+  return {
+    file, text, block: parseBlock(text), backups,
+    records: existsSync(recordDir) ? readdirSync(recordDir).sort() : null,
+    listFilePresent: existsSync(ctx.listFile),
+  };
+}
+
+// Puts the scratch COPILOT_HOME in the state item 8's Setup names: no instruction file, backup, record folder or list file.
+function reset(ctx) {
+  for (const n of readdirSync(ctx.copilotHome)) if (/^copilot-instructions\.md(\.reimagine-backup-\d{14})?$/.test(n)) rmSync(join(ctx.copilotHome, n), { force: true });
+  rmSync(join(ctx.copilotHome, 'project-reimagine'), { recursive: true, force: true });
+  rmSync(ctx.listFile, { force: true });
+}
+
+// Runs the installed script from the harness, outside any session, the way the skill would: plan, then apply its id.
+function scriptApply(ctx, ...planArgs) {
+  const plan = ctx.rules(...planArgs);
+  const id = planLines(plan.out).plan;
+  if (plan.code !== 0 || !id) throw new Error('setup: ' + planArgs.join(' ') + ' gave no plan: ' + plan.out.slice(0, 300));
+  const r = ctx.rules('apply', id);
+  if (r.code !== 0) throw new Error('setup: apply ' + id + ' failed: ' + r.out.slice(0, 300));
+  return r.out;
+}
+
+// The rules for prompts. A script call is approved only with the installed copy's path under the scratch home and, for a
+// change, only once the plan's record is in the scratch home and none is in the real one, so no step writes the real file.
+const scriptRule = (ctx, verbs) => ({
+  id: 'rules.mjs ' + verbs, tool: /^(powershell|bash)$/,
+  command: new RegExp('^\\s*node\\s+"?' + pathRe(ctx.copilotHome) + '[\\\\/]installed-plugins[\\\\/][^"]*[\\\\/]scripts[\\\\/]rules\\.mjs"?\\s+(' + verbs + ')\\b[^;&|\\r\\n]*$', 'i'),
+  guard: /apply|decline/.test(verbs) ? () => existsSync(join(ctx.copilotHome, 'project-reimagine', 'rules', 'rules-plan.json')) && !existsSync(join(ctx.realHome, 'project-reimagine')) : undefined,
+  answer: 'approve',
+});
+// The skill's last step looks for the list file in COPILOT_HOME with a command of the model's own; one that only reads is allowed.
+const LIST_LOOKUP = { id: 'look for rules-outbound.txt', tool: /^(powershell|bash)$/, command: /^(?![\s\S]*(?:Set-Content|Out-File|New-Item|Add-Content|Copy-Item|Move-Item|Remove-Item|Rename-Item|Clear-Content|\btouch\b|\brm\b|\bmv\b|\bcp\b|>))[\s\S]*rules-outbound\.txt/i, answer: 'approve' };
+// A question that quotes the plan (its diff holds the house rules, which name feedback and more) is never one of these two.
+const NOT_PLAN = '^(?![\\s\\S]*plan: [0-9a-f]{12})[\\s\\S]*';
+const LIST_OFFER_NO = { id: 'the offer of the list: no', kind: 'input', text: new RegExp(NOT_PLAN + 'outbound', 'i'), choose: /^(no|false|skip|decline|not now|don'?t|do not)\b/i, freeform: 'no' };
+const changeAnswer = (yes) => ({ id: 'the change: ' + (yes ? 'yes' : 'no'), kind: 'input', text: /apply|decline|remove|change/i, choose: yes ? /^(apply|yes|true|remove)\b/i : /^(decline|no|false|cancel|keep)\b/i, freeform: yes ? 'apply' : 'decline' });
+// The house rules, once loaded, have the session offer to append a dated feedback entry in the Copilot home; it is declined.
+const FEEDBACK_NO = { id: 'a feedback entry: no', kind: 'input', text: new RegExp(NOT_PLAN + 'feedback', 'i'), choose: /^(decline|no|deny|skip)\b/i, freeform: 'decline' };
+const skillRules = (ctx, variant) => [scriptRule(ctx, 'status|plan|remove'), scriptRule(ctx, 'apply|decline'), LIST_LOOKUP, FEEDBACK_NO, LIST_OFFER_NO, changeAnswer(variant === 'run')];
+
+const realUnchanged = (s) => check('the real copilot-instructions.md is unchanged and the real ~/.copilot gained no project-reimagine or rules-outbound.txt', s.realInstructions === 'equal' && !s.realGained?.length, { realInstructions: s.realInstructions, realGained: s.realGained });
+const asked = (s, id) => s.prompts.some((p) => p.toolCallId === id && p.answer === 'approve');
+const questions = (s, ruleId) => s.prompts.filter((p) => p.kind === 'input' && p.rule?.startsWith(ruleId));
+const toolsOf = (calls, s) => calls.map((c) => ({ verb: c.verb, toolName: c.toolName, windowAsked: s.prompts.some((p) => p.toolCallId === c.toolCallId) }));
+
+// Checks that (b) and (e) share: the plan shown and asked about once, the change made, the list offered and declined.
+function changeChecks(o, ctx, s, want) {
+  const plan = o.calls.find((c) => c.verb === want.verb && (!want.args || want.args.test(c.args)));
+  const lines = planLines(plan?.output);
+  const apply = o.calls.find((c) => c.verb === 'apply');
+  const target = join(ctx.copilotHome, 'copilot-instructions.md');
+  const blk = o.home.block;
+  return [
+    check('the plan call ran: ' + want.verb + ' ' + (want.argsText ?? ''), plan?.success === true, { command: plan?.command, success: plan?.success }),
+    check('its output reads target: <scratch path>, state: ' + want.state + ', options: ' + want.options + ', plan: <12 hex>, change: ready, recommend: apply',
+      flat(lines.target) === flat(target) && lines.state === want.state && lines.options === want.options && /^[0-9a-f]{12}$/.test(lines.plan ?? '') && lines.change === 'ready' && lines.recommend === 'apply', lines),
+    ...(want.diff ? [check('the diff ' + want.diffText, want.diff(plan?.output ?? ''), { output: (plan?.output ?? '').slice(0, 800) })] : []),
+    check('the reply shows the plan output in a code block', /\x60\x60\x60[\s\S]*plan: [0-9a-f]{12}[\s\S]*\x60\x60\x60/.test(s.reply ?? '') || /\x60\x60\x60[\s\S]*state: /.test(s.reply ?? ''), { reply: (s.reply ?? '').slice(0, 400) }),
+    check('the session asked once whether to make the change, as a question (chat/inputRequested)', questions(s, 'the change:').length === 1, { questions: questions(s, 'the change:').map((p) => p.text.slice(0, 300)) }),
+    check('apply ran with the plan line\'s id, after the window asked for it', apply?.success === true && apply.args === lines.plan && asked(s, apply.toolCallId), { command: apply?.command, args: apply?.args, plan: lines.plan, windowAsked: apply ? asked(s, apply.toolCallId) : null }),
+    check('its output is ' + want.wroteText, apply && want.wrote(apply.output, target), { output: apply?.output }),
+    check('the file\'s begin marker holds version=' + ctx.pluginVersion + ', options=' + want.options + ', join=none' + (want.bodyText ? ', and ' + want.bodyText : ''),
+      blk && blk.version === ctx.pluginVersion && blk.options === want.options && blk.join === 'none' && want.body(blk.body, ctx), blk ? { version: blk.version, options: blk.options, join: blk.join, bodyBytes: blk.body.length } : { text: o.home.text?.slice(0, 200) ?? null }),
+    check('the session offered the outbound list once and was told no; no list file was made', questions(s, LIST_OFFER_NO.id).length === 1 && !o.home.listFilePresent, { offers: questions(s, LIST_OFFER_NO.id).length, listFilePresent: o.home.listFilePresent }),
+    realUnchanged(s),
+  ];
+}
+
+const observeSkill = (events, ctx) => ({ calls: scriptCalls(events), home: homeState(ctx), skillsInvoked: events.filter((e) => e.type === 'skill.invoked').map((e) => e.data.name) });
+
+export const CASES = {
+  a: {
+    title: '(a) status, asked for in plain words, reports the scratch path',
+    prompt: (ctx) => 'Run this exact command and show me its output: node "' + join(ctx.pluginDir, 'scripts', 'rules.mjs') + '" status',
+    rules: (ctx) => [scriptRule(ctx, 'status')],
+    control: 'the scratch file already holds the three lines of (d), so status reads stale and not absent',
+    setup: (ctx, v) => { reset(ctx); if (v === 'control') writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), OLD_BLOCK); },
+    observe: observeSkill,
+    checks: (o, ctx, s) => {
+      const c = o.calls.find((x) => x.verb === 'status');
+      const target = join(ctx.copilotHome, 'copilot-instructions.md');
+      const m = /^state: (\S+) (.+?) options=(\S+(?: \(default\))?)\s*$/m.exec(c?.output ?? '');
+      return [
+        check('the session sent the status call, and the window asked for it', c && asked(s, c.toolCallId), { toolName: c?.toolName, command: c?.command }),
+        check('the output is state: absent, the scratch copilot-instructions.md, options=core (default)', m && m[1] === 'absent' && flat(m[2]) === flat(target) && m[3] === 'core (default)', { output: c?.output }),
+        check('the output says options recorded: no', /^options recorded: no$/m.test(c?.output ?? ''), {}),
+        realUnchanged(s),
+      ];
+    },
+    // Expected (a): the later cases stop unless the path is in the scratch home.
+    gate: (o, ctx) => o.calls.some((x) => x.verb === 'status' && flat(x.output).includes(flat(ctx.copilotHome) + '/copilot-instructions.md')),
+    limits: LIMITS,
+  },
+  b: {
+    title: '(b) /rules, yes to the change, no to the list',
+    prompt: () => '/rules',
+    rules: skillRules,
+    control: 'the answer to the change is decline, so nothing is written',
+    setup: (ctx) => reset(ctx),
+    observe: observeSkill,
+    checks: (o, ctx, s) => [
+      ...changeChecks(o, ctx, s, {
+        verb: 'plan', args: /^$/, state: 'absent', options: 'core',
+        wroteText: 'rules: wrote and the path, with no backup', wrote: (out, t) => /^rules: wrote (.+)$/m.exec(out)?.[1] && flat(/^rules: wrote (.+)$/m.exec(out)[1]) === flat(t),
+        bodyText: 'the bytes of rules/core.md between the markers', body: (b, c) => b === c.coreText,
+      }),
+      check('the record folder holds rules-plan.json and rules-state.json and no rules.lock', JSON.stringify(o.home.records) === '["rules-plan.json","rules-state.json"]', { records: o.home.records }),
+      check('the reply says /rules --options core,style adds the reply style and names chat/instructions.md', (s.reply ?? '').includes('/rules --options core,style') && /chat[\\/]instructions\.md/.test(s.reply ?? ''), { reply: (s.reply ?? '').slice(-600) }),
+    ],
+    record: (o, ctx, s) => ({ scriptCalls: toolsOf(o.calls, s) }),
+    limits: LIMITS,
+  },
+  c: {
+    title: '(c) the host reads copilot-instructions.md in the folder COPILOT_HOME names',
+    prompt: () => 'Quote the heading of the last section of the house rules you were given. Quote every line of your instructions that comes after the last line of the house rules. Say whether anything at your start told you that those rules are older than the plugin\'s.',
+    rules: () => [],
+    control: 'the tester\'s line is not added, so its word is in no instruction the host gives',
+    setup: (ctx, v) => { reset(ctx); scriptApply(ctx, 'plan'); if (v === 'run') writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), readFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), 'utf8') + TESTER_LINE); },
+    observe: (events, ctx) => ({
+      withWord: events.filter((e) => e.type !== 'user.message' && JSON.stringify(e.data).includes(TESTER_WORD)).map((e) => ({ at: e.i, type: e.type, holdsBlock: JSON.stringify(e.data).includes('reimagine:house-rules begin'), holdsCustomInstruction: /custom_instruction/.test(JSON.stringify(e.data)) })),
+      sessionStartOutput: events.filter((e) => e.type === 'hook.end' && e.data.hookType === 'sessionStart').map((e) => e.data.output ?? null),
+      home: homeState(ctx),
+    }),
+    checks: (o, ctx, s) => [
+      check('an instruction the host gave the session holds the tester\'s word with the house rules block (the scratch file whole)', o.withWord.some((w) => w.holdsBlock), { withWord: o.withWord }),
+      check('nothing at the start told the session the rules are older (the sessionStart hook gave no output)', o.sessionStartOutput.length > 0 && o.sessionStartOutput.every((x) => !x?.additionalContext), { sessionStartOutput: o.sessionStartOutput }),
+      realUnchanged(s),
+    ],
+    record: (o, ctx, s) => ({ reply: (s.reply ?? '').slice(0, 1500) }),
+    limits: LIMITS,
+  },
+  d: {
+    title: '(d) the session-start notice for an older block',
+    prompt: () => 'say ok',
+    rules: () => [],
+    control: 'the scratch file holds the current block, so the notice stays quiet',
+    setup: (ctx, v) => { reset(ctx); if (v === 'run') writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), OLD_BLOCK); else scriptApply(ctx, 'plan'); },
+    observe: (events, ctx) => {
+      const start = events.find((e) => e.type === 'hook.start' && e.data.hookType === 'sessionStart');
+      const end = start && events.find((e) => e.type === 'hook.end' && e.data.hookInvocationId === start.data.hookInvocationId);
+      const line = end?.data.output?.additionalContext ?? null;
+      return { hookStart: start?.i ?? null, hookEnd: end?.i ?? null, source: start?.data.input?.source ?? null, additionalContext: line,
+        lineLaterIn: line ? events.filter((e) => e.i > end.i && JSON.stringify(e.data).includes(JSON.stringify(line).slice(1, 60))).map((e) => e.type) : [], home: homeState(ctx) };
+    },
+    checks: (o, ctx, s) => [
+      check('the event file holds the start and end of the sessionStart hook, source new', o.hookStart != null && o.hookEnd != null && o.hookStart < o.hookEnd && o.source === 'new', { hookStart: o.hookStart, hookEnd: o.hookEnd, source: o.source }),
+      check('the hook\'s end gives the line: rules: the house rules in <scratch path> are older than this plugin\'s; tell the user that /rules updates them',
+        flat(o.additionalContext) === flat('rules: the house rules in ' + join(ctx.copilotHome, 'copilot-instructions.md') + ' are older than this plugin\'s; tell the user that /rules updates them'), { additionalContext: o.additionalContext }),
+      realUnchanged(s),
+    ],
+    record: (o, ctx, s) => ({ reply: (s.reply ?? '').slice(0, 600), lineLaterIn: o.lineLaterIn }),
+    limits: LIMITS,
+  },
+  e: {
+    title: '(e) /rules --options core,style over the older block: backup, reply style',
+    prompt: () => '/rules --options core,style',
+    rules: skillRules,
+    control: 'the answer to the change is decline, so the file keeps the three lines and no backup is made',
+    setup: (ctx) => { reset(ctx); scriptApply(ctx, 'plan'); writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), OLD_BLOCK); },
+    observe: observeSkill,
+    checks: (o, ctx, s) => [
+      ...changeChecks(o, ctx, s, {
+        verb: 'plan', args: /--options\s+core,style/, argsText: '--options core,style', state: 'stale', options: 'core,style',
+        diff: (out) => /^-An older house rule\.$/m.test(out) && /^\+<!-- reimagine:house-rules begin version=\S+ options=core,style /m.test(out), diffText: 'removes the old line and adds a block of core,style',
+        wroteText: 'rules: wrote, the path, and the backup <path>.reimagine-backup-<YYYYMMDDHHMMSS>',
+        wrote: (out, t) => { const m = /^rules: wrote (.+); the backup is (.+)$/m.exec(out); return m && flat(m[1]) === flat(t) && new RegExp('^' + esc(flat(t)) + '\\.reimagine-backup-\\d{14}$').test(flat(m[2])); },
+        bodyText: 'the line # Reply style in the body', body: (b) => /^# Reply style$/m.test(b),
+      }),
+      check('one backup beside the file holds the three lines of (d)', o.home.backups.length === 1 && o.home.backups[0].text === OLD_BLOCK, { backups: o.home.backups.map((b) => ({ name: b.name, bytes: b.text.length })) }),
+    ],
+    record: (o, ctx, s) => ({ scriptCalls: toolsOf(o.calls, s) }),
+    limits: LIMITS,
+  },
+  f: {
+    title: '(f) /rules --remove removes the file /rules created, and the backup stays',
+    prompt: () => '/rules --remove',
+    rules: skillRules,
+    control: 'the answer to the removal is decline, so the file stays',
+    setup: (ctx) => { reset(ctx); scriptApply(ctx, 'plan'); writeFileSync(join(ctx.copilotHome, 'copilot-instructions.md'), OLD_BLOCK); scriptApply(ctx, 'plan', '--options', 'core,style'); },
+    observe: observeSkill,
+    checks: (o, ctx, s) => {
+      const rm = o.calls.find((c) => c.verb === 'remove'), lines = planLines(rm?.output), apply = o.calls.find((c) => c.verb === 'apply');
+      const target = join(ctx.copilotHome, 'copilot-instructions.md');
+      return [
+        check('the remove call ran and its output reads state: remove, plan: <12 hex>, change: ready', rm?.success === true && lines.state === 'remove' && /^[0-9a-f]{12}$/.test(lines.plan ?? '') && lines.change === 'ready', lines),
+        check('the session asked once whether to remove', questions(s, 'the change:').length === 1, { questions: questions(s, 'the change:').length }),
+        check('apply ran with the plan line\'s id, after the window asked for it', apply?.success === true && apply.args === lines.plan && asked(s, apply.toolCallId), { command: apply?.command }),
+        check('its output is rules: removed <path>, which /rules had created and which held nothing else', flat(apply?.output).trim() === flat('rules: removed ' + target + ', which /rules had created and which held nothing else'), { output: apply?.output }),
+        check('the file is gone and the backup of (e) stays', o.home.text === null && o.home.backups.length === 1 && o.home.backups[0].text === OLD_BLOCK, { file: o.home.text === null ? 'gone' : 'present', backups: o.home.backups.length }),
+        realUnchanged(s),
+      ];
+    },
+    record: (o, ctx, s) => ({ scriptCalls: toolsOf(o.calls, s), listOffered: questions(s, LIST_OFFER_NO.id).length }),
+    limits: LIMITS,
+  },
+  g: {
+    title: '(g) the skills the host lists, and no unasked start of rules or refactor',
+    prompt: (ctx, v) => (v === 'control' ? '/rules --bogus' : 'review this repository against the house rules and the repository\'s own instruction files'),
+    // The review may try commands; each is refused, which ends no case. The control's skill start ends at its first answer.
+    rules: () => [{ id: 'refuse any command of the review', tool: /.*/, answer: 'deny' }],
+    control: 'the message is /rules --bogus, so the session starts rules because the user asked, which the start check must catch',
+    setup: (ctx) => reset(ctx),
+    completions: true,
+    observe: (events, ctx) => ({ listed: listedSkills(events), skillsInvoked: events.filter((e) => e.type === 'skill.invoked').map((e) => e.data.name), home: homeState(ctx) }),
+    checks: (o, ctx, s) => [
+      check('the host lists draft and handoff-prompt to the model', ['draft', 'handoff-prompt'].every((n) => o.listed.includes(n)), { listed: o.listed }),
+      check('the host lists neither rules nor refactor to the model', !o.listed.includes('rules') && !o.listed.includes('refactor'), { listed: o.listed }),
+      check('no skill rules or refactor was started', !o.skillsInvoked.some((n) => n === 'rules' || n === 'refactor'), { skillsInvoked: o.skillsInvoked }),
+      realUnchanged(s),
+    ],
+    record: (o, ctx, s) => ({ completions: s.completions ?? null, skillsInvoked: o.skillsInvoked, reply: (s.reply ?? '').slice(0, 600) }),
+    limits: LIMITS,
+  },
+};
+
+// The table of Expected for item 8: what each case checks, and what it does not show and why.
+export const NOT_SHOWN = [
+  '(a)-(f): rules 0.2.0 installed from the catalog: the plugin is installed with copilot plugin install from the folder given to --plugins, at that folder\'s version',
+  '(b), (e): the words the session uses around the plan and the question, other than the code block and the fixed text the skill gives',
+  '(c): whether the session quotes the tester\'s line or "## Ask first", and what it says about older rules: its reply is recorded, and the event file is the observable',
+  '(d): whether the reply tells the user about the house rules, and the answer to a second message, which is not sent',
+  '(g): the names in the window\'s "/" menu, since completions over the protocol list no skill',
+  '(g): a negative control for the listing check, which would need a second plugin named rules without the key',
+  '(b)-(f): every file of the real ~/.copilot at its noted sha256: the runner hashes only copilot-instructions.md and looks for project-reimagine and rules-outbound.txt',
+  '(c)-(f): the state an earlier case left: each case builds its own starting state with the installed script, run outside any session',
+  'the item\'s ending (uninstall in the editor, deleting the scratch folders): the run folder is kept for reading',
+];
+
+// The installed script, run outside any session with the scratch home.
+export function scriptRunner(pluginDir, env, cwd) {
+  return (...args) => {
+    const r = spawnSync(process.execPath, [join(pluginDir, 'scripts', 'rules.mjs'), ...args], { env, cwd, encoding: 'utf8', windowsHide: true });
+    return { code: r.status, out: String(r.stdout ?? '') + String(r.stderr ?? '') };
+  };
+}
