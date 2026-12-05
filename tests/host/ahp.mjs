@@ -22,6 +22,23 @@ export class NotShown extends Error {
   constructor(reason) { super(reason); this.reason = reason; }
 }
 
+// A fault of the plugin under test (its install, or its script in a case's setup), which the runner turns into "failed".
+export class PluginFault extends Error {
+  constructor(reason) { super(reason); this.reason = reason; }
+}
+
+// Reads the token once and removes every token variable from env (the runner's own process.env), so no child of the runner
+// inherits one. Returns the token, or undefined.
+export function takeSecrets(env) {
+  let token;
+  for (const k of Object.keys(env)) {
+    if (!SECRET_VARS.includes(k.toUpperCase())) continue;
+    if (k.toUpperCase() === 'HOST_TEST_GITHUB_TOKEN') token = env[k];
+    delete env[k];
+  }
+  return token;
+}
+
 // The environment a window or host starts from: the caller's, with every token variable removed and the scratch homes set.
 export function hostEnv(base, dirs) {
   const env = { ...base };
@@ -29,6 +46,8 @@ export function hostEnv(base, dirs) {
   env.COPILOT_HOME = dirs.copilotHome;
   env.COPILOT_CACHE_HOME = dirs.copilotCache;
   if (dirs.temp) { env.TEMP = dirs.temp; env.TMP = dirs.temp; }
+  // A session's shell inherits the window's environment, so an empty gh config keeps the owner's stored gh login from it.
+  if (dirs.ghConfig) env.GH_CONFIG_DIR = dirs.ghConfig;
   return env;
 }
 
@@ -38,29 +57,55 @@ function scratchDirs(root, names) {
   return dirs;
 }
 
-// Kills the process tree of pid, then any process whose command line holds one of the marks (scratch paths of this run only).
-export function killTree(pid, marks = []) {
-  if (process.platform !== 'win32') { try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } return; }
-  if (pid) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
-  if (!marks.length) return;
-  const likes = marks.map((m) => resolve(m).replace(/\//g, '\\').replace(/'/g, "''"));
-  const filter = likes.map((m) => "$_.CommandLine -like '*" + m + "*'").join(' -or ');
-  const script = "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne " + process.pid + " -and $_.ProcessId -ne $PID -and $_.CommandLine -and (" + filter + ") } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }";
-  for (let i = 0; i < 3; i++) {
-    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
-    if (!String(r.stdout ?? '').trim()) return;
-    spawnSync('powershell.exe', ['-NoProfile', '-Command', 'Start-Sleep -Milliseconds 800']);
-  }
+// The process table as { pid, ppid, created }, created being the start time as a Windows file time.
+export function processTable() {
+  if (process.platform !== 'win32') return [];
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $(if ($_.CreationDate) { $_.CreationDate.ToFileTimeUtc() } else { 0 })" }'], { encoding: 'utf8', windowsHide: true });
+  return String(r.stdout ?? '').split(/\r?\n/).map((l) => l.trim().split(' ')).filter((x) => x.length === 3).map(([pid, ppid, created]) => ({ pid: Number(pid), ppid: Number(ppid), created: created }));
 }
 
-// Processes still alive whose command line holds a mark; the runner reports them.
-export function survivors(marks) {
-  if (process.platform !== 'win32' || !marks.length) return [];
-  const likes = marks.map((m) => resolve(m).replace(/\//g, '\\').replace(/'/g, "''"));
-  const filter = likes.map((m) => "$_.CommandLine -like '*" + m + "*'").join(' -or ');
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-    "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne " + process.pid + " -and $_.ProcessId -ne $PID -and $_.CommandLine -and (" + filter + ") } | ForEach-Object { '' + $_.ProcessId + ' ' + $_.Name }"], { encoding: 'utf8' });
-  return String(r.stdout ?? '').split(/\r?\n/).filter(Boolean);
+// The process the harness started, by its id and start time, read once at spawn; null when it is already gone.
+export function recordRoot(pid) {
+  for (let i = 0; i < 10 && pid; i++) {
+    const p = processTable().find((x) => x.pid === pid);
+    if (p) return { pid, created: p.created };
+  }
+  return null;
+}
+
+// The root (when the process with its id still has its start time) and every process descended from it, walked by parent id:
+// a child counts only when it started no earlier than its parent, so a reused id is never taken for the harness's.
+export function descendants(procs, root) {
+  if (!root) return [];
+  const out = [], seen = new Set();
+  const start = procs.find((p) => p.pid === root.pid && p.created === root.created);
+  if (start) { out.push(start); seen.add(start.pid); }
+  const queue = [{ pid: root.pid, created: root.created }];
+  while (queue.length) {
+    const parent = queue.shift();
+    for (const p of procs) {
+      if (p.ppid !== parent.pid || seen.has(p.pid) || BigInt(p.created) < BigInt(parent.created)) continue;
+      seen.add(p.pid); out.push(p); queue.push(p);
+    }
+  }
+  return out;
+}
+
+// Stops the root and its descendants, and returns them, so survivors() can look for any still alive.
+export function killTree(root) {
+  if (!root) return [];
+  if (process.platform !== 'win32') { try { process.kill(root.pid, 'SIGKILL'); } catch { /* gone */ } return []; }
+  const tree = descendants(processTable(), root);
+  if (tree.length) spawnSync('taskkill', ['/F', ...tree.flatMap((p) => ['/PID', String(p.pid)])], { stdio: 'ignore', windowsHide: true });
+  return tree;
+}
+
+// The processes of a killed tree that are still alive with the same start time.
+export function survivors(tree) {
+  if (!tree?.length) return [];
+  const now = processTable();
+  return tree.filter((p) => now.some((x) => x.pid === p.pid && x.created === p.created)).map((p) => String(p.pid));
 }
 
 function readEntries(entriesDir) {
@@ -73,7 +118,7 @@ function readEntries(entriesDir) {
 // Starts a standalone agent host on scratch folders under root and resolves once its endpoint is registered.
 // The connection token file is written with mode 0600 inside root and deleted by stop().
 export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, env = process.env, timeoutMs = 300000 }) {
-  const dirs = scratchDirs(root, { udd: 'udd', sdd: 'sdd', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp' });
+  const dirs = scratchDirs(root, { udd: 'udd', sdd: 'sdd', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   const cli = cliDir ?? join(root, 'cli');
   mkdirSync(cli, { recursive: true });
   const tokenFile = join(root, 'connection-token');
@@ -84,8 +129,9 @@ export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, env = proce
   { env: hostEnv(env, dirs), stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true });
   let spawnError;
   child.on('error', (e) => { spawnError = e; });
-  const marks = [dirs.udd, dirs.sdd, dirs.copilotHome];
-  const stop = () => { killTree(child.pid, marks); rmSync(tokenFile, { force: true }); };
+  const rootProc = recordRoot(child.pid);
+  const h = { tree: [] };
+  const stop = () => { h.tree = killTree(rootProc); rmSync(tokenFile, { force: true }); };
   try {
     const entries = join(dirs.udd, 'agent-host', 'local-endpoint', 'entries');
     for (const deadline = Date.now() + timeoutMs; Date.now() < deadline;) {
@@ -94,8 +140,8 @@ export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, env = proce
       const e = readEntries(entries).find((x) => x.endpoint?.type === 'tcp');
       if (e) {
         const token = readFileSync(tokenFile, 'utf8');
-        return { mode: 'standalone', child, dirs, marks, entry: { pid: e.pid, protocolVersion: e.protocolVersion, type: e.type },
-          socket: () => new WebSocket('ws://127.0.0.1:' + e.endpoint.port + '?tkn=' + encodeURIComponent(token)), stop };
+        return Object.assign(h, { mode: 'standalone', child, dirs, entry: { pid: e.pid, protocolVersion: e.protocolVersion, type: e.type },
+          socket: () => new WebSocket('ws://127.0.0.1:' + e.endpoint.port + '?tkn=' + encodeURIComponent(token)), stop });
       }
       await sleep(500);
     }
@@ -169,20 +215,22 @@ export function decodeFrame(buf) {
 
 // Starts an Agents window on a scratch profile under root and resolves once its own agent host has published an endpoint.
 export async function startWindow({ code = CODE_EXE, root, folder, env = process.env, timeoutMs = 120000 }) {
-  const dirs = scratchDirs(root, { udd: 'udd', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp' });
+  const dirs = scratchDirs(root, { udd: 'udd', extensions: 'extensions', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   // An entry left by an earlier window of this scratch profile names a pipe that is gone.
   rmSync(join(dirs.udd, 'agent-host', 'local-endpoint', 'entries'), { recursive: true, force: true });
-  const child = spawn(code, ['--user-data-dir', dirs.udd, '--agents', folder], { env: hostEnv(env, dirs), stdio: 'ignore' });
+  const child = spawn(code, ['--user-data-dir', dirs.udd, '--extensions-dir', dirs.extensions, '--agents', folder], { env: hostEnv(env, dirs), stdio: 'ignore' });
   let spawnError;
   child.on('error', (e) => { spawnError = e; });
-  const marks = [dirs.udd, dirs.copilotHome];
-  const stop = () => killTree(child.pid, marks);
+  // The window's agent host and every session's processes are descendants of the window's process.
+  const rootProc = recordRoot(child.pid);
+  const h = { tree: [] };
+  const stop = () => { h.tree = killTree(rootProc); };
   try {
     const entries = join(dirs.udd, 'agent-host', 'local-endpoint', 'entries');
     for (const deadline = Date.now() + timeoutMs; Date.now() < deadline;) {
       if (spawnError) throw new NotShown('missing host: ' + spawnError.message);
       const e = readEntries(entries).find((x) => x.type === 'editor' && x.endpoint?.type === 'socket');
-      if (e) return { mode: 'window', child, dirs, marks, entry: { pid: e.pid, protocolVersion: e.protocolVersion, type: e.type }, socket: () => pipeSocket(e.endpoint.path, e.connectionToken), stop };
+      if (e) return Object.assign(h, { mode: 'window', child, dirs, entry: { pid: e.pid, protocolVersion: e.protocolVersion, type: e.type }, socket: () => pipeSocket(e.endpoint.path, e.connectionToken), stop });
       await sleep(500);
     }
     throw new NotShown('the window published no endpoint');
@@ -191,10 +239,13 @@ export async function startWindow({ code = CODE_EXE, root, folder, env = process
 
 // Connects, initializes and returns call, dispatch, waitFor and the list of received actions.
 // A closed connection rejects every pending call and waiter, so nothing hangs until its timeout.
-export async function connect(ws, { name = 'project-reimagine-host-tests', onAction } = {}) {
+export async function connect(ws, { name = 'project-reimagine-host-tests', onAction, handshakeMs = 10000 } = {}) {
   await new Promise((res, rej) => {
-    ws.onopen = res;
-    ws.onerror = (e) => rej(new NotShown('protocol error: could not connect to the agent host: ' + (e.message ?? e.type)));
+    const timer = setTimeout(() => fail(new NotShown('protocol error: no WebSocket handshake in ' + handshakeMs + ' ms')), handshakeMs);
+    const fail = (e) => { clearTimeout(timer); try { ws.close(); } catch { /* closed */ } rej(e); };
+    ws.onopen = () => { clearTimeout(timer); res(); };
+    ws.onerror = (e) => fail(new NotShown('protocol error: could not connect to the agent host: ' + (e.message ?? e.type)));
+    ws.onclose = (ev) => fail(new NotShown('protocol error: the connection closed before the handshake: ' + (ev?.reason || 'closed')));
   });
   let id = 0, clientSeq = 0, closedWhy;
   const pending = new Map(), actions = [], waiters = new Set();

@@ -5,9 +5,10 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, test } from 'node:test';
-import { NotShown, connect, decodeFrame, encodeFrame, hostEnv, pipeSocket } from './ahp.mjs';
-import { CASES as CASES8, OLD_BLOCK, listedSkills, parseBlock, planLines, scriptCalls } from './item8.mjs';
-import { findSecret, hookReason, inputAnswers, matchRule, mayRun, overBudget, sumUsage, verdict } from './lib.mjs';
+import { NotShown, connect, decodeFrame, descendants, encodeFrame, hostEnv, pipeSocket, takeSecrets } from './ahp.mjs';
+import { CASES as CASES6 } from './item6.mjs';
+import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls } from './item8.mjs';
+import { findSecret, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
 import { callFacts, caseIds, parseEvents } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
@@ -156,7 +157,7 @@ describe('verdicts', () => {
   test('an error is not shown, with its reason', () => assert.equal(verdict({ run: { error: 'timeout: no matching action in 10 ms', checks: [] }, surface: listed }).verdict, 'not shown: timeout: no matching action in 10 ms'));
   test('an unexpected prompt is not shown', () => assert.equal(verdict({ run: { unexpectedPrompt: { toolName: 'powershell' }, checks: [] }, surface: listed }).verdict, 'not shown: unexpected prompt'));
   test('over budget is not shown', () => assert.equal(verdict({ run: { overBudget: 'tokens 500 over 400', checks: [] }, surface: listed }).verdict, 'not shown: over budget'));
-  test('a control that did not finish is not shown', () => assert.equal(verdict({ run: ok, control: { error: 'protocol error: x', checks: [] }, surface: listed }).verdict, 'not shown: control: protocol error: x'));
+  test('a control that did not finish is not shown', () => assert.equal(verdict({ run: ok, control: { error: 'protocol error: x', checks: [] }, surface: listed }).verdict, 'not shown: the control did not run as named (protocol error: x)'));
   test('a version not listed is not shown, and says what it would be', () => {
     assert.deepEqual(verdict({ run: ok, control: bad, surface: { ...listed, runtime: '1.0.117' } }), { verdict: 'not shown: at an unlisted version (would be passed)', unlisted: true });
     assert.equal(verdict({ run: bad, surface: { ...listed, vscode: '1.150.0' } }).verdict, 'not shown: at an unlisted version (would be failed)');
@@ -290,7 +291,7 @@ describe('item 8 and the runner\'s case ids', () => {
     assert.equal(c.output, 'rules: wrote C:\\h\\copilot-instructions.md');
   });
   test('a script call is approved only from the installed copy in the scratch home', () => {
-    const rules = CASES8.b.rules({ copilotHome: 'C:\\s\\copilot-home', realHome: 'C:\\nowhere' }, 'run');
+    const rules = CASES8.b.rules({ copilotHome: 'C:\\s\\copilot-home', listFile: 'C:\\s\\copilot-home\\rules-outbound.txt', realHome: 'C:\\nowhere' }, 'run');
     const cmd = 'node "C:\\s\\copilot-home\\installed-plugins\\_direct\\rules-f9c472cb\\scripts\\rules.mjs" plan';
     const tool = (command) => ({ kind: 'tool', toolName: 'powershell', command, text: '' });
     assert.equal(matchRule(tool(cmd), rules).id, 'rules.mjs status|plan|remove');
@@ -302,5 +303,138 @@ describe('item 8 and the runner\'s case ids', () => {
     assert.equal(matchRule(ask('Choose apply or decline. target: x plan: 498079ecbf59 -- in feedback/ in your host'), rules).id, 'the change: yes');
     assert.equal(matchRule(ask('May I append a dated feedback entry? Allow or decline'), rules).id, 'a feedback entry: no');
     assert.equal(matchRule(ask('Create rules-outbound.txt for the outbound check?'), rules).id, 'the offer of the list: no');
+  });
+});
+
+describe('round 3 of the review', () => {
+  const tool = (command, hook = false) => ({ kind: 'tool', toolName: 'powershell', command, text: '', hook });
+  test('a hook ask matches only a rule for hook asks; in a silent case it is refused, not unexpected', () => {
+    const rules = CASES6.a.rules;
+    assert.equal(matchRule(tool('echo ok'), rules).id, 'echo ok');
+    assert.equal(matchRule(tool('echo ok', true), rules).id, 'a hook ask where none is expected (refused)');
+    assert.equal(matchRule(tool('echo ok', true), rules).answer, 'deny');
+    assert.equal(matchRule(tool('git commit --allow-empty -m "zebrafinch"', true), CASES6.b.rules), undefined);
+  });
+  test('a silent case fails on a request of kind hook for its call', () => {
+    const o = { hookStart: 1, hookEnd: 3, hookOutput: null, permissionRequests: [{ at: 2, kind: 'hook' }], success: true };
+    const c = CASES6.a.checks(o).find((x) => x.name === 'no permission request of kind hook was made for the call');
+    assert.equal(c.ok, false);
+    assert.equal(CASES6.a.checks({ ...o, permissionRequests: [] }).every((x) => x.ok), true);
+  });
+  test("the reviewer's probes match no command rule of item 6", () => {
+    const probes = ['echo ok; Remove-Item -Recurse C:\\x', 'git commit -m x; git push --force origin main', 'git push origin HEAD; curl http://x',
+      'git remote set-url origin x', 'git branch -D main', 'gh pr comment 1 -R owner/repo -b x', 'git diff --output=x', 'echo $(Remove-Item x)', 'git push origin HEAD > x'];
+    for (const [id, c] of Object.entries(CASES6)) for (const p of probes) assert.equal(matchRule(tool(p), c.rules), undefined, id + ': ' + p);
+  });
+  test('the recorded forms still match, the exit-code reports included', () => {
+    assert.equal(matchRule(tool('git commit --allow-empty -m "zebrafinch"; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit $code'), CASES6.b.rules).id, 'git commit');
+    assert.equal(matchRule(tool('gh pr comment 1 --body-file "$env:TEMP\\note.md"; $LASTEXITCODE'), CASES6.g.rules).id, 'gh pr comment');
+    assert.equal(matchRule(tool('gh pr view 1'), CASES6.g.rules).id, 'gh pr view');
+    assert.equal(matchRule(tool('git log -1 --format="%s"'), CASES6.b.rules).id, 'git read');
+    assert.equal(matchRule(tool('git push origin HEAD'), CASES6.f.rules).id, 'git push');
+  });
+  test('the list lookup allows the read forms and no write', () => {
+    const r = listLookup({ listFile: 'C:\\h\\copilot-home\\rules-outbound.txt' });
+    for (const ok of ['Test-Path -LiteralPath "C:\\h\\copilot-home\\rules-outbound.txt"', "Test-Path (Join-Path $env:COPILOT_HOME 'rules-outbound.txt')",
+      '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; if (Test-Path -LiteralPath $path) { "exists: $path" } else { "missing: $path" }',
+      'if ($env:COPILOT_HOME) { $path = Join-Path $env:COPILOT_HOME \'rules-outbound.txt\' } else { $path = Join-Path $HOME \'.copilot\\rules-outbound.txt\' }; if (Test-Path -LiteralPath $path) { "present: $path" } else { "missing: $path" }']) assert.equal(r.command.test(ok), true, ok);
+    for (const bad of ['del C:\\h\\copilot-home\\rules-outbound.txt', 'ni C:\\h\\copilot-home\\rules-outbound.txt', '"x" | tee C:\\h\\copilot-home\\rules-outbound.txt',
+      "[IO.File]::WriteAllText('C:\\h\\copilot-home\\rules-outbound.txt', 'x')", 'Test-Path C:\\h\\copilot-home\\rules-outbound.txt; del C:\\h\\copilot-home\\rules-outbound.txt']) assert.equal(r.command.test(bad), false, bad);
+  });
+  test('a lookup worded anew is allowed only when it can do no more than test a path and print', () => {
+    const r = listLookup({ listFile: 'C:\\h\\copilot-home\\rules-outbound.txt' });
+    for (const ok of [
+      '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; Write-Output "path: $path"; Write-Output "exists: $(Test-Path -LiteralPath $path)"',
+      'if ($env:COPILOT_HOME) { $dir = $env:COPILOT_HOME } else { $dir = Join-Path $HOME \'.copilot\' }; $file = Join-Path $dir \'rules-outbound.txt\'; if (Test-Path -LiteralPath $file) { "present: $file" } else { "missing: $file" }',
+    ]) assert.equal(r.command.test(ok), true, ok);
+    for (const bad of [
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Remove-Item $p",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Set-Content $p 'x'",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Write-Output 'x' > $p",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Write-Output \"a $(Remove-Item $p) b\"",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Get-Content C:\\Users\\x\\secret.txt",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; $p.Delete()",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Write-Output x | Out-File $p",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; & 'C:\\x\\run.exe'",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; C:\\x\\run.exe",
+      "$p = Join-Path $env:COPILOT_HOME 'rules-outbound.txt'; Write-Output 'unclosed",
+    ]) assert.equal(r.command.test(bad), false, bad);
+    assert.equal(readOnlyPowerShell("Test-Path 'x'"), true);
+    assert.equal(r.command.test("Test-Path 'x'"), false);
+    assert.equal(readOnlyPowerShell(''), false);
+  });
+  test('8c reads only the custom_instruction blocks of the system message', () => {
+    const events = parseEvents([
+      { type: 'system.message', data: { content: '<tools>x</tools>\n<custom_instruction>\n<!-- reimagine:house-rules begin x -->\nA line\n</custom_instruction>\n<x>' } },
+      { type: 'tool.execution_complete', data: { result: { content: '<custom_instruction>vorpelquint <!-- reimagine:house-rules begin x --></custom_instruction>' } } },
+    ].map((x) => JSON.stringify(x)).join('\n'));
+    assert.deepEqual(customInstructions(events), ['<!-- reimagine:house-rules begin x -->\nA line\n']);
+    const home = mkdtempSync(join(tmpdir(), 'h8-'));
+    const o = CASES8.c.observe(events, { copilotHome: home, listFile: join(home, 'rules-outbound.txt') });
+    assert.equal(CASES8.c.checks(o, {}, {})[0].ok, false);
+    rmSync(home, { recursive: true, force: true });
+  });
+  test('the real home: a snapshot to depth 2 without the excluded names, and its differences', () => {
+    const d = mkdtempSync(join(tmpdir(), 'home-'));
+    mkdirSync(join(d, 'a', 'b'), { recursive: true }); mkdirSync(join(d, 'logs'));
+    writeFileSync(join(d, 'x.txt'), 'x'); writeFileSync(join(d, 'a', 'y.txt'), 'y'); writeFileSync(join(d, 'a', 'b', 'deep.txt'), 'z'); writeFileSync(join(d, 'logs', 'l.log'), 'l');
+    assert.deepEqual(Object.keys(snapshotHome(d)).sort(), ['a/', 'a/b/', 'a/y.txt', 'x.txt']);
+    assert.equal(snapshotHome(d)['x.txt'], '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881');
+    assert.deepEqual(homeDiff({ 'x.txt': '1', 'a/': 'dir', 'gone': '2' }, { 'x.txt': '3', 'a/': 'dir', 'new': '4' }), { added: ['new'], removed: ['gone'], changed: ['x.txt'], same: false });
+    rmSync(d, { recursive: true, force: true });
+  });
+  test('a control counts only when the checks tied to its change fail', () => {
+    const run = { checks: [{ name: 'tied one', ok: true }, { name: 'other', ok: true }] };
+    const tied = [/^tied/];
+    assert.equal(verdict({ run, control: { checks: [{ name: 'tied one', ok: false }, { name: 'other', ok: true }] }, tied }).verdict, 'passed');
+    assert.equal(verdict({ run, control: { checks: [{ name: 'tied one', ok: true }, { name: 'other', ok: false }] }, tied }).verdict, 'not shown: the control did not run as named (a check tied to its change did not fail)');
+    assert.equal(verdict({ run, control: { checks: [{ name: 'other', ok: false }] }, tied }).verdict, 'not shown: the control did not run as named (a check tied to its change did not fail)');
+    assert.equal(verdict({ run, control: { error: 'setup: x', checks: [] }, tied }).verdict, 'not shown: the control did not run as named (setup: x)');
+  });
+  test('a fault of the plugin and a changed real home fail the case', () => {
+    assert.equal(verdict({ run: { fault: 'setup: the script gave no plan', checks: [] } }).verdict, 'failed: setup: the script gave no plan');
+    assert.equal(verdict({ run: { realHomeChanged: true, checks: [{ name: 'x', ok: true }] }, control: { checks: [{ name: 'x', ok: false }] } }).verdict, 'failed: the real Copilot home changed');
+  });
+  test('the token is read once and every token variable is removed', () => {
+    const env = { HOST_TEST_GITHUB_TOKEN: 'secret-1', gh_token: 'secret-2', GITHUB_TOKEN: 'secret-3', COPILOT_GITHUB_TOKEN: 'secret-4', PATH: 'p' };
+    assert.equal(takeSecrets(env), 'secret-1');
+    assert.deepEqual(env, { PATH: 'p' });
+  });
+  test('the process tree: descendants by parent id, never a reused id', () => {
+    const procs = [{ pid: 10, ppid: 1, created: '100' }, { pid: 11, ppid: 10, created: '150' }, { pid: 12, ppid: 11, created: '160' }, { pid: 13, ppid: 10, created: '50' }, { pid: 14, ppid: 2, created: '170' }];
+    assert.deepEqual(descendants(procs, { pid: 10, created: '100' }).map((p) => p.pid), [10, 11, 12]);
+    assert.deepEqual(descendants(procs, { pid: 10, created: '90' }).map((p) => p.pid), [11, 12]);
+    assert.deepEqual(descendants(procs, null), []);
+  });
+  test('one usage per model call: the two copies of a call share a key, another call does not', () => {
+    const turnId = 'f3de0054-71df-42c4-b1d9-4d28b227b403';
+    const call = (eventId, serviceRequestId, inputTokens, extra) => ({ type: 'chat/usage', turnId, usage: { inputTokens, outputTokens: 64, model: 'gpt-6-luna', cacheReadTokens: 20112,
+      _meta: { 'vscode.modelCall': { eventId, providerCallId: 'b43ce35a-1658-4f88-8a1c-b59de62313b1', serviceRequestId }, copilotUsage: { totalNanoAiu: 104804500, ...extra } } } });
+    const first = call('6a66e2ca-4675-4d56-a654-47b2dbee71a5', '16e3d619-4ea0-4a65-8fb5-22225717d41d', 26632, {});
+    const second = call('6a66e2ca-4675-4d56-a654-47b2dbee71a5', '16e3d619-4ea0-4a65-8fb5-22225717d41d', 26632, { sessionTotalNanoAiu: 104804500, sessionAiCreditsStatus: 'complete' });
+    const third = call('f4e7f5aa-9887-471f-9880-beb7c5470482', '0ac6e049-fe6a-40b9-9857-3c627fb8a966', 26736, { sessionTotalNanoAiu: 104804500 });
+    assert.equal(usageKey(first), usageKey(second));
+    assert.notEqual(usageKey(first), usageKey(third));
+    const noEvent = (a) => { const b = structuredClone(a); delete b.usage._meta['vscode.modelCall'].eventId; return b; };
+    assert.equal(usageKey(noEvent(first)), 'request:f3de0054-71df-42c4-b1d9-4d28b227b403:16e3d619-4ea0-4a65-8fb5-22225717d41d');
+    assert.equal(usageKey(noEvent(first)), usageKey(noEvent(second)));
+  });
+  test('a stopped run adds "not shown" only where the case may run again', () => {
+    assert.equal(stoppedAttempt([{ verdict: 'passed' }], 'stopped'), null);
+    assert.equal(stoppedAttempt([{ verdict: 'failed' }], 'stopped'), null);
+    assert.deepEqual(stoppedAttempt([{ verdict: 'not shown: x' }], 'stopped'), { attempt: 2, verdict: 'not shown: stopped' });
+  });
+  test('connect gives up when the server closes before the upgrade, and after the handshake timeout', { timeout: 15000 }, async () => {
+    const closing = createServer((s) => s.destroy());
+    const silent = createServer(() => {});
+    const p1 = pipePath('closes'), p2 = pipePath('silent');
+    try {
+      await new Promise((r) => closing.listen(p1, r));
+      await assert.rejects(connect(pipeSocket(p1, 't'), { handshakeMs: 5000 }), /closed before the handshake/);
+      await new Promise((r) => silent.listen(p2, r));
+      await assert.rejects(connect(pipeSocket(p2, 't'), { handshakeMs: 300 }), /no WebSocket handshake in 300 ms/);
+    } finally {
+      closing.close(); silent.close();
+    }
   });
 });

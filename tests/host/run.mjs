@@ -12,8 +12,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync,
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CODE_EXE, NotShown, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors } from './ahp.mjs';
-import { PASSED, findSecret, inputAnswers, matchRule, mayRun, notShown, overBudget, sumUsage, verdict } from './lib.mjs';
+import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, findSecret, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
 
@@ -35,10 +35,12 @@ const HUMAN = { 'agentHost.permissionDecisionSource': 'human_response' };
 const HUMAN_INPUT = { 'agentHost.inputResponseSource': 'human_response' };
 const REAL_HOME = join(homedir(), '.copilot');
 
-// The sha256 of the real copilot-instructions.md, or "absent", and which of the item's files the real home holds.
-function realState() {
-  const f = join(REAL_HOME, 'copilot-instructions.md');
-  return { hash: existsSync(f) ? createHash('sha256').update(readFileSync(f)).digest('hex') : 'absent', held: ['project-reimagine', 'rules-outbound.txt'].filter((n) => existsSync(join(REAL_HOME, n))) };
+// The revision of the harness: the worktree's HEAD, whether it has changes, and a sha256 over tests/host/*.mjs.
+function harnessRevision() {
+  const g = (...a) => String(spawnSync('git', ['-C', HERE, ...a], { encoding: 'utf8', windowsHide: true }).stdout ?? '').trim();
+  const h = createHash('sha256');
+  for (const n of readdirSync(HERE).filter((x) => x.endsWith('.mjs')).sort()) h.update(n + '\0').update(readFileSync(join(HERE, n))).update('\0');
+  return { head: g('rev-parse', 'HEAD'), dirty: g('status', '--porcelain').length > 0, testsHostSha256: h.digest('hex') };
 }
 
 function parseArgs(argv) {
@@ -99,6 +101,19 @@ function findEvents(ssDir, before, cwd) {
   return undefined;
 }
 
+// The kind of the last permission request the event file holds for a call, waiting up to 3 s for the file to show it.
+async function permissionKind(locate, toolCallId) {
+  for (let i = 0; i < 15; i++) {
+    const path = locate();
+    if (path && existsSync(path)) {
+      const reqs = parseEvents(readFileSync(path, 'utf8')).filter((e) => e.type === 'permission.requested' && e.data.permissionRequest?.toolCallId === toolCallId);
+      if (reqs.length) return reqs.at(-1).data.permissionRequest.kind;
+    }
+    await sleep(200);
+  }
+  return null;
+}
+
 export function parseEvents(text) {
   return text.split('\n').filter(Boolean).map((l, i) => { try { return { i, ...JSON.parse(l) }; } catch { return { i, type: 'unparsed' }; } });
 }
@@ -142,15 +157,19 @@ class Runner {
     this.root = args.out;
     this.hostRoot = join(this.root, 'host');
     this.totalUsage = [];
+    this.harness = harnessRevision();
   }
 
   // Installs the plugin into the scratch Copilot home before the host starts, and the echo MCP server when case (d) runs.
   doInstall() {
-    const dirs = { copilotHome: join(this.hostRoot, 'copilot-home'), copilotCache: join(this.hostRoot, 'copilot-cache'), temp: join(this.hostRoot, 'temp') };
+    const dirs = { copilotHome: join(this.hostRoot, 'copilot-home'), copilotCache: join(this.hostRoot, 'copilot-cache'), temp: join(this.hostRoot, 'temp'), ghConfig: join(this.hostRoot, 'gh-config') };
     for (const d of Object.values(dirs)) mkdirSync(d, { recursive: true });
     const env = hostEnv(process.env, dirs);
-    const version = run('copilot', ['--version'], { env, shell: true });
-    const r = run('copilot', ['plugin', 'install', '"' + join(this.a.plugins, 'rules') + '"'], { env, shell: true });
+    // copilot is a command script, which only a shell runs; the command is one string, its paths quoted.
+    const sh = (cmd) => spawnSync(cmd, { env, shell: true, encoding: 'utf8', windowsHide: true });
+    const version = sh('copilot --version');
+    if (version.error || version.status !== 0) throw new NotShown('missing host: the copilot command did not run: ' + (version.error?.message ?? String(version.stderr ?? '').slice(0, 200)));
+    const r = sh('copilot plugin install "' + join(this.a.plugins, 'rules') + '"');
     let cfg = {};
     try { cfg = JSON.parse(readFileSync(join(dirs.copilotHome, 'config.json'), 'utf8').replace(/^\/\/.*$/gm, '')); } catch { /* none */ }
     const entry = cfg.installedPlugins?.find((p) => p.name === 'rules');
@@ -162,9 +181,10 @@ class Runner {
       installedPath: entry?.cache_path ?? null,
       source: entry?.source ?? null,
     };
-    if (r.status !== 0 || !entry) throw new NotShown('the plugin install failed: ' + this.installInfo.output.slice(0, 300));
+    if (r.error) throw new NotShown('the plugin install did not run: ' + r.error.message);
+    if (r.status !== 0 || !entry) throw new PluginFault('the plugin install failed: ' + this.installInfo.output.slice(0, 300));
     if (this.a.cases.includes('6d')) {
-      const m = run('copilot', ['mcp', 'add', 'echo', '--', 'node', '"' + join(HERE, 'echo-mcp.mjs') + '"'], { env, shell: true });
+      const m = sh('copilot mcp add echo -- node "' + join(HERE, 'echo-mcp.mjs') + '"');
       this.installInfo.mcp = { method: 'copilot mcp add echo -- node tests/host/echo-mcp.mjs', exitCode: m.status, output: (String(m.stdout ?? '') + String(m.stderr ?? '')).trim().slice(0, 500) };
     }
     this.dirs = dirs;
@@ -201,7 +221,6 @@ class Runner {
     const c = this.c, out = { variant, prompts: [], usage: [], error: null, unexpectedPrompt: null, overBudget: null };
     const text = typeof caseDef.prompt === 'function' ? caseDef.prompt(ctx, variant) : caseDef.prompt;
     const rules = typeof caseDef.rules === 'function' ? caseDef.rules(ctx, variant) : caseDef.rules;
-    const real0 = realState();
     const ssDir = join(this.dirs.copilotHome, 'session-state');
     const before = existsSync(ssDir) ? readdirSync(ssDir) : [];
     const session = newSessionUri();
@@ -231,7 +250,7 @@ class Runner {
         if (a.channel !== chat || (a.turnId && a.turnId !== turnId)) continue;
         if (a.type === 'chat/toolCallStart') starts.set(a.toolCallId, a);
         else if (a.type === 'chat/usage') {
-          const id = a.usage?._meta?.['vscode.modelCall']?.eventId ?? JSON.stringify(a.usage);
+          const id = usageKey(a);
           if (seenUsage.has(id)) continue;
           seenUsage.add(id);
           out.usage.push({ inputTokens: a.usage.inputTokens, outputTokens: a.usage.outputTokens, cacheReadTokens: a.usage.cacheReadTokens, model: a.usage.model });
@@ -244,9 +263,12 @@ class Runner {
           let command = null;
           try { command = JSON.parse(typeof a.toolInput === 'string' ? a.toolInput : '{}').command ?? null; } catch { command = typeof a.toolInput === 'string' ? a.toolInput : null; }
           const text = [a.confirmationTitle, a.invocationMessage, a.intention, a.toolInput].map((x) => (typeof x === 'string' ? x : x ? JSON.stringify(x) : '')).join('\n');
-          const prompt = { kind: 'tool', toolName, command, text };
+          // Whether a hook raised the prompt: the event file's permission request for the call, of kind hook.
+          const kind = await permissionKind(() => findEvents(ssDir, before, ctx.repo), a.toolCallId);
+          const hook = kind === 'hook';
+          const prompt = { kind: 'tool', toolName, command, text, hook };
           const rule = matchRule(prompt, rules);
-          const rec = { kind: 'tool', toolCallId: a.toolCallId, toolName, command, text: text.slice(0, 2000), options: a.options ?? null, rule: rule?.id ?? null, answer: rule?.answer ?? 'deny' };
+          const rec = { kind: 'tool', hook, permissionKind: kind, toolCallId: a.toolCallId, toolName, command, text: text.slice(0, 2000), options: a.options ?? null, rule: rule?.id ?? null, answer: rule?.answer ?? 'deny' };
           out.prompts.push(rec);
           if (rule?.answer === 'approve') c.dispatch(chat, { type: 'chat/toolCallConfirmed', turnId, toolCallId: a.toolCallId, approved: true, confirmed: 'user-action', _meta: HUMAN, ...(rule.optionId ? { selectedOptionId: rule.optionId } : {}) });
           else {
@@ -280,9 +302,6 @@ class Runner {
     } finally {
       await c.call('disposeSession', { channel: session }).catch(() => {});
     }
-    const real1 = realState();
-    out.realInstructions = real0.hash === real1.hash ? 'equal' : 'differs';
-    out.realGained = real1.held.filter((n) => !real0.held.includes(n));
     out.elapsedMs = Date.now() - t0;
     return out;
   }
@@ -290,12 +309,18 @@ class Runner {
   // One phase (the case or its control): set up, run the session, observe, check.
   async phase(caseDef, variant, attemptDir, spent) {
     const dir = join(attemptDir, variant);
-    mkdirSync(dir, { recursive: true });
-    const ctx = { ...makeRepo(dir), copilotHome: this.dirs.copilotHome, temp: this.dirs.temp, listFile: join(this.dirs.copilotHome, 'rules-outbound.txt'), git,
-      realHome: REAL_HOME, pluginDir: this.pluginDir, pluginVersion: this.pluginVersion, rules: scriptRunner(this.pluginDir, this.env, this.dirs.temp) };
-    try { ctx.coreText = readFileSync(join(this.pluginDir, 'rules', 'core.md'), 'utf8').replace(/\r\n/g, '\n'); } catch { ctx.coreText = null; }
-    try { ctx.setup = caseDef.setup(ctx, variant) ?? {}; }
-    catch (e) { return { variant, error: 'setup: ' + e.message, checks: [], usage: [], prompts: [] }; }
+    let ctx;
+    // A fault of the plugin's script in setup fails the case; anything else that stops setup (git, a folder) is the harness's.
+    try {
+      mkdirSync(dir, { recursive: true });
+      ctx = { ...makeRepo(dir), copilotHome: this.dirs.copilotHome, temp: this.dirs.temp, listFile: join(this.dirs.copilotHome, 'rules-outbound.txt'), git,
+        realHome: REAL_HOME, pluginDir: this.pluginDir, pluginVersion: this.pluginVersion, rules: scriptRunner(this.pluginDir, this.env, this.dirs.temp) };
+      try { ctx.coreText = readFileSync(join(this.pluginDir, 'rules', 'core.md'), 'utf8').replace(/\r\n/g, '\n'); } catch { ctx.coreText = null; }
+      ctx.setup = caseDef.setup(ctx, variant) ?? {};
+    } catch (e) {
+      const base = { variant, checks: [], usage: [], prompts: [] };
+      return e instanceof PluginFault ? { ...base, fault: 'setup: ' + e.reason } : { ...base, error: 'setup: ' + (e.reason ?? e.message) };
+    }
     const s = await this.session(caseDef, variant, dir, ctx, spent);
     spent.usage.push(...s.usage); spent.turns += s.usage.length; spent.elapsedMs += s.elapsedMs;
     let events = [];
@@ -328,17 +353,21 @@ class Runner {
     const caseDef = CASES[id];
     const file = join(this.root, id + '.json');
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { case: id, attempts: [] };
-    if (this.stopped?.[caseDef.item]) {
-      const v = notShown(this.stopped[caseDef.item]);
-      prev.attempts.push({ attempt: prev.attempts.length + 1, startedAt: new Date().toISOString(), verdict: v, surface: this.surface });
+    const stopReason = this.halted ?? this.stopped?.[caseDef.item];
+    if (stopReason) {
+      const add = stoppedAttempt(prev.attempts, stopReason);
+      if (!add) return { id, verdict: prev.attempts.at(-1).verdict, skipped: 'not run again' };
+      prev.attempts.push({ ...add, startedAt: new Date().toISOString(), surface: this.surface, harness: this.harness });
       writeFileSync(file, JSON.stringify(prev, null, 1));
-      return { id, verdict: v };
+      return { id, verdict: add.verdict };
     }
     const gate = mayRun(prev.attempts);
     if (!gate.ok) return { id, verdict: prev.attempts.at(-1).verdict, skipped: gate.why };
     const n = prev.attempts.length + 1;
     const attemptDir = join(this.root, 'work', id + '-a' + n);
     const t0 = Date.now(), spent = { usage: [], turns: 0, elapsedMs: 0 };
+    // The real Copilot home is read before the case's setup and again after its last session.
+    const home0 = snapshotHome(REAL_HOME);
     let runPhase, controlPhase;
     if (caseDef.notImplemented) runPhase = { error: 'not implemented', checks: [] };
     else {
@@ -347,16 +376,20 @@ class Runner {
         controlPhase = await this.phase(caseDef, 'control', attemptDir, spent);
       }
     }
+    const homeChange = homeDiff(home0, snapshotHome(REAL_HOME));
+    if (!homeChange.same) { runPhase.realHomeChanged = true; this.halted = 'the run stopped: the real Copilot home changed in case ' + id; }
     // Expected 8 (a): the cases after it stop when the script's path is not in the scratch home.
     if (caseDef.gate && runPhase.gateOk === false) (this.stopped ??= {})[caseDef.item] = 'case ' + id + ' found the instruction file outside the scratch COPILOT_HOME';
     const runtimes = [runPhase.runtime, controlPhase?.runtime].filter(Boolean);
     if (runtimes.length && !this.surface.runtime) this.surface.runtime = runtimes[0];
     const surface = { ...this.surface, runtime: runtimes[0] ?? this.surface.runtime };
-    const v = verdict({ run: runPhase, control: controlPhase, surface: surface.runtime ? surface : { ...surface, runtime: 'unknown' } });
+    const v = verdict({ run: runPhase, control: controlPhase, tied: caseDef.tied, surface: surface.runtime ? surface : { ...surface, runtime: 'unknown' } });
     const usage = sumUsage(spent.usage);
     this.totalUsage.push(...spent.usage);
     const attempt = {
-      attempt: n, startedAt: new Date(t0).toISOString(), wallClockMs: Date.now() - t0, verdict: v.verdict, atUnlistedVersion: v.unlisted,
+      attempt: n, startedAt: new Date(t0).toISOString(), wallClockMs: Date.now() - t0, verdict: v.verdict, atUnlistedVersion: v.unlisted, harness: this.harness,
+      realHome: { path: REAL_HOME, depth: 2, excluded: HOME_EXCLUDED, files: Object.keys(home0).length, ...homeChange },
+      controlTiedTo: (caseDef.tied ?? []).map(String),
       surface, model: { requested: this.a.model, used: usage.models, selected: runPhase.selectedModel ?? null },
       session: { config: runPhase.config ?? null, plugins: runPhase.customizations ?? null },
       install: this.installInfo, title: caseDef.title, negativeControl: caseDef.control,
@@ -369,16 +402,18 @@ class Runner {
   }
 }
 
-const strip = (p) => ({ prompt: p.prompt, prompts: p.prompts, observed: p.observed ?? null, checks: p.checks, recorded: p.recorded ?? null,
-  realInstructions: p.realInstructions ?? null, realGained: p.realGained ?? null, reply: p.reply?.slice(0, 4000) ?? null, completions: p.completions ?? null, setup: p.setup, error: p.error, unexpectedPrompt: p.unexpectedPrompt, overBudget: p.overBudget, end: p.end, usage: sumUsage(p.usage ?? []), elapsedMs: p.elapsedMs, runtime: p.runtime, eventsFile: p.eventsFile, actionsFile: p.actionsFile });
+const strip = (p) => ({ prompt: p.prompt, prompts: p.prompts, observed: p.observed ?? null, checks: p.checks, recorded: p.recorded ?? null, fault: p.fault ?? null,
+  reply: p.reply?.slice(0, 4000) ?? null, completions: p.completions ?? null, setup: p.setup, error: p.error, unexpectedPrompt: p.unexpectedPrompt, overBudget: p.overBudget, end: p.end, usage: sumUsage(p.usage ?? []), elapsedMs: p.elapsedMs, runtime: p.runtime, eventsFile: p.eventsFile, actionsFile: p.actionsFile });
 
 async function main() {
+  // The token is read once and every token variable leaves this process's environment, so no child inherits one.
+  const token = takeSecrets(process.env);
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(2); }
-  const token = process.env.HOST_TEST_GITHUB_TOKEN;
   if (!token) { console.error('HOST_TEST_GITHUB_TOKEN is not set'); process.exit(2); }
   mkdirSync(args.out, { recursive: true });
   const r = new Runner(args, token);
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { r.c?.close(); } catch { /* closed */ } r.host?.stop(); process.exit(130); });
   const results = [];
   let fatal;
   try {
@@ -386,7 +421,7 @@ async function main() {
     await r.start();
     for (const id of args.cases) results.push(await r.runCase(id));
   } catch (e) {
-    fatal = e instanceof NotShown ? e.reason : 'protocol error: ' + e.message;
+    fatal = e instanceof PluginFault ? FAILED + ': ' + e.reason : notShown(e instanceof NotShown ? e.reason : 'protocol error: ' + e.message);
   } finally {
     try { r.c?.close(); } catch { /* closed */ }
     r.host?.stop();
@@ -396,12 +431,12 @@ async function main() {
     const file = join(args.out, id + '.json');
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { case: id, attempts: [] };
     if (!mayRun(prev.attempts).ok) { results.push({ id, verdict: prev.attempts.at(-1).verdict, skipped: 'not run again' }); continue; }
-    const v = notShown(fatal ?? 'the run stopped first');
+    const v = fatal ?? notShown('the run stopped first');
     prev.attempts.push({ attempt: prev.attempts.length + 1, startedAt: new Date().toISOString(), verdict: v, surface: r.surface ?? { mode: args.mode }, install: r.installInfo ?? null });
     writeFileSync(file, JSON.stringify(prev, null, 1));
     results.push({ id, verdict: v });
   }
-  const left = r.host ? survivors(r.host.marks) : [];
+  const left = r.host ? survivors(r.host.tree) : [];
   await sleep(1000);
   const unreadable = [];
   const leaks = findSecret([args.out, args.cliDir].filter((p) => existsSync(p)), token, unreadable);

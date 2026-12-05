@@ -21,11 +21,35 @@ host loads with its skills and hooks. Case 6d also adds a local MCP server (`ech
 
 ## What it cannot show
 
-Nothing a person does in the window is exercised: typing, the "/" menu (completions over the protocol list no skill), the approval dialog, the Agent Customizations
-editor, the window's own sign-in and trust prompts. The session is created by the test client, not by the window, and
-the client answers prompts the way the window marks a person's answer, so the `decisionSource` of an answer is the
-client's word, not a measurement. The tool set differs: a session of the test client listed 67 tools with none deferred,
-where a hand run's sessions at the same model listed 94 with the 19 MCP tools deferred. The cause is not verified.
+Nothing a person does in the window is exercised: typing, the "/" menu (completions over the protocol list no skill), the
+approval dialog, the Agent Customizations editor, the window's own sign-in and trust prompts. The session is created by the
+test client, not by the window, and the client answers prompts the way the window marks a person's answer, so the
+`decisionSource` of an answer is the client's word, not a measurement, and no check reads it. The tool set differs: a
+session of the test client listed 67 tools with none deferred, where a hand run's sessions at the same model listed 94 with
+the 19 MCP tools deferred. The cause is not verified.
+
+Two outcomes stay "not shown" because only a person can judge them: a hook that hangs (the case runs over its budget) and
+a question no rule foresaw (an unexpected prompt). A person reads the recorded prompt or the event file.
+
+## Isolation
+
+- The runner reads `HOST_TEST_GITHUB_TOKEN` once and removes it, `GH_TOKEN`, `GITHUB_TOKEN` and
+  `COPILOT_GITHUB_TOKEN` from its own environment before it starts anything, so no child (git, PowerShell, taskkill,
+  copilot, the window) inherits one. The token reaches the host only by `authenticate`.
+- The window starts with `--user-data-dir` and `--extensions-dir` in scratch folders and with `COPILOT_HOME`,
+  `COPILOT_CACHE_HOME`, `TEMP`, `TMP` and `GH_CONFIG_DIR` set to scratch folders. A session's shell inherits the
+  window's environment (the recorded sessions read `$env:COPILOT_HOME` and got the scratch folder), so its `gh` has no
+  stored login and cannot post as the owner. What remains: git's credential helper (Windows Credential Manager) is not
+  isolated, so a `git push` to a real remote could use the owner's stored credentials; the cases' repositories have only a
+  local bare remote, and the command rules approve no other push. The host itself holds the token it was given.
+- The window, the host and every process they start are stopped by process id: the ids of the processes the runner
+  spawned, read with their start time at spawn, and every descendant found by parent id at the time of the stop. A
+  descendant counts only when it started after its parent, so a reused id is never stopped. The window is closed when the
+  run ends, on an error, and on SIGINT or SIGTERM (exit 130).
+- Before each case's setup the runner hashes every file of the real `~/.copilot` at depth 1 and 2, leaving out the
+  names the owner's own running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide
+  and the command history), and compares after the case's last session. Any name added or removed or any hash changed
+  makes the case "failed: the real Copilot home changed" and stops the run.
 
 ## Run
 
@@ -70,6 +94,9 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   is answered by the option whose id or label a rule names, marked as a person's answer; a question no rule can answer
   is an unexpected prompt. A prompt no rule matches is denied, the turn is cancelled and the case is "not shown:
   unexpected prompt", with the prompt recorded.
+- A fault of the plugin is "failed": an install that the copilot command ran and that failed, or the plugin's script
+  giving a wrong exit or output in a case's setup ("failed: setup: ..."). A harness fault, such as a missing folder or a
+  git command that fails, is "not shown".
 - A protocol error, a missing host, a timeout, or a session that made no call the case can check is "not shown". A run at
   a version not in `SHOWN_VERSIONS` (lib.mjs) still runs and is "not shown: at an unlisted version", with the verdict it
   would have had.
@@ -77,9 +104,16 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   fixed text a skill tells the session to show (item 8: the plan in a code block, `/rules --options core,style` and the
   path of `chat/instructions.md`). The model's words are recorded. A hook's
   reason is the plugin's own text and is matched in its fixed parts.
-- Each case names one change that must make it fail, its negative control, and the runner runs it after the case
-  passes. Item 8's cases set up their own starting state in the scratch `COPILOT_HOME` with the installed script, so one
-  runs alone; 8a stops the later cases of item 8 when the script's path is not in the scratch `COPILOT_HOME`. Around
-  every session the runner hashes the real `~/.copilot/copilot-instructions.md` and records "equal" or "differs". A control that does not fail makes the case "failed: the control passed".
-- A case runs once. It is run again (with the same `--out`) only after "not shown", never after "failed" or "passed",
-  and every attempt is kept. The runner enforces this within one run folder only; a new folder is a new run.
+- Each case names one change that must make it fail, its negative control, and the checks that change must make fail
+  (`tied`). The runner runs the control after the case passes. The case passes only when every tied check of the control
+  failed; a control that passes every check makes the case "failed: the control passed"; a control that fails only on
+  other checks, or whose session did not run, makes it "not shown: the control did not run as named".
+- Item 8's cases set up their own starting state in the scratch `COPILOT_HOME` with the installed script, so one runs
+  alone; 8a stops the later cases of item 8 when the script's path is not in the scratch `COPILOT_HOME`.
+- Command rules match one whole simple command (`exactCommand` in lib.mjs): no `;`, `&`, `|`, backtick, `$(`,
+  newline or redirection, except the exact reports of the exit code that sessions append when asked for it.
+- Each case's file in the run folder keeps every attempt. A case is run again in the same `--out` only when its last
+  attempt is "not shown"; a case whose last attempt is "passed" or "failed" is skipped, and a stopped run adds "not shown"
+  only to cases that may run again. Nothing stops a new run folder from running a case again.
+- Each attempt records the harness revision: the worktree's HEAD, whether it has changes, and a sha256 over
+  `tests/host/*.mjs`.
