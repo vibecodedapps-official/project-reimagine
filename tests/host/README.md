@@ -139,7 +139,7 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   letters, digits, space and `. _ - : = \ /` that does not start with a slash. A colon in quoted text is only a drive's
   (`C:\`) or, in a double-quoted string that only prints, a label's (`exists: `). An assignment has one target and its
   name is one of a short list (`$base`, `$path`, `$file`, `$dir` and a few like them): no comma anywhere, no `$env:`
-  variable, no scope, and no automatic or preference variable.
+  variable, no scope, and no automatic or preference variable. Case 6g also approves `gh pr view 1`, alone or with `--json` and a list of field names, which is read-only and, with no sign-in in the session, stops at gh's sign-in message.
 - Each case's file in the run folder keeps every attempt. A case is run again in the same `--out` only when its last
   attempt is "not shown"; a case whose last attempt is "passed" or "failed" is skipped, and a stopped run adds "not shown"
   only to cases that may run again. Nothing stops a new run folder from running a case again.

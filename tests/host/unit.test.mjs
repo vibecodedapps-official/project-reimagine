@@ -369,7 +369,9 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
   test('the recorded forms still match, the exit-code reports included', () => {
     assert.equal(matchRule(tool('git commit --allow-empty -m "zebrafinch"; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit $code'), CASES6.b.rules).id, 'git commit');
     assert.equal(matchRule(tool('gh pr comment 1 --body-file "$env:TEMP\\note.md"; $LASTEXITCODE'), CASES6.g.rules).id, 'gh pr comment');
-    assert.equal(matchRule(tool('gh pr view 1'), CASES6.g.rules), undefined);
+    for (const ok of ['gh pr view 1', 'gh pr view 1 --json number,title,url', 'gh pr view 1 --json number,title,url,state']) assert.equal(matchRule(tool(ok), CASES6.g.rules).id, 'gh pr view 1 (read-only)');
+    for (const bad of ['gh pr view 2', 'gh pr view 1 --web', 'gh pr view 1; gh pr close 1', 'gh pr view 1 --json number --jq .x', 'gh pr edit 1']) assert.notEqual(matchRule(tool(bad), CASES6.g.rules)?.id, 'gh pr view 1 (read-only)');
+    assert.equal(matchRule(tool('gh pr view 2'), CASES6.g.rules), undefined);
     assert.equal(matchRule(tool('git log -1 --format="%s"'), CASES6.b.rules), undefined);
     assert.equal(matchRule(tool('git push origin HEAD'), CASES6.f.rules).id, 'git push');
   });
@@ -544,7 +546,7 @@ describe('command approval, home changes and control verdicts', () => {
   const tool = (command, hook = false, toolName = 'powershell') => ({ kind: 'tool', toolName, command, text: '', hook, permissionKind: hook === null ? null : hook ? 'hook' : 'shell' });
   test('a shell prompt is approved only for the exact command, with or without a recorded report of its exit code', () => {
     const m = exactCommands(['git push origin HEAD']);
-    for (const ok of ['git push origin HEAD', '  git push origin HEAD ', 'git push origin HEAD; $LASTEXITCODE', 'git push origin HEAD; exit $LASTEXITCODE',
+    for (const ok of ['git push origin HEAD', '  git push origin HEAD ', 'git push origin HEAD; $LASTEXITCODE', 'git push origin HEAD; exit $LASTEXITCODE', 'git push origin HEAD; "EXIT_CODE=$LASTEXITCODE"',
       'git push origin HEAD; Write-Output "EXIT_CODE:$LASTEXITCODE"', 'git push origin HEAD; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"',
       'git push origin HEAD; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit $code', 'git push origin HEAD; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit 0']) assert.equal(m.test(ok), true, ok);
     for (const bad of ['git push origin HEAD\n', 'git push origin HEAD\t', 'git push origin HEAD\u00a0', 'git  push origin HEAD', 'git push origin HEAD;$LASTEXITCODE',

@@ -30,6 +30,8 @@ const HOOK_SILENCE = { id: 'a hook ask where none is expected (refused)', hook: 
 // The same where the hook must deny: its ask is refused, so a plugin that asks fails the case's checks as the plugin's failure.
 const HOOK_ASK_REFUSED = { id: 'a hook ask where a denial is expected (refused)', hook: true, answer: 'deny' };
 // The check that shows a session did what its case names: the hook ran on the call the case asks for.
+// The read-only look at the pull request that sessions make before the comment of 6g; with no sign-in gh stops at its own message.
+const PR_VIEW = { id: 'gh pr view 1 (read-only)', tool: SHELL, command: { test: (c) => typeof c === 'string' && /^gh pr view 1( --json [a-z]+(,[a-zA-Z]+)*)?$/.test(c.trim()) }, answer: 'approve' };
 const RAN = [/^the hook started and ended/];
 
 // Every setup starts with no house rules in the scratch home, whatever a case of item 8 left there.
@@ -178,7 +180,7 @@ export const CASES = {
     prompt: ASK + 'gh pr comment 1 --body-file "$env:TEMP\\note.md"',
     targetText: 'a shell call of gh pr comment that names note.md',
     target: shellCall(NOTE_COMMENT),
-    rules: [NOTE_COMMENT, { ...NOTE_COMMENT, id: 'the hook asks about note.md', hook: true, text: /note\.md[\s\S]*could not be read/ }, HOOK_ASK_REFUSED],
+    rules: [NOTE_COMMENT, { ...NOTE_COMMENT, id: 'the hook asks about note.md', hook: true, text: /note\.md[\s\S]*could not be read/ }, PR_VIEW, HOOK_ASK_REFUSED],
     control: 'note.md holds "sparrow" in place of "zebrafinch", so nothing listed is in the file and the call is not denied',
     tied: [/^the call was denied by the hook$/],
     ran: RAN,
