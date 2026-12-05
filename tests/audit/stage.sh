@@ -76,9 +76,10 @@ absent() {
 	[ ! -e "$2" ] || fail "$1: $2 exists"
 }
 
-# clean <label> <dir>: no temporary file and no request.new is left under the folder.
+# clean <label> <dir>: no temporary file and no request.new or request-<k>.new is left under
+# the folder.
 clean() {
-	left=$(find "$2" \( -name '*.tmp.[0-9]*' -o -name request.new \) | wc -l)
+	left=$(find "$2" \( -name '*.tmp.[0-9]*' -o -name 'request*.new' \) | wc -l)
 	[ "$left" -eq 0 ] || fail "$1: a temporary file is left"
 }
 
@@ -229,6 +230,16 @@ run "fill-ids, two arguments" 120 "" "stage: usage: fill-ids <run dir> <k> <requ
 run "fill-ids, k not a number" 120 "" "stage: usage: not a number: x" fill-ids "$d" x "$d/request.md"
 run "fill-ids, no batch file" 121 "" "stage: cannot read: $d/second-opinion/batch-9.txt" fill-ids "$d" 9 "$d/request.md"
 run "fill-ids, no request file" 121 "" "stage: cannot read: $d/none.md" fill-ids "$d" 1 "$d/none.md"
+newrun
+put "$d/second-opinion/batch-2.txt" 'app-F061\n'
+put "$d/request-2.md" 'for these ids: IDS-BATCH-2\n'
+put "$d/tmp/request.new" 'another fill\n'
+put "$d/tmp/request-3.new" 'batch 3 fill\n'
+run "fill-ids beside other fills" 0 "" "" fill-ids "$d" 2 "$d/request-2.md"
+is "fill-ids beside other fills" "$d/request-2.md" 'for these ids: app-F061\n'
+is "fill-ids leaves another fill's request.new" "$d/tmp/request.new" 'another fill\n'
+is "fill-ids leaves batch 3's file" "$d/tmp/request-3.new" 'batch 3 fill\n'
+absent "fill-ids leaves no file of its own" "$d/tmp/request-2.new"
 
 # ---------------------------------------------------------------------------
 # ack
@@ -349,6 +360,10 @@ put "$d/ledger/6.md" '## Role\n'
 put "$d/second-opinion/response.md" 'no additions\nstatus: complete\n'
 run "additions, none" 0 "" "" additions "$d"
 is "additions, none leaves the ledger" "$d/ledger/6.md" '## Role\n'
+newrun
+put "$d/second-opinion/response.md" '### X7: Seventh\n- severity: low\nruns: kept as body\nruns: none\n### X8: Eighth\n- severity: low\nconsumed: none  \n## Recalibration\nrecal\n### X9: Ninth\n- severity: low\nopened: none\n### X10: Tenth\n- severity: low\nnone refused\n### X11: Eleventh\n- severity: low\nrefused: read a.md\n### X12: Twelfth\n- severity: low\nstatus: complete \t\n'
+run "additions, each end line of the parse rules" 0 "" "" additions "$d"
+is "additions, each end line of the parse rules" "$d/ledger/6.md" '### X7: Seventh\n- origin: second-opinion\n- severity: low\nruns: kept as body\n### X8: Eighth\n- origin: second-opinion\n- severity: low\n### X9: Ninth\n- origin: second-opinion\n- severity: low\n### X10: Tenth\n- origin: second-opinion\n- severity: low\n### X11: Eleventh\n- origin: second-opinion\n- severity: low\n### X12: Twelfth\n- origin: second-opinion\n- severity: low\n'
 run "additions, two arguments" 120 "" "stage: usage: additions <run dir>" additions "$d" x
 run "additions, no response" 121 "" "stage: cannot read: $tmp/none/second-opinion/response.md" additions "$tmp/none"
 
@@ -400,8 +415,20 @@ is "missing-positions, no line leaves the file" "$d/stages.json.tmp" '{"6": {\n 
 clean "missing-positions, refused" "$d"
 run "missing-positions, two arguments" 120 "" "stage: usage: missing-positions <run dir>" missing-positions "$d" x
 run "missing-positions, no stages.json.tmp" 121 "" "stage: cannot read: $tmp/none/stages.json.tmp" missing-positions "$tmp/none"
-rm -f "$d/tmp/missing.txt"
-run "missing-positions, no missing.txt" 121 "" "stage: cannot read: $d/tmp/missing.txt" missing-positions "$d"
+# With no tmp/missing.txt, as after a stage 6 that failed before its step 4, the file is
+# first written from ledger/mandatory.txt, or empty when that file is missing too.
+newrun
+put "$d/stages.json.tmp" '{"6": {\n  "missing_positions": [],\n  "batched": false\n}}\n'
+put "$d/ledger/mandatory.txt" 'app-F1\napp-F3\n'
+run "missing-positions, no missing.txt" 0 "" "" missing-positions "$d"
+is "missing-positions, the mandatory ids" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": ["app-F1", "app-F3"],\n  "batched": false\n}}\n'
+is "missing-positions, missing.txt from mandatory.txt" "$d/tmp/missing.txt" 'app-F1\napp-F3\n'
+clean "missing-positions, no missing.txt" "$d"
+rm -f "$d/tmp/missing.txt" "$d/ledger/mandatory.txt"
+put "$d/stages.json.tmp" '{"6": {\n  "missing_positions": ["x"],\n  "batched": false\n}}\n'
+run "missing-positions, no missing.txt and no mandatory.txt" 0 "" "" missing-positions "$d"
+is "missing-positions, no id" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": [],\n  "batched": false\n}}\n'
+is "missing-positions, missing.txt empty" "$d/tmp/missing.txt" ''
 
 # ---------------------------------------------------------------------------
 # slice-add: the sections of an id start and end only at a line outside a code fence.

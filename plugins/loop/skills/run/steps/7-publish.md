@@ -27,7 +27,9 @@ Commit the work of each slice whose closing commit is not yet on the branch, one
 - Name no model, agent type, tool, review pass or level, or a term the suite or a run coined, in the subject or the body. Type no attribution trailer of your own, and keep one the host's attribution setting gives, even where it names a model or tool: a `Co-authored-by` line that the host's instructions ask for on a commit is that setting, so add it as the host words it, and add none where the host asks for none.
 - Write each message to `<record>/commit-<k>.txt` with the file tool, `<k>` being one more than the highest number among the record's `commit-*.txt` files, and commit with `git -C "<checkout>" commit -F <record>/commit-<k>.txt`. This holds for every commit of the run, the snapshot commit and a CI repair's included. No message is typed in a command, since the shell reads it first: in a double-quoted PowerShell string a backtick is an escape and `$name` expands.
 - Stage paths by name only. Never run `git add -A` or `git add .`.
-- Before each commit run `git -C "<checkout>" diff --cached --name-only` and confirm the list is exactly the slice's paths and holds nothing under `.reimagine/`. Unstage anything else with `git -C "<checkout>" restore --staged <path>`.
+- Before each commit run `git -C "<checkout>" diff --cached --name-only` and confirm the list is exactly the commit's paths, the slice's or the fix's below, and holds nothing under `.reimagine/`. Unstage anything else with `git -C "<checkout>" restore --staged <path>`.
+
+After the slice commits, each path that `run.md` logs as edited by a Step 5 or 6 fix in the files of a slice committed before, and that `git -C "<checkout>" status --porcelain` still lists, is committed: those paths together as one commit under the rules above, logged like a slice commit. Any other path stays unstaged.
 
 With `.reimagine.json` `commit: true`, commit the snapshot after the slice commits and before the first push, as `record.md`, Commit snapshot, says. Its staged list is exactly its two paths.
 
@@ -39,12 +41,14 @@ Before each push, judge whether the push or the pull request triggers a deploy. 
 
 Before every push read the remote head with `git -C "<checkout>" ls-remote --heads <remote> refs/heads/<branch>`:
 
-- Before the first push of the run it must equal the sha Step 0.2 fetched, or be absent for a branch that is new.
+- Before the first push of the run it must equal the sha Step 0.2 fetched, or be absent for a branch Step 0.2 found absent on the remote.
 - Before a CI repair push it must equal the last sha this run pushed.
 
 A difference ends the run `blocked`, naming the branch and the two shas. Never force push, rebase, reset or amend.
 
 For a continued branch, also run Step 0.2's pull request query again before the first push. A pull request that was recorded and is missing from the open list (closed or merged), one with a different base branch, a pull request opened since Step 0, several open pull requests, or a list of 100 entries (incomplete) ends the run `blocked`.
+
+When the one open pull request of a continued branch is not this loop's own (`record.md`, steps.json, item 2), ask before the run's first push, or before the comment when the run pushes nothing, whether to post the run's comment on it, since invoking approves a comment only on a pull request this loop opened. Any answer but a clear yes is a denial, which ends the run `prepared` as the opening says.
 
 Push with `git -C "<checkout>" push -u <remote> <branch>`. When it returns, take the time (SKILL.md, The time), run `git -C "<checkout>" rev-parse HEAD`, and keep both as the last push time and the last pushed sha. Do the same after every later push.
 
@@ -56,17 +60,17 @@ Every body file is written with the file tool first, in its own call. The publis
 
 `gh pr create --title "<title>" --body-file <absolute path to the body file> --base <base>`
 
-Add `--head <branch>` on a continued branch. The title is the single ticket's title, or the plan's one-line summary when there are several inputs, at most 70 characters. A title typed in a command holds no backtick, `$` or double quote, since PowerShell reads those inside double quotes; one that would is reworded. Record the pull request in steps.json as `runs[].pr`, in the form `github:<owner>/<repo>#<n>`, from the url `gh pr create` prints, before any other call.
+Add `--head <branch>` on a continued branch. The title is the single ticket's title, or the plan's one-line summary when there are several inputs, at most 70 characters, scanned as `record.md`, Redaction, says. A title typed in a command holds no backtick, `$` or double quote, since PowerShell reads those inside double quotes; one that would is reworded. Add the pull request to this run's `runs[].prs` in steps.json, in the form `github:<owner>/<repo>#<n>`, from the url `gh pr create` prints, before any other call.
 
 A pull request opened on a continued branch lists, under "Before merging", the commits that were on the branch before the run (the Branch state list in this run's section of `inputs.md`, own and foreign) and says the branch carries them from before this change and they were reviewed with it. One made after the record's last Step 5 pass is named as not reviewed, as item 1 below says.
 
-**One open pull request on the branch.** It is this loop's own when a `runs` entry in `steps.json` names it in `pr` (`record.md`, steps.json, item 2). Read `pr-body.md`. After the push, with `<pr>` the pull request number:
+**One open pull request on the branch.** It is this loop's own when a `runs` entry in `steps.json` lists it in `prs` (`record.md`, steps.json, item 2). Read `pr-body.md`. After the push, with `<pr>` the pull request number:
 
 1. When it is this loop's own, update its body once in this run. Write the body for the whole branch from the `## Pull request body` template, covering every input of every run of the record, to the run's body file, then run `gh pr edit <pr> --body-file <absolute path>`. A commit on the branch that no run made and no slice's `commit` names is listed under "Before merging" as not the loop's, and as not reviewed when it was made after the record's last Step 5 pass, so that the `head` of Step 5's entry in `steps.json` does not hold it. This is the run's only edit of that body, except the one in 7.3, item 3, after a repair; in a multi-repository run it also carries the sibling links (`multi-repo.md`).
 2. Write the continued pull request comment from the `## Continued pull request comment` template to `<record>/comment-<n>.md`, numbered as `record.md` says, then post it: `gh pr comment <pr> --body-file <absolute path to comment-<n>.md>`. This is the run's one comment on the pull request.
-3. When it is not this loop's own, the comment is all: never edit its body.
+3. When it is not this loop's own, the comment asked for is all: never edit its body.
 
-Write no `runs[].pr` for a pull request this run did not open. Log in `run.md` the pull request, the body edit and the comment as each returns, with its file and the head it describes. A run with nothing to push and no ticket newly filed or found repeats no body edit and no comment that `run.md` logs for that head.
+Write no `runs[].prs` entry for a pull request this run did not open. Log in `run.md` the pull request, the body edit and the comment as each returns, with its file and the head it describes. A run with nothing to push and no ticket newly filed or found repeats no body edit and no comment that `run.md` logs for that head.
 
 Every `--body-file` is an absolute path.
 
@@ -76,7 +80,7 @@ Read `ci-watch.md` and carry out its items 1 to 4 for the pull request, starting
 
 **Item 5, repair.** A red result (a required check, a required workflow, a deferred check or an applicable workflow that finished and did not pass) is repaired in a cycle:
 
-1. Read the failure from the failing run's log with `gh run view <run-id> --log-failed`, in its own shell call.
+1. Read the failure from the failing run's log with `gh run view <run-id> --log-failed`, in its own shell call. A red result with no Actions run, such as a commit status or a check from another app, has no log to read: end the run `blocked`, naming the check and the URL its result links to.
 2. Fix it with a fresh implementer, given the failure output, the files of the slice that owns the failing code and that slice's current diff as a fix brief (`steps/4-build.md`, Implementer brief), after a snapshot, as Step 5.1 fixes a regression.
 3. Re-enter Step 5 for one more pass of the final reviewer over the whole diff from the merge-base, at the final reviewer's effort (`risk.md`), with its triage and fix batch (5.2 to 5.5), then run Step 6 in full once. An open item the pass adds goes through `tickets.md` as in 7.2. On a pull request this loop opened, update its body once, when 7.3 ends without a block, if a repair cycle pushed a commit that makes the body untrue of the new head or its pass filed a ticket: write it again as 7.2 does and run `gh pr edit <pr> --body-file <absolute path>`. Otherwise the report names the ticket.
 4. Commit the repair under the rules of 7.1 (its message through `commit-<k>.txt` too), judge the deploy as 7.2 says, since a repair can change what the push deploys, read the remote head as 7.2 says (it must equal the last pushed sha), push, and take the time (SKILL.md, The time) and the new sha.

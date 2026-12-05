@@ -19,7 +19,8 @@
 #   lfs <path>                a blob that starts with "version https://git-lfs.github.com/spec/v1":
 #                             written as the pointer file
 #   not-written <n>           entry number n (counted from 1) has a path with a newline or a
-#                             backslash, with an empty, "." or ".." component or a leading
+#                             backslash, with an empty, "." or ".." component, a ".git" or
+#                             "git~1" component in any letter case, or a leading
 #                             slash, is a mode 120000 blob that holds a newline (its target
 #                             would need more than one line), or, where the destination's
 #                             file system ignores case (found by one probe file in
@@ -216,7 +217,8 @@ export_tree() {
 		path = substr($0, t + 1)
 		if (n != 3 || f[1] !~ /^[0-7]+$/ || f[3] !~ /^[0-9a-f]+$/ || (length(f[3]) != 40 && length(f[3]) != 64) || (f[2] != "blob" && f[2] != "commit")) { print NR; exit 2 }
 		p = "/" path "/"
-		if (index(path, esc) || index(path, "\\") || index(p, "//") || index(p, "/./") || index(p, "/../")) { print "x " NR > plan; next }
+		lp = tolower(p)
+		if (index(path, esc) || index(path, "\\") || index(p, "//") || index(p, "/./") || index(p, "/../") || index(lp, "/.git/") || index(lp, "/git~1/")) { print "x " NR > plan; next }
 		if (f[2] == "commit") { print "s " f[3] " " path > plan; next }
 		if (fold == 1) {
 			m = split(path, c, "/")

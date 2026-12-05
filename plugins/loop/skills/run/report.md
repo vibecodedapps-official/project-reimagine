@@ -29,8 +29,8 @@ Where a caller shows only the last message of a run, the header alone must let a
 - Pull request: <link per repository | none; for a continued branch, the pull request commented on>
 - CI state: <green | not applicable (<reason>) | pending | failed | not reached>
 - Handoff: <absolute path of handoff.md | not written: <reason>>
-- Gate: </gate PR <n> | /gate this branch> (the command needs the gate plugin) | not suggested>
-- Audit: </audit:run "<absolute path of audit-manifest.json>" (the command needs the audit plugin) | /audit:run "<absolute path of audit-manifest.json>" after the gate (the command needs the audit plugin) | not suggested>
+- Gate: <`/gate the manifest "<absolute path of audit-manifest.json>"` (the command needs the gate plugin) | not suggested>
+- Audit: <`/audit:run "<absolute path of audit-manifest.json>"` (the command needs the audit plugin) | `/audit:run "<absolute path of audit-manifest.json>"` after a gate run whose verdict is `pass` or `pass-with-deferred` (the command needs the audit plugin) | not suggested>
 
 ## Attended or unattended
 
@@ -62,8 +62,8 @@ Where a caller shows only the last message of a run, the header alone must let a
 - Pull request: a link per repository, or `none`. On a continued branch, name the pull request the run commented on.
 - CI state: `green`, `not applicable (<reason>)` only as `ci-watch.md` item 4 allows it, `pending`, `failed`, or `not reached` when Step 7.3 never ran, as on a `prepared` run.
 - Handoff: the absolute path when `handoff.md` was written, else `not written: <reason>`, for example `not written: no commit from this run`.
-- Gate: when the handoff was written and the change has 500 or more changed lines (added plus deleted, from `git -C "<checkout>" diff --numstat <merge-base>...HEAD` in each repository, summed), write `/gate PR <n>` with the pull request this run opened or continued, or `/gate this branch` when no pull request exists, and add the note that the command needs the gate plugin. Otherwise write `not suggested`.
-- Audit: when the handoff was written and the work spans more than one repository or more than one ticket, write the `/audit:run` line with the absolute manifest path. When only the line count of the Gate line called for a review, write the same line followed by `after the gate`, so the audit runs on the converged pull request. Add the note that the command needs the audit plugin. Otherwise write `not suggested`.
+- Gate: when the handoff was written and the change has 500 or more changed lines (added plus deleted, from `git -C "<checkout>" diff --numstat <merge-base>...HEAD` in each repository, summed), write `/gate the manifest "<absolute path of audit-manifest.json>"` in a code span, since the gate then reviews the bundle of every repository and updates the manifest the Audit line names, and add the note that the command needs the gate plugin. Otherwise write `not suggested`.
+- Audit: when the handoff was written and the work spans more than one repository or more than one ticket, or the Gate line suggests the gate, write the `/audit:run` command with the absolute manifest path in a code span. When the Gate line suggests the gate, write the words after a gate run whose verdict is `pass` or `pass-with-deferred` after the code span, so the audit runs on the converged pull request. Add the note that the command needs the audit plugin. Otherwise write `not suggested`.
 
 ## Sections
 
@@ -121,7 +121,7 @@ For `blocked`, `stopped` and `prepared`:
 
 For `prepared`, also give the branch, the commit state, each draft ticket with the command or tool that files it (the Open items section), the instruction to add each filed ticket to the body's Follow-ups before publishing, and the exact commands in order:
 
-1. `git -C "<checkout>" add <paths>`
+1. `git -C "<checkout>" add <paths>`, with the paths of the slices that have no `commit` in `steps.json` and the fix paths of Step 7.1; left out, with the next item, when Step 7.1 committed all of them
 2. `git -C "<checkout>" commit -F <record>/commit-<k>.txt`, with the message written to that file with the file tool first (`<k>` as `record.md`, Files, says)
 3. `git -C "<checkout>" push -u <remote> <branch>`
 4. `gh pr create --title "<title>" --body-file <absolute path of the body file> --base <base>`, with `--head <branch>` on a continued branch; for a continued branch with one open pull request, `gh pr comment <pr> --body-file <absolute path>` instead, preceded by `gh pr edit <pr> --body-file <absolute path of the body file>` when this loop opened that pull request; each `gh` command runs in the checkout (change to it in the same shell call, in a form that runs nothing when the change fails, which in PowerShell is `Set-Location -LiteralPath "<checkout>" -ErrorAction Stop; <command>` and never `;` alone), and a title holds no backtick, `$` or double quote; on a non-GitHub host, in place of a `gh` command, the title, the source and the target branch, the absolute path of the body file to paste as the pull request's description, the absolute path of the `comment-<n>.md` file to post as its first comment when there is one (with several repositories, each file with the repository it goes with), and the note that the pull request opens, and its work items are linked, with that host's own tooling.

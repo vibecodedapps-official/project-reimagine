@@ -88,8 +88,8 @@ restate the finding schema or the output contract.
       correction", names by absolute path `audit-brief.md`, `common.md`,
       `audit-evidence.md`, the scope file `scope/<scope>.md`, the corrected map, the
       output file `pass2/<scope>-topup.md`, the scripts folder `<scripts>` and the scratch folder
-      `tmp/agents/pass2-<scope>-<n>/`, `<n>` counting the scope's top-ups from 1, and
-      gives the corrected lines. The `pass1/` files do not change.
+      `tmp/agents/pass2-<scope>-<n>/`, `<n>` the next free number (SKILL.md, Agent launch
+      rules, rule 3), and gives the corrected lines. The `pass1/` files do not change.
    4. A top-up failure follows the auditor ladder with scope id `<scope>-maptopup`; a
       `_test` `fail` entry with role `auditor` and that id or `any` applies. A failed
       top-up is coverage loss and makes stage 5 `failed`.
@@ -150,8 +150,10 @@ restate the finding schema or the output contract.
       `- <path> (<n> blocks not parsed)`, or `- <kind> <scope>: no file` for a record
       whose path is `-`. A well-formed finding of a failed file keeps its section with the
       state `no verdict: output failed` and no verdict credit.
-   3. Append to `tmp/ledger5.md`, after the script's output, always both sections and in
-      this order: `## Map corrections applied` (each `.r2.md` file and its lines) and
+   3. When `build5` exited nonzero, remove `tmp/ledger5.md` with
+      `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/ledger5.md"`, since the file
+      sink made it anyway, and go to sub-step 5. Otherwise append to `tmp/ledger5.md`,
+      after the script's output, always both sections and in this order: `## Map corrections applied` (each `.r2.md` file and its lines) and
       `## Map corrections not applied` (each rejected or one-round correction with its
       reason). An empty one has the body `none`. They are judged, so the script does not
       write them; `check --through 5` compares only the text before the first

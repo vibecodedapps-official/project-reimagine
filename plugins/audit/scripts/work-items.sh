@@ -211,6 +211,7 @@ def line_errors($raw; $s; $run; $cids; $cnums):
 		elif ($p.o | type) != "object" then {msgs: ["not a JSON object"], key: null}
 		else
 			$p.o as $o
+			| item_errs($o; $cids; $cnums; $s) as $ie
 			| {msgs: (
 				fstr($o; "run")
 				+ (if ($o.run | type) == "string" and $o.run != $run
@@ -220,8 +221,8 @@ def line_errors($raw; $s; $run; $cids; $cnums):
 					then ["id '\($o.id)' should be 'W\($s.k)'"] else [] end)
 				+ fstr($o; "op")
 				+ fstr($o; "target")
-				+ item_errs($o; $cids; $cnums; $s)
-				+ (if items_wellformed($o) and (item_errs($o; $cids; $cnums; $s) | length) == 0 and (($s.grounded | has("W\($s.k)")) | not)
+				+ $ie
+				+ (if items_wellformed($o) and ($ie | length) == 0 and (($s.grounded | has("W\($s.k)")) | not)
 					then ["items reach no report item or claim"] else [] end)
 				+ fstr($o; "reason")
 				+ (if ($o | has("target_url")) and ($o.target_url | type) != "string"

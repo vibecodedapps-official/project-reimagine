@@ -2,7 +2,8 @@
 // A command that holds more can make a commit no check before it reads, and one the shell builds is not the text that runs.
 // A module of outbound.mjs, which is at its budget.
 
-const EDGE = 'A-Za-z0-9_-', GIT = new RegExp(String.raw`(?<![.${EDGE}])git(?![\\/${EDGE}])`, 'i'), PUSH = new RegExp(String.raw`(?<![${EDGE}])(?<!(?<![.${EDGE}])git(?:\.exe)?\s+stash\s+)push(?![${EDGE}])`, 'i');
+export const EDGE = 'A-Za-z0-9_-';
+const GIT = new RegExp(String.raw`(?<![.${EDGE}])git(?![\\/${EDGE}])`, 'i'), PUSH = new RegExp(String.raw`(?<![${EDGE}])(?<!(?<![.${EDGE}])git(?:\.exe)?\s+stash\s+)push(?![${EDGE}])`, 'i');
 // git's own options a plain call may hold before its subcommand; -C takes the next word as its value.
 const OWN = new Set(['--no-pager', '-P', '--no-optional-locks']);
 // Outside a quoted text, a character that ends a command, starts another or has the shell build a word; a # and, for the

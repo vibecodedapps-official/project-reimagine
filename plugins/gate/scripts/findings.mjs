@@ -9,13 +9,16 @@
 // Every review output is read before a bad one fails the run, and each bad output gets its own stderr line, in argument order;
 // a usage limit reads `findings: <name>: usage limit`, and is a 429 status or a .json result of 500 characters or fewer that says so.
 // A failure to read an output does not stop the others either; the exit is 2 when any output failed that way, else 1.
-// On success it also prints a warning line on stderr for each carried or regressed entry new in the latest earlier pass with no match.
+// On success it also prints a warning line on stderr for each element of a findings array that is not a finding, which it
+// drops, naming its position and ending with its JSON text cut to 200 characters, then one for each carried or regressed entry
+// new in the latest earlier pass with no match.
 // Usage: node findings.mjs --check <pass> <findings.json>
 //   prints the same warnings for the ledger as it stands, for entries new in <pass>, writes nothing and prints nothing on stdout;
 //   exit 0, exit 1 for a ledger that is not JSON or not a ledger, exit 2 for usage or a ledger that cannot be read.
-// Everything above main() is pure: it takes text and objects.
+// Everything above main() but renameLedger is pure: it takes text and objects.
 import { readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 export const USAGE = 'usage: node findings.mjs <pass> <findings.json> <review-output>... | node findings.mjs --check <pass> <findings.json>';
@@ -30,12 +33,16 @@ class Fail extends Error {
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// Lowercase; drop backticks and quotes; every run outside [a-z0-9] becomes one space; trim; cut at 120 with no trim after.
+// NFC, lowercase; drop backticks and quotes; each run of <, > and =, with a ! that directly precedes an =, is a token with
+// one space on each side; every other run of characters but letters, marks and digits becomes one space; trim; cut at
+// 120 with no trim after.
 export const normalize = (summary) =>
   summary
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[`'"\u2018\u2019\u201c\u201d]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/((?:!(?==))?[<>=]+)|(?:[^\p{L}\p{M}\p{N}<>=!]|!(?!=))+/gu, (m, op) => (op ? ` ${op} ` : ' '))
+    .replace(/ {2,}/g, ' ')
     .trim()
     .slice(0, 120);
 
@@ -44,31 +51,46 @@ const repoPath = (file) => file.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
 
 export const identity = (file, summary) => `${repoPath(file)}|${normalize(summary)}`;
 
-// The host's finding shape makes the line optional, so a finding without one is read with a null line.
-const isFinding = (f) => isObject(f) && typeof f.file === 'string' && typeof f.summary === 'string' && f.failure_scenario !== undefined;
+// The host's finding shape makes the line optional, so a finding without one is read with a null line, and a missing
+// failure_scenario is read as null.
+const isFinding = (f) => isObject(f) && typeof f.file === 'string' && typeof f.summary === 'string';
 
-// Takes the first fenced json block whose content is an array of findings (an empty one counts); the fence may be
-// indented and its info string in any case.
-// Returns { findings, before, after } with the trimmed text on each side of the fence lines, or null.
+// Takes the last fenced json block whose content is an array that is empty or holds a finding, and drops its other
+// elements; the fence may be indented and its info string in any case, and an unclosed fence ends the scan.
+// Returns { findings, dropped, emptyAfter, differ, before, after }, dropped being the 1-based position and JSON text of each dropped element,
+// emptyAfter whether the array read is empty after an earlier one that held a finding, differ whether two arrays that
+// held findings held different ones, with the trimmed text on each side of the fence lines, or null.
 export function parse(result) {
   const lines = result.split('\n');
+  let found = null;
+  let sawFinding = false;
+  let differ = false;
+  let prior = null;
   for (let i = 0; i < lines.length; i++) {
     if (!/^\s*```json/i.test(lines[i])) continue;
     let j = i + 1;
     while (j < lines.length && lines[j].trim() !== FENCE) j++;
-    if (j === lines.length) return null;
+    if (j === lines.length) break;
     let value;
     try {
       value = JSON.parse(lines.slice(i + 1, j).join('\n'));
     } catch {
       value = null;
     }
-    if (Array.isArray(value) && value.every(isFinding)) {
-      return { findings: value, before: lines.slice(0, i).join('\n').trim(), after: lines.slice(j + 1).join('\n').trim() };
+    if (Array.isArray(value) && (value.length === 0 || value.some(isFinding))) {
+      const dropped = value.flatMap((f, k) => (isFinding(f) ? [] : [{ position: k + 1, text: JSON.stringify(f).slice(0, 200) }]));
+      found = { findings: value.filter(isFinding), dropped, emptyAfter: value.length === 0 && sawFinding, before: lines.slice(0, i).join('\n').trim(), after: lines.slice(j + 1).join('\n').trim() };
+    }
+    if (Array.isArray(value) && value.some(isFinding)) {
+      const held = value.filter(isFinding);
+      if (prior !== null && !isDeepStrictEqual(prior, held)) differ = true;
+      prior = held;
+      sawFinding = true;
     }
     i = j;
   }
-  return null;
+  if (found) found.differ = differ;
+  return found;
 }
 
 const passKeys = (entry) =>
@@ -237,8 +259,11 @@ function readReview(path) {
   if (!parsed && limited) throw new Fail(1, `findings: ${name}: usage limit`);
   if (isError) throw new Fail(1, `findings: ${name}: is_error is true`);
   if (!parsed) throw new Fail(1, `findings: ${name}: no fenced json array of findings`);
+  if (parsed.emptyAfter) throw new Fail(1, `findings: ${name}: an empty array follows one that holds findings`);
+  if (parsed.differ) throw new Fail(1, `findings: ${name}: two arrays hold different findings`);
   const notes = { before: parsed.before, after: parsed.after, text: [parsed.before, parsed.after].filter(Boolean).join('\n\n') };
-  return { name, review: { output: name, ...meta, notes }, findings: parsed.findings };
+  const warnings = parsed.dropped.map((d) => `findings: warning: ${name}: element ${d.position} is not a finding and is dropped: ${d.text}`);
+  return { name, review: { output: name, ...meta, notes }, findings: parsed.findings, warnings };
 }
 
 // A pass number of 1 or more, else a usage failure.
@@ -262,6 +287,7 @@ function ingest(argv) {
   const reviews = [];
   const found = new Map();
   const bad = [];
+  const warned = [];
   for (const path of argv.slice(2)) {
     let got;
     try {
@@ -273,11 +299,20 @@ function ingest(argv) {
     }
     const { name, review, findings } = got;
     reviews.push(review);
+    warned.push(...got.warnings);
     for (const f of findings) {
       const id = identity(f.file, f.summary);
       const seen = found.get(id);
-      if (!seen) found.set(id, { id, file: repoPath(f.file), line: f.line ?? null, summary: f.summary, failure_scenario: f.failure_scenario, outputs: [name] });
-      else if (!seen.outputs.includes(name)) seen.outputs.push(name);
+      const line = f.line ?? null;
+      const scenario = f.failure_scenario ?? null;
+      if (!seen) {
+        found.set(id, { id, file: repoPath(f.file), line, summary: f.summary, failure_scenario: scenario, outputs: [name], also: [] });
+        continue;
+      }
+      if (!seen.outputs.includes(name)) seen.outputs.push(name);
+      // Another finding under the same identity keeps its location unless one already given matches it.
+      const same = (l) => l.line === line && JSON.stringify(l.failure_scenario) === JSON.stringify(scenario);
+      if (!same(seen) && !seen.also.some(same)) seen.also.push({ output: name, line, failure_scenario: scenario });
     }
   }
 
@@ -293,7 +328,7 @@ function ingest(argv) {
     else if (prior !== null && prior !== undefined) entry.state = prior;
   }
 
-  const warnings = unmatched(ledger, highestPass(ledger));
+  const warnings = [...warned, ...unmatched(ledger, highestPass(ledger))];
 
   const findings = [];
   for (const f of found.values()) {
@@ -305,7 +340,8 @@ function ingest(argv) {
       entry.passes[n] = reseen(entry, n, f.line);
     }
     const { bucket, reason } = entry.passes[n];
-    findings.push({ id: f.id, file: f.file, line: f.line, summary: f.summary, failure_scenario: f.failure_scenario, outputs: f.outputs, state: entry.state, bucket, reason });
+    const also = f.also.length > 0 ? { also: f.also } : {};
+    findings.push({ id: f.id, file: f.file, line: f.line, summary: f.summary, failure_scenario: f.failure_scenario, outputs: f.outputs, ...also, state: entry.state, bucket, reason });
   }
   for (const finding of findings) {
     if (finding.state === 'new') finding.candidates = candidatesFor(ledger, n, finding.file, finding.line, finding.summary);
@@ -320,6 +356,19 @@ function check(argv) {
   return unmatched(parseLedger(read(argv[2]), argv[2]), n);
 }
 
+// Renames the written ledger into place. Windows refuses a rename for a moment while another process, such as a virus
+// scanner, holds the file open, so a refusal is tried again up to `tries` times in all, `waitMs` apart.
+export function renameLedger(from, to, rename = renameSync, waitMs = 100, tries = 5) {
+  for (let k = 1; ; k++) {
+    try {
+      return rename(from, to);
+    } catch (e) {
+      if (k >= tries || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
+  }
+}
+
 function main(argv) {
   try {
     if (argv[0] === '--check') {
@@ -330,7 +379,7 @@ function main(argv) {
     const tmp = ledgerPath + '.tmp';
     try {
       writeFileSync(tmp, ledger);
-      renameSync(tmp, ledgerPath);
+      renameLedger(tmp, ledgerPath);
     } catch {
       rmSync(tmp, { force: true });
       throw new Fail(2, `findings: cannot write ${ledgerPath}`);

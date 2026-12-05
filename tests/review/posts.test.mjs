@@ -171,6 +171,13 @@ describe('compare', () => {
     ]), 0, ['differs 01-a.md 40']);
   });
 
+  test('R377: a comment exactly equal to the draft beside the posted one, which holds other text, leaves it differs', () => {
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Close the handle', '40') }, [
+      { id: 'T1', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '30', body: 'Close the handle' }] },
+      { id: 'T2', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '40', body: 'Edited to say something else' }] },
+    ]), 0, ['differs 01-a.md 40']);
+  });
+
   test('R379: a comment equal to the draft through a marker beside the posted one, which is exactly the draft, leaves it posted', () => {
     expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Set token: abc here', '40') }, [
       { id: 'T1', path: 'src/a.js', line: 5, status: 'open', comments: [{ id: '41', body: 'Set token: <redacted: token> here' }] },
@@ -465,6 +472,19 @@ describe('leak', () => {
   test('refuses a draft it cannot read', () => {
     const missing = join(caseDir(), 'none.md');
     expect(run('leak', '--user', 'alice', missing), 1, [`posts: cannot read the draft ${missing}`]);
+  });
+
+  test('R379: refuses a draft that holds a NUL, as UTF-16 text does, with a byte order mark or without', () => {
+    const dir = caseDir();
+    const text = summary('See C:/Users/alice/x.js and ask alice');
+    const marked = join(dir, '01-a.md');
+    const bare = join(dir, '02-b.md');
+    writeFileSync(marked, Buffer.from(`\uFEFF${text}`, 'utf16le'));
+    writeFileSync(bare, Buffer.from(text, 'utf16le'));
+    expect(run('leak', '--home', 'C:/Users/alice', '--user', 'alice', marked, bare), 1, [
+      `posts: cannot read the draft ${marked}: it holds a NUL, so it is not UTF-8`,
+      `posts: cannot read the draft ${bare}: it holds a NUL, so it is not UTF-8`,
+    ]);
   });
 
   test('names every draft it cannot read, and prints nothing of the others', () => {

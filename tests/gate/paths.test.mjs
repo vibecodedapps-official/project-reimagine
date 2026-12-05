@@ -95,8 +95,23 @@ test("the stand-in's diff, as the step shows it, reads a group's paths as names 
   // Read as patterns, the group's paths select a file of the other group as well.
   assert.deepEqual(git('diff', '--name-only', RANGE, '--', 'l[i]b/x.js', 'm.md'), ['l[i]b/x.js', 'lib/x.js', 'm.md']);
   const section = /^## The stand-in\n([^]*?)^## /m.exec(PASS);
-  const shown = section && /`git ([^`]*diff <merge-base>\.\.\.HEAD)`/.exec(section[1]);
+  const shown = section && /`git ([^`]*diff [^`]*<merge-base>\.\.\.HEAD)`/.exec(section[1]);
   assert.ok(shown, 'the stand-in section shows its git diff');
   const args = shown[1].split(' ').map((word) => (word === '<merge-base>...HEAD' ? RANGE : word));
   assert.deepEqual(git(...args, '--name-only', '--', 'l[i]b/x.js', 'm.md'), ['l[i]b/x.js', 'm.md']);
+});
+
+test("the groups a folder's own files are cut into select those files and no others", (t) => {
+  const names = Array.from({ length: 100 }, (_, i) => `r${String(i).padStart(3, '0')}${'x'.repeat(95)}`);
+  const git = repo(t, { 'big/a.js': text(1) }, { 'big/a.js': text(2001), ...Object.fromEntries(names.map((n) => [n, text(1)])) });
+  const out = split(git, '1500');
+  assert.deepEqual(out.groups.map((g) => [g.slug, g.files]), [['big', 1], ['root', 80], ['root-2', 20]]);
+  const selected = out.groups.map((g) => git('diff', '--name-only', '--no-renames', RANGE, '--', ...g.paths));
+  assert.deepEqual(selected.map((files) => files.length), [1, 80, 20]);
+  assert.deepEqual(selected[0], ['big/a.js']);
+  const edge = (files) => [files[0].slice(0, 4), files[files.length - 1].slice(0, 4)];
+  assert.deepEqual([edge(selected[1]), edge(selected[2])], [['r000', 'r079'], ['r080', 'r099']]);
+  const all = selected.flat();
+  assert.equal(new Set(all).size, 101);
+  assert.deepEqual(all.sort(), git('diff', '--name-only', '--no-renames', RANGE).sort());
 });

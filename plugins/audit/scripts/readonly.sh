@@ -85,9 +85,10 @@
 # of a blocked line.
 #
 # Exit status, the first that holds:
-#   2  a collection or comparison step failed, or the arguments are wrong (one line on
-#      stderr; nothing is printed on stdout), except the optional `touched` walk,
-#      whose `find` errors are printed and ignored
+#   4  the arguments are wrong (the usage on stderr; nothing is printed on stdout)
+#   2  a collection or comparison step failed (one line on stderr; nothing is printed
+#      on stdout), except the optional `touched` walk, whose `find` errors are printed
+#      and ignored
 #   1  a `blocked` line was printed
 #   3  only `remote-ref`, `local-branch` or `ignored` lines were printed
 #   0  otherwise (`touched` lines may be printed)
@@ -127,7 +128,7 @@ die() {
 usage() {
 	echo "usage: readonly.sh snapshot <repo> <run dir> <out prefix>" >&2
 	echo "       readonly.sh check <repo> <run dir> <baseline prefix> <ignored base prefix> <out prefix>" >&2
-	exit 2
+	exit 4
 }
 
 # normprefix <prefix>: print the prefix as an absolute path whose directory part is
@@ -165,12 +166,19 @@ collect() {
 		cdir=$top/$1
 		cpre=$1/
 	fi
-	# A git read of an object a partial clone lacks would fetch it. The read names no
-	# file, so it covers every configuration source.
-	if git -C "$cdir" config --get-regexp '^(remote\..*\.promisor|extensions\.partialclone)$' \
-		> /dev/null 2>&1 < /dev/null; then
-		die "partial clones are not supported${cpre:+: $1}"
-	fi
+	# A git read of an object a partial clone lacks would fetch it. The reads name no
+	# file, so they cover every configuration source. A promisor remote counts when its
+	# value is true, or when git cannot read the value as a boolean; a remote with a
+	# partial clone filter counts whatever its promisor value.
+	pc=
+	git -C "$cdir" config --get-regexp '^(extensions\.partialclone|remote\..*\.partialclonefilter)$' > /dev/null 2>&1 < /dev/null && pc=1
+	pv=$(git -C "$cdir" config --type=bool --get-regexp '^remote\..*\.promisor$' 2> /dev/null < /dev/null)
+	case $? in
+	0) printf '%s\n' "$pv" | grep -q ' true$' && pc=1 ;;
+	1) ;;
+	*) pc=1 ;;
+	esac
+	[ -z "$pc" ] || die "partial clones are not supported${cpre:+: $1}"
 	# --ignore-submodules=none so a configured `ignore` cannot hide a submodule's changes.
 	git -c core.quotePath=false -c core.fsmonitor=false -C "$cdir" status --porcelain=v2 --branch \
 		--untracked-files=all --ignore-submodules=none > "$tmp/st.one" < /dev/null ||

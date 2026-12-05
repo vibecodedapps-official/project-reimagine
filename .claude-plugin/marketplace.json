@@ -2,7 +2,7 @@
   "name": "project-reimagine",
   "owner": { "name": "vibecodedapps.net" },
   "metadata": {
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "The port of reimagine-engine's plugins to the Copilot harness. So far: a review of pull requests someone else wrote, the house rules with an outbound check, a gate that runs review passes over your own pull request and fixes what they find, a loop that plans, builds, reviews and publishes a bundle of tickets as one pull request per repository, and an audit that challenges a finished bundle of pull requests against its tickets and stops at a report."
   },
   "plugins": [
@@ -10,31 +10,31 @@
       "name": "review",
       "source": "./plugins/review",
       "description": "The port of reimagine-engine's review plugin to the Copilot harness: review a pull request someone else wrote and end in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
       "name": "rules",
       "source": "./plugins/rules",
       "description": "House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, written by the rules skill and kept current, with the reply style as an option; the outbound check, a hook that denies a commit, a push or a forge post whose text holds a string you listed, and a call of a tool the host names mcp__... whose input holds one; a notice at session start when the block is older than the plugin's; and the skills draft, handoff-prompt and refactor.",
-      "version": "0.2.1"
+      "version": "0.2.2"
     },
     {
       "name": "gate",
       "source": "./plugins/gate",
       "description": "The port of reimagine-engine's gate plugin to the Copilot harness: run review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "loop",
       "source": "./plugins/loop",
       "description": "The port of reimagine-engine's loop plugin to the Copilot harness: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     },
     {
       "name": "audit",
       "source": "./plugins/audit",
       "description": "The port of reimagine-engine's audit plugin to the Copilot harness: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.",
-      "version": "0.1.1"
+      "version": "0.1.2"
     }
   ]
 }

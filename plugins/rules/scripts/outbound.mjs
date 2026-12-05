@@ -8,19 +8,18 @@ import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { pushing, sends } from './chain.mjs';
+import { EDGE, pushing, sends } from './chain.mjs';
 import { configDir } from './rules.mjs';
 
-export const LIST_FILE = 'rules-outbound.txt';
+const LIST_FILE = 'rules-outbound.txt';
 export const listPath = (env, home) => join(configDir(env, home), LIST_FILE);
 
-const EDGE = 'A-Za-z0-9_-';
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const word = (w, edge = EDGE) => new RegExp(`(?<![${edge}])${w}(?![${edge}])`, 'i');
 const has = (text, w) => word(w).test(text);
 
 // A list saved as UTF-16, as a redirect in Windows PowerShell saves it, is read as such.
-export function decode(buf) {
+function decode(buf) {
   if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le');
   if (buf[0] === 0xfe && buf[1] === 0xff) return Buffer.from(buf.subarray(0, buf.length & ~1)).swap16().toString('utf16le');
   return buf.toString('utf8');
@@ -46,7 +45,7 @@ export function parseList(text) {
 
 // The first listed string a text holds, case ignored, as a whole word, once the allowed phrases are taken out; else null.
 // The text is searched as typed and again with each typed escape such as `n or \n read as a break.
-export function finder(list) {
+function finder(list) {
   const res = list.strings.map((s) => ({ s, re: word(escape(s), 'A-Za-z0-9_') }));
   const allow = list.allow.length ? new RegExp([...list.allow].sort((a, b) => b.length - a.length).map(escape).join('|'), 'gi') : null;
   return (text) => {
@@ -56,23 +55,23 @@ export function finder(list) {
 }
 
 const VALUE = String.raw`((?:"[^"]*"|'[^']*'|[^\s"';|&)])+)`;
-const unquote = (v) => v.replace(/"([^"]*)"|'([^']*)'/g, (_, a, b) => a ?? b);
+const unquote = (v, ps = false) => v.replace(ps ? /"([^"]*)"|'((?:[^']|'')*)'/g : /"([^"]*)"|'([^']*)'/g, (_, a, b) => a ?? (ps ? b.replaceAll("''", "'") : b));
 const all = (command, source, flags = 'dg') => [...command.matchAll(new RegExp(source, flags))];
 const fileOption = (name, value) => /file/i.test(name.replace(/profile/gi, '')) && !/names?$/i.test(name) && !/^(?:out|output|log)[-_]?file/i.test(name)
   && !(/^file$/i.test(name) && /\.ps1$/i.test(value));
 
-// The files a command names: after a message or body option, after any option whose name holds file when own is true, as @<file>, after cat, Get-Content, gc, type or a .NET ReadAllText, ReadAllLines or ReadLines call, and after a < redirect. loud: its loss warns.
-export function namedFiles(command, own = false) {
+// The files a command names: after a message or body option, after any option whose name holds file when own is true, as @<file>, after cat, Get-Content, gc, type or a .NET ReadAllText, ReadAllLines or ReadLines call, and after a < redirect. loud: its loss warns. With ps a doubled quote in a single-quoted path is also read as one, as PowerShell reads it, that path staying in the searched command.
+function namedFiles(command, own = false, ps = false) {
   const out = [];
-  const add = (m, loud, mention = false, g = 1) => { const v = unquote(m[g]); if (v && v !== '-') out.push({ file: v, loud, mention, span: m.indices[g] }); };
-  // A value with = is a file after the four long options; after -F it may be a field, so it is read where a file of that name is there, with no warning, and stays in the searched command. -F counts after one to three lower-case letters too, as -qF.
+  const add = (m, loud, mention = false, g = 1) => { const v = unquote(m[g]), p = ps && unquote(m[g], true), twice = p && p !== v; if (v && v !== '-') out.push({ file: v, loud: loud && !twice, mention, span: m.indices[g] }); if (twice) out.push({ file: p, loud, mention: true, span: m.indices[g] }); };
+  // A value with = is a file after the four long options; after -F it may be a field, so it is read where a file of that name is there, with no warning, and stays in the searched command. -F counts after one to three lower-case letters too, as -qF, where git takes an = after it as part of the file's name.
   for (const m of all(command, String.raw`(?<=^|\s)(-F|--file|--body-file|--notes-file|--input)(?:=|\s+)${VALUE}`)) { const eq = unquote(m[2]).includes('='); add(m, m[1] !== '-F' || !eq, eq, 2); }
-  for (const [i, source] of [String.raw`(?<=^|\s)-F(?=[^\s=-])${VALUE}`, String.raw`(?<=^|\s)-[a-z]{1,3}F(?:\s+|(?=[^\s=-]))${VALUE}`].entries()) for (const m of all(command, source)) add(m, false, i > 0 || unquote(m[1]).includes('=')); // two searches, so a cluster that ends a quoted text takes no -F<file> after it from the first; the word after a cluster may be text joined to -m, so it stays in the searched command
+  for (const [i, source] of [String.raw`(?<=^|\s)-F(?=[^\s=-])${VALUE}`, String.raw`(?<=^|\s)-[a-z]{1,3}F(?:\s+|(?=[^\s-]))${VALUE}`].entries()) for (const m of all(command, source)) add(m, false, i > 0 || unquote(m[1]).includes('=')); // two searches, so a cluster that ends a quoted text takes no -F<file> after it from the first; the word after a cluster may be text joined to -m, so it stays in the searched command
   // A posting script's own option, as --file-path or -DescriptionFile:<file>, read only where the command holds a post: phrase.
   if (own) for (const m of all(command, String.raw`(?<=^|\s)--?([A-Za-z][\w-]*)(?:=|:\s*|\s+)(?!-)${VALUE}`)) if (!/^--(?:file|body-file|notes-file)(?:=|\s)/.test(m[0]) && fileOption(m[1], unquote(m[2]))) add(m, false, false, 2);
   // An @<file> may be the text itself, a mention or a raw field, so its path is never left out of the search. Options before a path are passed over, one with its value included: cat -- x, Get-Content -Encoding utf8 x.
   for (const m of all(command, String.raw`(?<=^|[\s=])@([^\s"'@{(;|&)]+)`)) add(m, false, true);
-  for (const [i, source] of [String.raw`(?<![${EDGE}])(?:cat|Get-Content|gc|type)\s+(?:(?:--|-\w+(?:\s+(?!-)[^\s"';|&)]+)?)\s+)*(?!-)${VALUE}`, String.raw`\[(?:System\.)?IO\.File\]::Read(?:AllText|AllLines|Lines)\(\s*("[^"]*"|'[^']*'|[^\s"',;|&)]+)`].entries()) for (const m of all(command, source, 'dgi')) add(m, false, i > 0); // a .NET call may stand as text, so its path stays in the searched command
+  for (const [i, source] of [String.raw`(?<![${EDGE}])(?:cat|Get-Content|gc|type)\s+(?:(?:--|-\w+(?:\s+(?!-)[^\s"';|&)]+)?)\s+)*(?!-)${VALUE}`, String.raw`\[(?:System\.)?IO\.File\]::Read(?:AllText|AllLines|Lines)\(\s*("[^"]*"|'(?:[^']|'')*'|[^\s"',;|&)]+)`].entries()) for (const m of all(command, source, 'dgi')) add(m, false, i > 0); // a .NET call may stand as text, so its path stays in the searched command
   for (const m of all(command, String.raw`(?<![<\w])<(?!<)\s*${VALUE}`)) add(m, false);
   return out;
 }
@@ -108,7 +107,7 @@ const or = (call, other) => { try { return call(); } catch (e) { if (e instanceo
 
 // The texts of the commits a push from dir could send: those HEAD, a local branch or a tag the push names reaches and no remote-tracking ref holds; with diff, their added lines and file names too, lost where the diff could not be read.
 // sent holds the words of the push, the whole command where it is no plain call, and gives the tag patterns and, for a plain call, the source of each refspec that names a commit by a ref, an id or a pattern as one more tip; with every, or past 64 words or 4,000 characters of them, every tag is read, and past those or with --mirror every ref. A merge is read as a combined diff, and a diff git gives as binary is lost. One git call; a call with no time left, or that could not be started, throws Late.
-export function leaving(dir, command, diff, left, sent = null, every = false) {
+function leaving(dir, command, diff, left, sent = null, every = false) {
   const del = (t) => t === '--delete' || /^-[46fquv]*d[46fquv]*$/.test(t);
   const part = (pick) => (sent ?? '').split('\n').flatMap((line) => { const words = line.split(/[\s"'`,]+/); return words.some(del) ? [] : pick(words); }); // the words of each line that deletes nothing
   const names = [...new Set(part((ws) => ws.filter((t) => !/^\+?:/.test(t)).flatMap((t) => t.replace(/^\+/, '').split(':'))))].filter((t) => t && t.length < 256 && !t.startsWith('-') && !/[\0-\x1f\x7f]/.test(t));
@@ -230,8 +229,8 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
   }
   const texts = [], notes = [], kept = dirs.map((d) => d.span).filter(typed);
   if (posts) {
-    const seen = new Set();
-    for (const { file, loud, mention, span } of namedFiles(command, own)) {
+    const seen = new Set(), got = new Set(), lost = [];
+    for (const { file, loud, mention, span } of namedFiles(command, own, tool === 'PowerShell')) {
       let read = false;
       for (const full of new Set([cwd, ...dirs.map((d) => d.dir)].map((base) => local(file, base)))) {
         let both;
@@ -240,9 +239,11 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
         if (!seen.has(full)) for (const text of both) texts.push({ where: `the file ${full}`, text });
         seen.add(full);
       }
+      if (read) got.add(span);
       if (read && !mention && typed(span)) kept.push(span);
-      if (!read && loud) notes.push(local(file));
+      if (!read && loud) lost.push({ file, span });
     }
+    for (const { file, span } of lost) if (!got.has(span)) notes.push(local(file)); // two readings of one span warn only when neither was read
     // The script node runs and a path given to a git -c key stay on the machine too, where they exist.
     const there = (v) => [cwd, ...dirs.map((d) => d.dir)].some((base) => { try { return !!statSync(local(v, base)); } catch { return false; } });
     for (const m of all(command, String.raw`(?:(?<![${EDGE}])node(?:\.exe)?\s+|(?<=(?<![${EDGE}])git(?:\.exe)?\s+(?:-[Cc]\s+\S+\s+)*)-c\s+[\w.-]+=)${VALUE}`, 'dgi')) if (/[\\/]/.test(m[1]) && typed(m.indices[1]) && there(unquote(m[1]))) kept.push(m.indices[1]);

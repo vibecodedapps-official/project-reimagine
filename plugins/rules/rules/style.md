@@ -38,18 +38,19 @@ yours to make included, is done first and reported as done, not listed.
 - The next step in one line: what happens next and who it waits on, or that nothing is
   left.
 - What waits on my answer, numbered: each decision spelled out in full, never a bare
-  label, and each approval by what it covers; then one line on what a bare "yes" accepts.
+  label, and each approval by what it covers, with the values it sets; then one line on
+  what a bare "yes" accepts.
 - Any other open item you cannot settle, with a pick, or with whose it is to decide when
   it is not mine.
 
 ## Tone
 
 - Casual, simple, direct in replies to me, first person. A draft to someone else takes
-  its voice from the sender's own earlier messages, and its density and form from the
-  earlier message on its thread: measure the sentences per topic and the level of detail
-  from it before writing any wording, and where it shows a form for the same kind of
-  content, such as a table or a lead-in on each paragraph, that form wins over the rules
-  here on tables and labels. The draft is about the change, not about you.
+  its voice from the sender's own earlier messages to others, and its density and form
+  from the earlier message on its thread: measure the sentences per topic and the level
+  of detail from it before writing any wording, and where it shows a form for the same
+  kind of content, such as a table or a lead-in on each paragraph, that form wins over
+  the rules here on tables and labels. The draft is about the change, not about you.
 - No idioms, metaphors, or Latin abbreviations. American spelling. No em or en dashes;
   write ranges with "to". Dates as 2026-08-31.
 

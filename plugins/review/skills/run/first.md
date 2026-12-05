@@ -4,7 +4,7 @@
 
 ## The change
 
-With the merge-base the workspace's setup found, write `<round>/change.patch` from `git <c> diff --no-ext-diff --no-textconv <merge-base> <head sha>`, so no driver a head's attributes name runs. Save the title and body the resolve read or the export gave as `<round>/description.md`. For a pair, each target has its own patch, description and reading.
+With the merge-base the workspace's setup found, write `<round>/change.patch`, as `SKILL.md`, Record and workspace, says a file is written, from `git <c> diff --no-ext-diff --no-textconv <merge-base> <head sha>`, so no driver a head's attributes name runs. Save the title and body the resolve read or the export gave as `<round>/description.md`. For a pair, each target has its own patch, description and reading.
 
 ## The first reading
 

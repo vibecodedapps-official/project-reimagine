@@ -23,7 +23,7 @@ const plan = (text, more = {}) => planTarget({ text, version: '9.9.9', texts: TE
 // The current block for core on LF, as this file's fake texts render it.
 const CORE_LF = `${begin('core', 'blank', 'cb477dddc15de845', '9.9.9')}\nC1\nC2\n${END}\n`;
 // The digest of the shipped body for options core, as the script printed it.
-const SHIPPED_CORE_DIGEST = '2c0f87278c2391fd';
+const SHIPPED_CORE_DIGEST = '753b326454f0318e';
 
 // The shipped version, read from the manifest here so a release moves no literal in this file.
 const SHIPPED_VERSION = JSON.parse(readFileSync(new URL('../../plugins/rules/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
@@ -42,8 +42,8 @@ test('R25: the block version is the version in the manifest of the plugin root',
 
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
-  assert.equal(plan(null, { texts, options: ['core'] }).digest, '2c0f87278c2391fd');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '7d46d03a1ac1e147');
+  assert.equal(plan(null, { texts, options: ['core'] }).digest, '753b326454f0318e');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '4a77b823f592abdc');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
@@ -152,6 +152,26 @@ test('R32: a decline recorded for the text matches a CRLF file, and the digest r
 test('R26: a version change alone, with the same rules, is current', () => {
   assert.equal(plan(`${begin('core', 'none', 'cb477dddc15de845', '0.0.1')}\nC1\nC2\n${END}\n`).state, 'current');
 });
+
+test('R26: a block a newer version wrote with other rules is newer and plans no change; an older one is stale', () => {
+  const old = (version) => `mine\n\n${begin('core', 'blank', 'be1ba97540b68c56', version)}\nC1\nOLD\n${END}\n`;
+  assert.deepEqual(plan(old('9.10.0')), { state: 'newer', after: null, options: ['core'],
+    note: 'version 9.10.0 of this plugin wrote the block, newer than 9.9.9; update the plugin to change it' });
+  assert.equal(plan(old('9.10.0'), { options: ['core', 'style'] }).state, 'newer');
+  assert.equal(plan(old('9.9.10')).state, 'newer');
+  assert.equal(plan(old('9.9.8')).state, 'stale');
+  assert.equal(plan(old('9.9.9-beta')).state, 'stale');
+  assert.equal(plan(`${begin('core', 'none', 'cb477dddc15de845', '10.0.0')}\nC1\nC2\n${END}\n`).state, 'current');
+});
+
+test('R26: status and plan report a block a newer version wrote, and plan saves nothing', sandbox((s) => {
+  put(s.target, `mine\n\n${begin('core', 'blank', '6d3e610aaf815551', '99.0.0')}\nold rules\n${END}\n`);
+  assert.deepEqual(s.run('status'), [`state: newer ${s.target} options=core`, 'options recorded: yes']);
+  const shown = s.run('plan').slice(1);
+  assert.match(shown[0], /^state: newer; version 99\.0\.0 of this plugin wrote the block, newer than \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?; update the plugin to change it$/);
+  assert.deepEqual(shown.slice(1), ['options: core', 'change: none']);
+  assert.deepEqual(s.planFile(), {});
+}));
 
 test('R26, R23: a stale block in the middle is replaced in place, and the text below the end marker is kept', () => {
   const p = plan(`top\n\n${begin('core', 'blank', 'be1ba97540b68c56')}\nC1\nOLD\n${END}\nbelow\n`);
@@ -290,7 +310,15 @@ function sandbox(fn) {
     };
     s.place(join(root, 'copilot'));
     mkdirSync(s.home);
-    s.run = (verb, rest = [], { now = AT } = {}) => main([verb, ...rest], { env: s.env, now, home: s.home });
+    // One session: it takes the id from the plan: line of its last plan and gives it to apply and decline, as the skill does.
+    s.run = (verb, rest = [], { now = AT } = {}) => {
+      const given = ['apply', 'decline'].includes(verb) && !rest.length ? [s.planId ?? '000000000000'] : rest;
+      const out = main([verb, ...given], { env: s.env, now, home: s.home });
+      if (verb !== 'plan' && verb !== 'remove') return out;
+      const i = out.findIndex((l) => l.startsWith('plan: '));
+      s.planId = i < 0 ? undefined : out[i].slice(6);
+      return out.filter((_, k) => k !== i);
+    };
     // The script as a process, with the sandbox as its config and home.
     s.procEnv = () => ({ ...process.env, ...s.env, HOME: s.home, USERPROFILE: s.home });
     s.spawn = (verb, rest = []) => spawnSync(process.execPath, [SCRIPT, verb, ...rest], { env: s.procEnv(), encoding: 'utf8' });
@@ -341,12 +369,16 @@ test('R36: options refuse leftover arguments and empty list items', sandbox((s) 
 }));
 
 test('R37: an argument a verb does not take is refused, and nothing is written', sandbox((s) => {
-  for (const verb of ['status', 'plan', 'remove', 'apply', 'decline']) {
+  for (const verb of ['status', 'plan', 'remove']) {
     assert.throws(() => s.run(verb, [s.data]), { message: `unexpected argument "${s.data}"` }, verb);
+  }
+  for (const verb of ['apply', 'decline']) {
+    assert.throws(() => s.run(verb, [s.data]), { message: `${verb} takes the id on the plan: line that plan printed` }, verb);
+    assert.throws(() => s.run(verb, ['--options', 'core']), { message: `${verb} takes the id on the plan: line that plan printed` }, verb);
   }
   assert.throws(() => s.run('plan', [s.data, '--options', 'core']), { message: `unexpected argument "${s.data}"` });
   assert.throws(() => s.run('plan', ['--adopt', 'x']), { message: 'unexpected argument "x"' });
-  for (const verb of ['status', 'remove', 'apply', 'decline']) {
+  for (const verb of ['status', 'remove']) {
     assert.throws(() => s.run(verb, ['--options', 'core']), { message: 'unexpected argument "--options"' }, verb);
   }
   const r = s.spawn('plan', [s.data, '--options', 'core']);
@@ -459,6 +491,39 @@ test('R27: a file created after the plan, where none was, is a change too', sand
   assert.equal(bytes(s.target), 'new\n');
 }));
 
+test('R27, R32: apply and decline take the id plan printed, and a plan saved after it, or before plans had an id, is refused', sandbox((s) => {
+  put(s.target, 'mine\n');
+  const raw = (verb, ...rest) => main([verb, ...rest], { env: s.env, now: AT, home: s.home });
+  const idOf = (out) => out[out.indexOf('change: ready') - 1].match(/^plan: ([0-9a-f]{12})$/)[1];
+  const first = idOf(raw('plan', '--options', 'core,style'));
+  const second = idOf(raw('plan', '--options', 'core'));
+  assert.notEqual(first, second);
+  const other = 'the saved plan is not the one this session was shown, so nothing was written; run /rules again';
+  for (const verb of ['apply', 'decline']) {
+    assert.throws(() => raw(verb, first), { message: other });
+    assert.throws(() => raw(verb), { message: `${verb} takes the id on the plan: line that plan printed` });
+    assert.throws(() => raw(verb, second, second), { message: `${verb} takes the id on the plan: line that plan printed` });
+  }
+  assert.equal(bytes(s.target), 'mine\n');
+  assert.equal(existsSync(join(s.data, 'rules-state.json')), false);
+  const { id, ...old } = s.planFile();
+  assert.equal(id, second);
+  put(join(s.data, 'rules-plan.json'), JSON.stringify(old));
+  assert.throws(() => raw('apply', second), { message: other });
+  assert.equal(idOf(raw('plan', '--options', 'core')), second);
+  assert.deepEqual(raw('apply', second), [`rules: wrote ${s.target}; the backup is ${s.target}.reimagine-backup-20261003120000`]);
+  assert.ok(bytes(s.target).includes(' options=core join=blank '));
+}));
+
+test('R27: a saved plan that was changed after it was shown, its id kept, is refused', sandbox((s) => {
+  put(s.target, 'mine\n');
+  s.run('plan');
+  const plan = s.planFile();
+  put(join(s.data, 'rules-plan.json'), JSON.stringify({ ...plan, after: Buffer.from('theirs\n').toString('base64') }));
+  assert.throws(() => s.run('apply'), { message: 'the saved plan is not the one this session was shown, so nothing was written; run /rules again' });
+  assert.equal(bytes(s.target), 'mine\n');
+}));
+
 test('R27: apply with no saved plan, or after the plan was used, refuses', sandbox((s) => {
   assert.throws(() => s.run('apply'), { message: 'there is no planned change; run /rules again' });
   s.run('plan');
@@ -478,14 +543,32 @@ test('R29: an existing file is backed up with the time in its name, and no tempo
   assert.deepEqual(readdirSync(s.data).sort(), ['rules-plan.json', 'rules-state.json']);
 }));
 
-test('R29: a backup that already exists is never overwritten, and nothing is written', sandbox((s) => {
+test('R29: a backup name already taken, as by an apply in the same second, gets the next free number, and no backup is overwritten', sandbox((s) => {
   put(s.target, 'mine\n');
   put(`${s.target}.reimagine-backup-20261003120000`, 'older backup\n');
   s.run('plan');
-  assert.throws(() => s.run('apply'),
-    { message: `could not back up ${s.target} to ${s.target}.reimagine-backup-20261003120000 (EEXIST); nothing was written` });
-  assert.equal(bytes(s.target), 'mine\n');
+  assert.deepEqual(s.run('apply'), [`rules: wrote ${s.target}; the backup is ${s.target}.reimagine-backup-20261003120000-2`]);
   assert.equal(bytes(`${s.target}.reimagine-backup-20261003120000`), 'older backup\n');
+  assert.equal(bytes(`${s.target}.reimagine-backup-20261003120000-2`), 'mine\n');
+  const written = bytes(s.target);
+  s.run('remove');
+  assert.deepEqual(s.run('apply'), [`rules: wrote ${s.target}; the backup is ${s.target}.reimagine-backup-20261003120000-3`]);
+  assert.equal(bytes(`${s.target}.reimagine-backup-20261003120000-3`), written);
+  assert.equal(bytes(s.target), 'mine\n');
+}));
+
+test('R29, R30: a backup that cannot be made for a reason other than a taken name refuses, and the file is not written', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, sandbox((s) => {
+  put(s.target, 'mine\n');
+  s.run('plan');
+  chmodSync(s.configDir, 0o555);
+  try {
+    assert.throws(() => s.run('apply'),
+      { message: `could not back up ${s.target} to ${s.target}.reimagine-backup-20261003120000 (EACCES); nothing was written` });
+    assert.equal(bytes(s.target), 'mine\n');
+    assert.deepEqual(readdirSync(s.configDir).sort(), WITH_DATA('copilot-instructions.md'));
+  } finally {
+    chmodSync(s.configDir, 0o755);
+  }
 }));
 
 test('R29, R31: a missing file is created and recorded, and remove deletes it with no backup', sandbox((s) => {
@@ -601,8 +684,9 @@ test('R32: decline with no saved plan refuses', sandbox((s) => {
 test('R30: two applies started at once are serialized, so one writes and the other finds no plan', sandbox(async (s) => {
   // Two apply calls can arrive in one message, so the processes run side by side.
   const env = s.procEnv();
+  let id;
   const apply = () => new Promise((done) => {
-    const child = spawn(process.execPath, [SCRIPT, 'apply'], { env });
+    const child = spawn(process.execPath, [SCRIPT, 'apply', id], { env });
     let stdout = '';
     child.stdout.on('data', (d) => { stdout += d; });
     child.on('close', (status) => done({ status, stdout }));
@@ -610,7 +694,9 @@ test('R30: two applies started at once are serialized, so one writes and the oth
   for (let i = 0; i < 10; i++) {
     rmSync(s.configDir, { recursive: true, force: true });
     rmSync(s.data, { recursive: true, force: true });
-    assert.equal(s.spawn('plan').status, 0);
+    const planned = s.spawn('plan');
+    assert.equal(planned.status, 0);
+    id = planned.stdout.match(/^plan: ([0-9a-f]{12})$/m)?.[1];
     const both = await Promise.all([apply(), apply()]);
     const won = both.filter((r) => r.status === 0), lost = both.filter((r) => r.status === 1);
     assert.equal(won.length, 1, `round ${i}`);
@@ -637,7 +723,7 @@ test('R30: a step waits while another holds the lock, and takes over a lock left
   assert.equal(existsSync(join(s.data, 'rules-plan.json')), true);
   mkdirSync(lock);
   utimesSync(lock, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
-  assert.deepEqual(s.run('apply'), [`rules: wrote ${s.target}`]);
+  assert.deepEqual(s.run('apply', [s.planFile().id]), [`rules: wrote ${s.target}`]);
   assert.equal(existsSync(lock), false);
 }));
 

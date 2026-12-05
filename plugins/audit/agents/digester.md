@@ -53,20 +53,22 @@ and the scope's questions.
    range of lines of the read tool: a range marked
    `line split` holds part of one line. Let `<src>` be `"<repo>" <sha> "<path>"`
    in a directly read tree, or `"<export path>/<path>"` in an export: the last arguments of
-   `forms.sh window` and `forms.sh slice`.
+   `forms.sh slice-len` and `forms.sh slice`.
    - `<s>` is the 1-based byte where the slice starts, first `<start>+1`; `<line>` is the
      number of its first line, first the line number the chunk file gives.
-   - When the bytes left, `<end>+1-<s>`, are 24,000 or fewer, `<len>` is that count.
-     Otherwise `<len>` is what `sh "<scripts>/forms.sh" window <s> 24000 <src>`
-     prints, so the slice ends at the last LF of the window and splits no line or UTF-8
-     sequence. When it prints 0 the window holds no LF: take the window whole and note in
-     the digest that a line is split there.
+   - A slice holds at most 18,000 bytes and 1,000 lines, so its numbered lines stay under
+     the cut. `<len>` is what `sh "<scripts>/forms.sh" slice-len <s> <bytes left> <src>`
+     prints, the bytes left being `<end>+1-<s>`: when they are 18,000 or fewer, those
+     bytes up to the end of their 1,000th line; otherwise, measured with one byte and one
+     line more, the slice ends at the last LF within its caps and splits no line or UTF-8
+     sequence. When it prints 0 the first 18,000 bytes hold no LF: take those 18,000 bytes
+     whole and note in the digest that a line is split there.
    - Read the slice with
      `sh "<scripts>/forms.sh" slice <s> <len> <line> <src>`.
      Each line comes back with its number in the file; cite those numbers and never count
      lines yourself. The `<number>:` prefix is not part of the text you quote.
    - Advance `<s>` by `<len>`, and set `<line>` to the last number printed, plus 1 when the
-     slice ended at an LF (a window taken whole continues the same line). A result that
+     slice ended at an LF (18,000 bytes taken whole continue the same line). A result that
      comes back cut is read again with a smaller window. Stop at `<s>` = `<end>+1`.
    Start the digest of a range with one line naming the path, `bytes <start>-<end>`, and
    its first and last line numbers.
@@ -89,7 +91,8 @@ and the scope's questions.
 1. You write your output file and, in your scratch folder, raw command output, nothing
    else, as `## Output contract` allows. A change to it is made with the edit tool (`common.md`, Output contract).
 2. The shell tool runs only the git commands of `common.md` hard rule 2 and, for a byte
-   range, `forms.sh window` and `forms.sh slice` with a window of at most 24,000 bytes. No
+   range, `forms.sh slice-len` and `forms.sh slice` with a slice of at most 18,000 bytes
+   and 1,000 lines. No
    other `forms.sh` subcommand but `mkdirs` of your scratch folder and `run file` into it, and no test or lint run.
 3. The search tool runs only in an export or in the run directory.
 4. You never ask for or use a live system or a credential. A rule that only a live system

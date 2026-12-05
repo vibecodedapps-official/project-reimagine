@@ -284,10 +284,13 @@ tracked file, commits, pushes or posts to a forge. Scripts run as
    prose that credits a model, an agent or a tool with work is written without the
    name, and a check is the command that ran.
 8. **Choose the path,** never overwriting a file:
-   - `out`, resolved against the session's directory, when given. It lies outside every
-     repository (`git -C "<its directory>" rev-parse --show-toplevel` fails), or inside one
-     and ignored there (`git -C "<that top level>" check-ignore -q "<path>"` exits 0). An
-     existing file at the path stops the procedure with one line saying so.
+   - `out`, resolved against the session's directory, when given. Run
+     `git -C "<dir>" rev-parse --show-toplevel`, `<dir>` the nearest folder of the path
+     that exists. When it fails, the path lies outside every repository. When it prints
+     a top level, the path is used only when
+     `git -C "<that top level>" check-ignore -q "<path>"` exits 0; else stop with one line
+     saying the path is in a repository and not ignored. An existing file at the path
+     stops the procedure with one line saying so.
    - Else `<scratch>/audit/handoff-<YYYY-MM-DD-HHMM>.md`, local time from
      `sh "<scripts>/forms.sh" stamp`, in the primary repository. `<scratch>` is the first of:
      `scratch/`, `tmp/` or `.scratch/` when it exists and
