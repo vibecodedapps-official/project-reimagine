@@ -248,6 +248,11 @@ const READ_WORDS = new Set(['if', 'else', 'elseif', 'join-path', 'test-path', 'w
 const READ_PARAMS = new Set(['-literalpath', '-path', '-childpath']);
 const READ_VARS = ['env:copilot_home', 'home', 'env:userprofile'];
 const TEXT_CHAR = /[A-Za-z0-9 ._\-:=\\/]/;
+// A colon in quoted text is a label's ("exists: ") or a drive's ('C:\\x' at the start of the string): any other form
+// could name a provider drive such as HKLM: or Env:.
+const colonOk = (t, k) => t[k + 1] === ' ' || (k === 1 && /[A-Za-z]/.test(t[0]) && /[\\/]/.test(t[k + 1] ?? ''));
+// Names a lookup may not assign: automatic and preference variables, whose change outlives the command in a kept shell.
+const KEPT_VAR = /^(home|pwd|profile|host|ofs|error|args|input|true|false|null|_|matches|lastexitcode|this|env|.*preference|ps.*|confirm|whatif|nestedpromptlevel|stacktrace|shellid|pid)$/;
 export function readOnlyPowerShell(cmd) {
   const s = String(cmd ?? '');
   if (!s.trim() || !PRINTABLE.test(s) || /[`|&<>@\[\]]|::/.test(s)) return false;
@@ -267,19 +272,21 @@ export function readOnlyPowerShell(cmd) {
         const end = s.indexOf("'", i + 1);
         if (end < 0 || s[end + 1] === "'") return false;
         const t = s.slice(i + 1, end);
-        if (/^[\\/]/.test(t) || ![...t].every((x) => TEXT_CHAR.test(x))) return false;
+        if (/^[\\/]/.test(t) || ![...t].every((x, k) => TEXT_CHAR.test(x) && (x !== ':' || colonOk(t, k)))) return false;
         i = end + 1; code += ' ';
       } else if (c === '"') {
         i += 1;
         // A slash or backslash only after a literal letter or digit of the same string, so no expansion, empty or not,
         // can put two at its start.
-        let lead = true;
+        let lead = true, expanded = false;
+        const from = i;
         while (i < s.length && s[i] !== '"') {
+          if (s[i] === ':' && (expanded || !colonOk(s.slice(from, s.indexOf('"', i) < 0 ? s.length : s.indexOf('"', i)), i - from) || s[i + 1] === '$')) return false;
           if (/[\\/]/.test(s[i]) && lead) return false;
           if (/[A-Za-z0-9]/.test(s[i])) lead = false;
-          if (s[i] === '$' && s[i + 1] === '(') { i += 2; code += ' ( '; if (!scan(true)) return false; code += ' ) '; }
-          else if (s[i] === '$') { const v = variable(); if (!v || s[i] === '.') return false; used.push(v); }
-          else if (TEXT_CHAR.test(s[i])) i += 1;
+          if (s[i] === '$' && s[i + 1] === '(') { i += 2; code += ' ( '; if (!scan(true)) return false; code += ' ) '; expanded = true; }
+          else if (s[i] === '$') { const v = variable(); if (!v || s[i] === '.') return false; used.push(v); expanded = true; }
+          else if (TEXT_CHAR.test(s[i])) { expanded = false; i += 1; }
           else return false;
         }
         if (i >= s.length) return false;
@@ -289,7 +296,7 @@ export function readOnlyPowerShell(cmd) {
         if (!v) return false;
         used.push(v);
         const after = s.slice(i);
-        if (/^\s*=(?!=)/.test(after)) { if (v.startsWith('env:')) return false; assigned.push(v); }
+        if (/^\s*=(?!=)/.test(after)) { if (v.startsWith('env:') || KEPT_VAR.test(v)) return false; assigned.push(v); }
         code += ' ';
       } else if (c === ')' && inSub) { i += 1; return true; } else { code += c; i += 1; }
     }

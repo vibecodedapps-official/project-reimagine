@@ -372,6 +372,28 @@ describe('round 3 of the review', () => {
     assert.equal(r.command.test('$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $file = Join-Path $base \'rules-outbound.txt\'; "COPILOT_HOME=$($env:COPILOT_HOME)"; "path=$file"; "exists=$(Test-Path -LiteralPath $file)"'), true);
     assert.equal(r.command.test("$env:X = 'a=b'; Test-Path 'rules-outbound.txt'"), false);
   });
+  test('the lookup reaches no provider drive, share or kept variable, and the script path is quoted where it has a backslash', () => {
+    const r = listLookup({ listFile: 'C:\\h\\copilot-home\\rules-outbound.txt' });
+    for (const bad of [
+      "Test-Path 'HKLM:\\SOFTWARE'; Test-Path 'rules-outbound.txt'",
+      "Test-Path 'Cert:\\LocalMachine\\Root'; Test-Path 'rules-outbound.txt'",
+      "Test-Path 'Env:\\GITHUB_TOKEN'; Test-Path 'rules-outbound.txt'",
+      "Test-Path 'Env:GITHUB_TOKEN'; Test-Path 'rules-outbound.txt'",
+      "Test-Path (Join-Path 'HKLM:' 'SOFTWARE'); Test-Path 'rules-outbound.txt'",
+      'Test-Path "FileSystem:$():\\\\server\\share\\rules-outbound.txt"',
+      'Test-Path "HKLM:\\SOFTWARE"; Test-Path \'rules-outbound.txt\'',
+      "$ErrorActionPreference = 'Stop'; $PSModuleAutoLoadingPreference = 'None'; Test-Path 'rules-outbound.txt'",
+      "$HOME = 'C:\\x'; Test-Path 'rules-outbound.txt'",
+    ]) assert.equal(r.command.test(bad), false, bad);
+    for (const ok of [
+      "Test-Path 'C:\\h\\copilot-home\\rules-outbound.txt'",
+      '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; Write-Output "path: $path"; Write-Output "exists: $(Test-Path -LiteralPath $path)"',
+    ]) assert.equal(r.command.test(ok), true, ok);
+    const script = 'C:\\s\\copilot-home\\installed-plugins\\_direct\\rules-f9c472cb\\scripts\\rules.mjs';
+    assert.equal(scriptCommand('node ' + script + ' status', script, { status: [''] }), false);
+    assert.equal(scriptCommand('node "' + script + '" status', script, { status: [''] }), true);
+    assert.equal(scriptCommand('node C:/s/copilot-home/installed-plugins/_direct/rules-f9c472cb/scripts/rules.mjs status', script, { status: [''] }), true);
+  });
   test('8c reads only the custom_instruction blocks of the system message', () => {
     const events = parseEvents([
       { type: 'system.message', data: { content: '<tools>x</tools>\n<custom_instruction>\n<!-- reimagine:house-rules begin x -->\nA line\n</custom_instruction>\n<x>' } },

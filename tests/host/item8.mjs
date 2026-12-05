@@ -110,7 +110,7 @@ export function scriptCommand(cmd, script, forms) {
   if (!t.startsWith('node ')) return false;
   let rest = t.slice(5), path;
   if (rest.startsWith('"')) { const end = rest.indexOf('"', 1); if (end < 0) return false; path = rest.slice(1, end); rest = rest.slice(end + 1); }
-  else { const end = rest.indexOf(' '); if (end < 0) return false; path = rest.slice(0, end); rest = rest.slice(end); }
+  else { const end = rest.indexOf(' '); if (end < 0) return false; path = rest.slice(0, end); rest = rest.slice(end); if (path.includes('\\')) return false; } // bash drops an unquoted backslash
   const norm = (p) => p.replaceAll('\\', '/').toLowerCase();
   if (norm(path).split('/').includes('..') || norm(path) !== norm(script)) return false;
   return Object.entries(forms).some(([verb, args]) => args.some((a) => (a === HEX
