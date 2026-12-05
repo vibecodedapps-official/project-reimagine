@@ -179,3 +179,25 @@ for (const [name, input] of [
     assert.deepEqual([r.status, r.stdout, r.stderr], [1, '', 'split: stdin is not the output of git diff --numstat -z --no-renames\n']);
   });
 }
+
+test('the files of a folder whose paths would pass 8,000 characters are cut into groups under it', () => {
+  // 100 binary files at the top, each path 99 characters long.
+  const rows = [[2000, 0, 'big/a.js'], ...Array.from({ length: 100 }, (_, i) => ['-', '-', `r${String(i).padStart(3, '0')}${'x'.repeat(95)}`])];
+  const out = groups(rows);
+  assert.deepEqual(out.groups.map((g) => [g.slug, g.files, g.lines, g.paths.join(' ').length]), [
+    ['big', 1, 2000, 3],
+    ['root', 80, 0, 7999],
+    ['root-2', 20, 0, 1999],
+  ]);
+});
+
+test('a merged group closes before its paths would pass 8,000 characters', () => {
+  // 100 folders of one binary file each, each path 99 characters long.
+  const rows = [[2000, 0, 'big/a.js'], ...Array.from({ length: 100 }, (_, i) => ['-', '-', `d${String(i).padStart(3, '0')}${'x'.repeat(93)}/f`])];
+  const out = groups(rows);
+  assert.deepEqual(out.groups.map((g) => [g.slug, g.files, g.lines, g.paths.join(' ').length]), [
+    ['big', 1, 2000, 3],
+    ['small', 80, 0, 7999],
+    ['small-2', 20, 0, 1999],
+  ]);
+});

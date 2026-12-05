@@ -49,8 +49,9 @@ adversary runs, `ledger/7.md`, `gate.md`, `converged.md`, and in split mode
       `audit-brief.md`, `common.md`, `audit-evidence.md`, `ledger/5.md`, `ledger/6.md`,
       `tmp/late-ids.txt`, and, whichever exist, `live/findings.md`, `live/claims.md`, each carried
       file `live/findings.md` names and each result copy the derived files cite (`live.md`,
-      "Derivation"), for the adversary to read in full; the output path `late/adversary.md`, which
-      the agent writes itself; and the absolute path of `<scripts>`.
+      "Derivation"), for the adversary to read in full, the two ledger files only at the
+      sections of its ids; the output path `late/adversary.md`, which the agent writes
+      itself; and the absolute path of `<scripts>`.
 
    3. What the agent writes. For each listed id one block
       `### verdict on <id>: <verdict>`, the verdict one of `survives`, `downgraded`,
@@ -114,7 +115,8 @@ adversary runs, `ledger/7.md`, `gate.md`, `converged.md`, and in split mode
 
    Only on exit 0 run `sh "<scripts>/forms.sh" move "<run dir>/tmp/gate.md" "<run dir>/gate.md"`. A nonzero exit
    moves nothing, leaves no `gate.md`, and fails stage 7; stage 8 then recomputes the
-   gates from the ledger. Remove `tmp/gate.md` with `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/gate.md"` when done. The script writes one line per
+   gates from the ledger. The merger and the check of step 8 need `gate.md`, so skip
+   steps 5 to 9, leave `converged_check` absent, and go to step 10. Remove `tmp/gate.md` with `sh "<scripts>/forms.sh" remove "<run dir>" "<run dir>/tmp/gate.md"` when done. The script writes one line per
    id of the universe, `<id>: counts; <reason>` or `<id>: provisional; <reason>`: the
    `ledger/5.md` ids in ledger order, the `### X<n>:` ids of `ledger/6.md`, the
    `### L<n>:` ids of `ledger/7.md`, then the carried ids. A carried id is a file
@@ -212,6 +214,8 @@ adversary runs, `ledger/7.md`, `gate.md`, `converged.md`, and in split mode
    use.
 
    The merger's rules:
+   - Every ledger id and every carried id (a `live/carried/<id>.md` finding, which the
+     ledger need not hold) is absorbed by exactly one item.
    - `agreed`: the reviewers who saw the defect accept it at one severity.
      `contested`: they disagree on its existence or its severity; every position is
      kept with its evidence and no side is picked. `dismissed`: dropped and not
@@ -219,6 +223,7 @@ adversary runs, `ledger/7.md`, `gate.md`, `converged.md`, and in split mode
    - When the ids an item absorbs give the defect more than one site, its
      `recommended change` names every site they give, never a sample or a word such as
      "several".
+   - No severity or label changes without citing the verdict that changed it.
    - An item's gate is `counts` when any id it absorbs counts in `gate.md`. A counted
      item's severity, label and disposition come only from absorbed ids that count; a
      provisional duplicate never raises them.

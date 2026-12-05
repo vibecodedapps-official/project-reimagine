@@ -258,6 +258,20 @@ not-written 4" "" export-tree "$repo" "$tmp/unsafe-lstree" "$tmp/out5/dest"
 [ "$(LC_ALL=C find "$tmp/out5" -type f)" = "$tmp/out5/dest/ok.txt" ] || fail "export-tree of paths that leave the destination: files are not only ok.txt"
 [ "$(cat "$tmp/out5/dest/ok.txt")" = hello ] || fail "export-tree of paths that leave the destination: ok.txt is not hello"
 
+# A path with a .git or git~1 component, in any letter case, is not written.
+{
+	printf '100644 blob %s\t.git/config\0' "$aoid"
+	printf '100644 blob %s\tsub/.GIT/hooks/post-checkout\0' "$aoid"
+	printf '100644 blob %s\tGit~1/config\0' "$aoid"
+	printf '100644 blob %s\ta/.gitignore\0' "$aoid"
+	printf '100644 blob %s\tok.txt\0' "$aoid"
+} > "$tmp/gitdir-lstree"
+run "export-tree of paths with a .git or git~1 component" 0 "not-written 1
+not-written 2
+not-written 3" "" export-tree "$repo" "$tmp/gitdir-lstree" "$tmp/out20/dest"
+[ "$(LC_ALL=C find "$tmp/out20" -type f | LC_ALL=C sort)" = "$tmp/out20/dest/a/.gitignore
+$tmp/out20/dest/ok.txt" ] || fail "export-tree of paths with a .git or git~1 component: files are not only a/.gitignore and ok.txt"
+
 # Paths with a backslash are not written (Git for Windows' sh reads it as a separator).
 {
 	printf '100644 blob %s\t..\\escaped.txt\0' "$aoid"

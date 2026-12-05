@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `review` plugin to the Copilot harness. Review a pull request that someone else wrote, or a pair of them, and end in drafted comments for its author and a short summary for the person who gates the merge. Findings listed is a successful end. The review never commits, pushes or edits on the author's branch and writes nothing in the work tree of the repository it reviews. Posting is a separate request, and each post is approved by name.
 
-Two sessions have run this port, in the Agents window on 2026-12-02: one refused a pull request its own user wrote, and one ran a first review to its drafts, with nothing posted. No follow-up, posting step, export or named level has run, and no session of Copilot CLI: see `docs/acceptance.md` in the port's repository, item 7.
+Two sessions have run this port's 0.1.0, in the Agents window on 2026-12-02, and none its 0.1.1: one refused a pull request its own user wrote, and one ran a first review to its drafts, with nothing posted. No follow-up, posting step, export or named level has run, and no session of Copilot CLI: see `docs/acceptance.md` in the port's repository, item 7.
 
 For your own pull request the port has `gate`, which fixes what it finds and pushes on your branch.
 
@@ -68,6 +68,7 @@ Each pull request has a record in the folder `project-reimagine/review`, under t
 - `scripts/posts.mjs` is the source's file, unchanged; the posting step adds `--model Copilot` for this host's assistant.
 - The conventions read at the base commit also name `AGENTS.md`, `.claude/CLAUDE.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`.
 - Paths in commands are left to the separators the session's shell takes, and a GraphQL query goes through a file.
+- A status file is written with the session's file tool and `change.patch` with git's `--output` option, where the source also allows the shell's `>` redirect, which in Windows PowerShell 5.1 writes UTF-16.
 - The skill has no `allowed-tools` key, so the host may ask before each call.
 
 The plugin keeps the source's name, `review`, so the source's `review` is uninstalled before this one is installed in the same profile. `docs/decisions.md`, decision 7, gives the reason for each.

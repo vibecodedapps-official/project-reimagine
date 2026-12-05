@@ -2,7 +2,7 @@
 
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.37 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1 has not run on the host.
+The port of reimagine-engine's `audit` plugin 0.1.38 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1 and 0.1.2 have not run on the host.
 
 ## Install
 
@@ -24,6 +24,7 @@ These are the documented forms. The install from this catalog ran in the Agents 
 - `node` on the PATH, which the audit uses to read the time, and `git`.
 - A POSIX `sh` with `awk`, which the audit's scripts run on, with `sh` on the PATH of the session's shell.
 - On Windows, Git for Windows. The script that runs a bundle's tests also calls Windows PowerShell, which Windows includes.
+- `gh`, signed in, for a GitHub pull request or ticket. The other inputs need no forge tool.
 - `jq` for four parts: reading a GitHub pull request, the live checks, the validation of `work-items.jsonl`, and the check for collisions with open pull requests. On Windows, `winget install jqlang.jq`; on macOS, `brew install jq`, or the `/usr/bin/jq` that macOS 15 and later ship.
 
 Without `jq`, a GitHub pull request cannot be read, so give a `file:` export of it in the manifest instead (see `pr` below). The live checks, the validation of `work-items.jsonl` and the collision check are skipped, and everything else runs. Stage 1 says what it will skip.
@@ -38,7 +39,7 @@ Say it in plain words:
 
 Inputs in the request:
 
-- `PR <n>`, `#<n>`, or a pull request URL.
+- `PR <n>`, `#<n>`, or a pull request URL. A pull request merged by a merge commit is read against its base as it was just before the merge.
 - `in <path>`: the repository. The default is the session's repository.
 - `branch <b> against <base>`: audit a branch instead of a pull request.
 - `tickets <id>, <id>`: the tickets the work answers to.
@@ -190,9 +191,9 @@ When a finding needs live data, the report holds a `live <id>` block with the ex
 
 ## Act
 
-`/audit:act <run-id> <item-id...>` commits the items you approve, by id. It first checks that the report is unchanged, that HEAD is the bundle branch, and that the tracked tree is clean; it never stashes, resets, cleans or checks out. It shows commits made since the audit and asks before it goes on. An item whose fix is a rebase or merge of the branch runs first, after its own question; a rebase rewrites the branch's history.
+`/audit:act <run-id> <item-id...>` commits the items you approve, by id. It first checks that the report is unchanged, that HEAD is the bundle branch, and that the tracked tree is clean, which it checks again before each commit; it never stashes, resets, cleans or checks out. It shows commits made since the audit and asks before it goes on. An item whose fix is a rebase or merge of the branch runs first, after its own question; a rebase rewrites the branch's history.
 
-Act runs the checks before the first change, makes one commit per ticket and repository (or per item with `--per-item`), shows each staged diff and asks before each commit. It never skips hooks. Act never pushes, and never edits a ticket unless you say so for that item. Act ends with what was and was not committed, whether a force push is owed, and the log path.
+Act runs the checks before the first change, and for an item found by reading first runs, or writes and runs, a test that shows the defect. It makes one commit per ticket and repository (or per item with `--per-item`), shows each staged diff and asks before each commit. It never skips hooks. Act never pushes, and never edits a ticket unless you say so for that item. Act ends with what was and was not committed, whether a force push is owed, and the log path.
 
 A post you ask for, and every drafted ticket or pull request text, is written for its reader: on a ticket, what changed, what happens next and who decides; on a pull request, what its reviewer needs about the code. It holds no audit id, stage, verdict or other term the audit coined, and no model, agent or tool; the evidence and the ids stay in the run directory.
 
@@ -203,10 +204,10 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 ## Limits
 
 - A path of the plugin folder, of `<data>`, of a run directory or of a repository's root that holds one of `{ } * ? [ ] " '` or `$` or a backtick ends the run `blocked` before any script call, naming the path. So a Windows user folder with an apostrophe in its name cannot run the audit.
-- A repository file whose path holds one of them is read only from a direct working tree, else recorded as not read. When the audit exports a tree, a repository file whose path holds a backslash is listed as not written, and so is one that differs only in case from another file's path, on a filesystem that ignores case.
+- A repository file whose path holds one of them is read only from a direct working tree, else recorded as not read. When the audit exports a tree, a repository file whose path holds a backslash or a `.git` or `git~1` folder name in any letter case is listed as not written, and so is one that differs only in case from another file's path, on a filesystem that ignores case.
 - Under a permission level that asks, each helper call, such as a folder made, a move or a count, is its own `sh` call and its own prompt. In the hand run, under Manual permissions, the window asked about 530 times in a run on one small pull request, and the run waits at each. Under Assisted permissions in Interactive mode two runs of that size asked 14 times and 3 times. In Autopilot with Assisted permissions the one run tried stopped as blocked in stage 1, before a run directory was made: the host denied a read of `COPILOT_HOME` and had no one to ask.
 - A session is not told its permission level, so the run's statement of what may prompt is a guess; in the hand run each statement left out calls the window asked for.
-- For a pull request already merged with a merge commit, the tip of the base branch holds the head, the diff stage 1 takes is empty and the audit has nothing to read. A pull request merged by squash was audited in the hand run; an open one was not run.
+- A pull request already merged with a merge commit is audited against its base as it was just before the merge, the merge commit's first parent; no run has shown it on the host. A pull request merged by squash was audited in the hand run; an open one was not run.
 - The host's file tool writes CRLF line ends, so most files of a run directory that the session or an agent composes hold carriage returns. The scripts read them, and hashes are taken over the bytes as written.
 - The host compacts a long run. In the hand run two sessions wrote compound shell commands after it, which the text forbids.
 - The host's read tool does not return the skill's main file, `SKILL.md`, in one plain read. In the hand run the sessions of a run read it whole in parts, and the sessions of the resume and of the act read parts of it only.
@@ -224,7 +225,7 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
 - The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
 - A question is asked in the reply with its answer forms, and silence ends the turn. In the Agents window the questions of the hand run went out through the host's question tool, as a form, in the sessions whose model the host chose, and as text in the one session at a fixed model; either way the run went on at the answer. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
-- The version is 0.1.1, the port's, where the source's is 0.1.37.
+- The version is 0.1.2, the port's, where the source's is 0.1.38.
 
 No run has shown these on the host: a script call with its folder written with forward slashes; a launch of the mapper or the digester; an agent batch of more than one launch in one message; a model id the host refuses; a command that outlasts more than one read of a foreground call, and the stop at 72 minutes; a live check; and Copilot CLI.
 

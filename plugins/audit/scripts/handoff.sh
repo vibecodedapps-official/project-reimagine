@@ -45,14 +45,13 @@ fi
 
 if [ "$mode" = detect ]; then
 	awk '
-		BEGIN { st = 0; found = 0 }
+		BEGIN { found = 0 }
 		{
 			l = $0
 			if (NR == 1 && substr(l, 1, 3) == "\357\273\277") l = substr(l, 4)
 			if (length(l) > 0 && substr(l, length(l), 1) == "\r") l = substr(l, 1, length(l) - 1)
 			if (NR == 1) {
 				if (l != "---") exit
-				st = 1
 				next
 			}
 			if (l == "---") exit

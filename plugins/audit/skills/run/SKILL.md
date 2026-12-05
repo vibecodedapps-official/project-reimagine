@@ -7,7 +7,8 @@ You forward this request to the audit skill. Take the steps below in order, and 
 
 1. Read the words the user typed after the skill's name. They are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included.
 
-   - Split the words into tokens at spaces. Text the user put in quotes stays one token.
+   - Split the words into tokens at spaces. Text the user put in quotes stays one token,
+     without its quote marks.
    - This command takes no flags. When any token starts with `--`, reject with
      `audit: no flags; say it in words (effort high, budget 30 minutes, adversary on <model>)`.
    - The manifest is the first token that ends in `.json` and has no scheme prefix. A scheme

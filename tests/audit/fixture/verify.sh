@@ -69,6 +69,18 @@ finish() {
 	echo "verify $name: ok"
 }
 
+# tree <rev> <dir>: export a revision of the repository at $A into <dir>.
+tree() {
+	mkdir -p "$2" &&
+		git -c core.autocrlf=false -C "$A" archive "$1" 2>/dev/null | tar -x -C "$2"
+}
+
+# gm: git with a fixed identity, no signing and no line-ending conversion.
+gm() {
+	git -c user.name=fixture -c user.email=fixture@example.invalid \
+		-c commit.gpgsign=false -c core.autocrlf=false "$@"
+}
+
 # tokens: the commits, their files, the exports, and the three manifests.
 if [ "$name" = tokens ]; then
 	same "app base" 253d888eaa67c7c99b5f3d33a808835db8b6db39 "$(rev "$A" main)"
@@ -139,13 +151,9 @@ if [ "$name" = review ]; then
 	same "manifest-head-only.json bundle" '{ "repo": "./app", "branch": "head-only", "base": "stable",' \
 		"$(sed -n 's/^ *{ "repo"/{ "repo"/p' "$F/manifest-head-only.json" 2>/dev/null)"
 
-	# Behavior, in temp copies. tree <rev> <dir> exports a revision of the app repo.
+	# Behavior, in temp copies.
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
-	tree() {
-		mkdir -p "$2" &&
-			git -c core.autocrlf=false -C "$A" archive "$1" 2>/dev/null | tar -x -C "$2"
-	}
 	for b in main feature stable head-only; do
 		tree "$b" "$tmp/$b"
 		(cd "$tmp/$b" && sh tests/test_jobs.sh >/dev/null 2>&1) || fail "the tests fail at $b"
@@ -206,17 +214,9 @@ if [ "$name" = patterns ]; then
 	same "manifest-revert.json is manifest.json plus the test keys" "$(cat "$F/manifest.json" 2>/dev/null)" \
 		"$(grep -v '"test_command"' "$F/manifest-revert.json" 2>/dev/null)"
 
-	# Behavior, in temp copies. tree <rev> <dir> exports a revision of the app repo.
+	# Behavior, in temp copies.
 	tmp=$(mktemp -d)
 	trap 'rm -rf "$tmp"' EXIT
-	tree() {
-		mkdir -p "$2" &&
-			git -c core.autocrlf=false -C "$A" archive "$1" 2>/dev/null | tar -x -C "$2"
-	}
-	gm() {
-		git -c user.name=fixture -c user.email=fixture@example.invalid \
-			-c commit.gpgsign=false -c core.autocrlf=false "$@"
-	}
 
 	# P17: at the head, deactivate rejects a non-numeric id and reactivate accepts one.
 	tree feature "$tmp/p17"
@@ -435,10 +435,6 @@ if [ "$name" = ground-truth ]; then
 	esac
 
 	# Behavior, in temp clones.
-	gm() {
-		git -c user.name=fixture -c user.email=fixture@example.invalid \
-			-c commit.gpgsign=false -c core.autocrlf=false "$@"
-	}
 	# clone <dir> <rev>: a clone of svc in $tmp/<dir>, checked out at <rev>, detached.
 	clone() {
 		gm clone -q -n -c core.autocrlf=false "$A" "$tmp/$1" 2>/dev/null &&

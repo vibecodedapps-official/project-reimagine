@@ -121,8 +121,8 @@ A group or `combined` scope runs these on its files in every tree mode, with `gi
    written with the file tool to one pattern file per search, and read it with
    `git -C "<repo>" show "<sha>:<path>"` (`<path>` the repository-relative path, with forward
    slashes) at the head sha and at the base sha the brief records.
-   `git -C "<repo>" log <merge-base>..<base> -- "<producer path>"` gives the leads. Skip a matcher the
-   change leaves alone. The question is whether the changed code still matches what the
+   `git -C "<repo>" log --no-textconv <merge-base>..<base> -- "<producer path>"` gives the leads.
+   Skip a matcher the change leaves alone. The question is whether the changed code still matches what the
    merged result produces; `audit-evidence.md`, "Leads a finding must clear", says what a
    finding needs.
 2. Run-once scripts. The brief's run-once list names, per bundle, the changed files that

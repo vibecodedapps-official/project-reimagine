@@ -106,7 +106,10 @@ Also consider the coverage gaps the pass-two files list.
   request has it. Give no other position.
 - Evidence per common.md: a quote (repo@sha:path:line), a search, or a run, naming the
   repo and commit.
-- At most 3,000 words in total, and at most two quoted lines per citation.
+- At most 3,000 words in total, and at most two quoted lines per citation. Every id your
+  slots name still gets its position when that passes the cap; shorten the rest.
+- After your additions, put the ask 5 lines under a heading "## Recalibration" and the
+  ask 6 lines under a heading "## Merge verdicts", each when this request has that ask.
 - End with the merge verdicts of ask 6 when this request has it, else with your last
   position, then one line listing each read or call you were refused, as "refused:
   <tool> <path or first line of the command>; ...", or "none refused", then a last line

@@ -30,9 +30,11 @@ Split the repository into areas, each a cohesive part: a package, a plugin, a to
 
 Each brief quotes verbatim the applicable items from `core.md` and the instruction files that cover the area, names its paths, and asks for findings with evidence: file and line, and what the code does. It also says that a finding rests on the quoted rules and the tree, never on the reviewer's own session instructions or environment, and that an instruction-file sentence the tree contradicts is a finding for `/primer`, not a note. A reviewer changes nothing. Each brief goes in the launch's prompt, never in a file.
 
+Every brief of the run, a reviewer's and a refuter's, asks for reads with the read tool and the search tool and each `git` read as a shell call of its own, with no `cd`, pipe or loop, since the session's permission level may ask about or refuse any other call, and for a line that names what a refused call left unchecked.
+
 ## Second pass
 
-A first reading can find a case held only by the text it proposes to cut. For each area's findings, launch a fresh read-only agent the same way that tries to refute every one: the case the cited text holds, the caller that uses the option, a test that already holds the case, the repository's instruction or recorded decision that permits or chose it, and a quoted rule that does not cover the case when no other item does. Its brief also says that a refutation rests on the quoted rules and the tree, never on the refuter's own session instructions or environment. A finding it refutes is dropped and not shown.
+A first reading can find a case held only by the text it proposes to cut. For each area's findings, launch a fresh read-only agent the same way that tries to refute every one: the case the cited text holds, the caller that uses the option, a test that already holds the case, the repository's instruction or recorded decision that permits or chose it, and a quoted rule that does not cover the case when no other item does. Its brief carries the read rule above and says that a refutation rests on the quoted rules and the tree, never on the refuter's own session instructions or environment. A finding it refutes is dropped and not shown.
 
 ## What to recommend
 
@@ -58,8 +60,8 @@ When the report has at least one bundle, ask one question: write the ticket file
 
 On a yes, write one file per bundle in that directory. Name each ticket file `refactor-<time>-<n>.md`, where `<time>` is the UTC time as `YYYYMMDD-HHMMSS`, from `date -u +%Y%m%d-%H%M%S` in a POSIX shell and `(Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')` in PowerShell, and `<n>` is the bundle's number, so no earlier run's ticket has its path.
 
-A ticket is Markdown and self-contained, so the loop needs nothing else. It holds the bundle's goal; each finding with its location, the quoted rule, what the code does and the change; the done condition; the release it needs, when the bundle names one; and the repository's checks by command, taken from its instruction files or manifest.
+A ticket is Markdown and self-contained. It holds the bundle's goal; each finding with its location, the quoted rule, what the code does and the change; the done condition; the release it needs, when the bundle names one; and the repository's checks by command, taken from its instruction files or manifest. The loop runs only the checks it finds itself: the `checks` of `.reimagine.json`, else the manifests' commands and CI jobs. So a check named only in an instruction file goes in the ticket as a change: add it to the `checks` of `.reimagine.json`. Where that list is new, it names the other checks too, since a `checks` list replaces what the loop finds.
 
-Then print, one per bundle, the line `reimagine loop <absolute path of the ticket file>, thorough`. After the lines, say once that they need the `loop` plugin installed, which the catalog that lists this plugin also lists. Say to run one bundle at a time, each on its own new branch, never continuing a branch that merged.
+Then print, one per bundle, the line `reimagine loop "<absolute path of the ticket file>", primary "<root of the reviewed repository>", thorough`, so a path with a space stays whole and the loop builds in that repository wherever it runs. After the lines, say once that they need the `loop` plugin installed, which the catalog that lists this plugin also lists. Say to run one bundle at a time, each on its own new branch, never continuing a branch that merged.
 
 Write nothing else. Never run the loop. Never write an instruction file.

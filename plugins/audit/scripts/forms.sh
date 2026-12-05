@@ -14,6 +14,7 @@
 #   sh forms.sh sha256 <file>
 #   sh forms.sh stamp
 #   sh forms.sh window <s> <n> <file> | <repo> <sha> <path>
+#   sh forms.sh slice-len <s> <bytes left> <file> | <repo> <sha> <path>
 #   sh forms.sh slice <s> <len> <line> <file> | <repo> <sha> <path>
 #
 # Every backslash of every argument, and of this script's own path, is turned into a
@@ -43,8 +44,12 @@
 # counts), bytes is wc -c; with <s> <len> the bytes are tail -c +<s> | head -c <len>.
 # sha256 prints 64 lowercase hex characters. stamp prints the local time as
 # YYYY-MM-DD-HHMM. window prints the byte length of tail -c +<s> | head -c <n> with its
-# last, possibly cut, line dropped; slice prints tail -c +<s> | head -c <len> with each line
-# numbered from <line>, as <number>:<text>. Both read a file, or the blob <sha>:<path> of a
+# last, possibly cut, line dropped; slice-len prints the length of a digester's next slice,
+# at most 18,000 bytes and 1,000 lines: with <bytes left> 18,000 or fewer, the byte length of
+# tail -c +<s> | head -c <bytes left> | head -n 1000; else that of tail -c +<s> |
+# head -c 18001 | head -n 1001 with its last, possibly cut, line dropped, so 0 means the
+# first 18,000 bytes hold no LF; slice prints tail -c +<s> | head -c <len> with each line
+# numbered from <line>, as <number>:<text>. The three read a file, or the blob <sha>:<path> of a
 # repository, and for a blob that is missing exit with the code of git's cat-file -e.
 #
 # Exit 0 on success. Exit 120 with one line on stderr, forms: usage: <what>, on a usage
@@ -444,6 +449,23 @@ do_window() {
 	echo "$REPLY"
 }
 
+do_slice_len() {
+	[ $# -ge 3 ] || usage "slice-len <s> <bytes left> <file> | <repo> <sha> <path>"
+	digits "slice-len: <s>" "$1"
+	digits "slice-len: <bytes left>" "$2"
+	ls=$1
+	ll=$2
+	shift 2
+	source_args "$@"
+	if [ "$ll" -le 18000 ]; then
+		c=$(emit_source "$ls" "$ll" | head -n 1000 | wc -c)
+	else
+		c=$(emit_source "$ls" 18001 | head -n 1001 | tr '\r' '\001' | sed '$d' | wc -c)
+	fi
+	strip "$c"
+	echo "$REPLY"
+}
+
 do_slice() {
 	[ $# -ge 4 ] || usage "slice <s> <len> <line> <file> | <repo> <sha> <path>"
 	digits "slice: <s>" "$1"
@@ -458,7 +480,7 @@ do_slice() {
 	emit_source "$ss" "$sl" | awk -v BINMODE=3 -v n="$sn" '{print n+NR-1 ":" $0}'
 }
 
-[ $# -ge 1 ] || usage "forms.sh run|append|copy|move|remove|mkdir-new|mkdirs|count|sha256|stamp|window|slice"
+[ $# -ge 1 ] || usage "forms.sh run|append|copy|move|remove|mkdir-new|mkdirs|count|sha256|stamp|window|slice-len|slice"
 op=$1
 shift
 case $op in
@@ -473,6 +495,7 @@ count) do_count "$@" ;;
 sha256) do_sha256 "$@" ;;
 stamp) do_stamp "$@" ;;
 window) do_window "$@" ;;
+slice-len) do_slice_len "$@" ;;
 slice) do_slice "$@" ;;
 *) usage "unknown subcommand: $op" ;;
 esac

@@ -1,8 +1,9 @@
 #!/bin/sh
-# forge.sh: the forge reads of stage 1 and of resume, as eight subcommands.
+# forge.sh: the forge reads of stage 1 and of resume, as nine subcommands.
 #
 # Usage:
 #   sh forge.sh partial-clone <repo>
+#   sh forge.sh flagged <repo>
 #   sh forge.sh gh-hosts <host>
 #   sh forge.sh pr-field <json file> <field>
 #   sh forge.sh collisions <open-prs.json> <PR number> <limit> <paths file> <sink>
@@ -11,11 +12,17 @@
 #   sh forge.sh issue <host> <owner> <repo> <n> <sink>
 #   sh forge.sh parent <host> <owner> <repo> <n> <sink>
 #
-# partial-clone prints the keys of the repository's config that mark a partial clone;
-# git's exit code: 0 a partial clone, 1 none, another code an error. gh-hosts prints the
+# partial-clone prints the keys of the repository's config that mark a partial clone: each
+# remote.<name>.promisor that git reads as the boolean true, extensions.partialclone and
+# each remote.<name>.partialclonefilter, whatever the promisor value. Exit 0 a partial
+# clone, a promisor value git cannot read as a boolean included (git's message on
+# stderr); 1 none; git's code for any other failure. flagged prints the number of paths
+# that git ls-files -v, run with core.fsmonitor off, tags S, h or s, read whole from a temporary file; git's code when
+# ls-files fails. gh-hosts prints the
 # number of hosts gh is logged in to for <host>, with CR stripped. pr-field prints one
 # field of a `gh pr view` JSON file, with CR stripped: <field> is headRefOid, headRefName,
-# baseRefName, baseRefOid, url, number, state or title. collisions reads <paths file>, one
+# baseRefName, baseRefOid, url, number, state, title or mergeCommit, which prints the oid of
+# the merge commit, or nothing when the file has none. collisions reads <paths file>, one
 # repo-relative path per line (a trailing CR is stripped, an empty line is skipped), and
 # runs collisions.sh beside this script on <open-prs.json>, <PR number>, <limit> and
 # those paths. pr-hash, review-comments, issue and parent write the projection of the
@@ -98,13 +105,47 @@ cannot() {
 
 # the programs, one per subcommand; the arguments are in $a1 to $a4
 p_partial_clone() {
-	git -C "$a1" config --get-regexp '^(remote\..*\.promisor|extensions\.partialclone)$'
+	keys=$(git -C "$a1" config --get-regexp '^(extensions\.partialclone|remote\..*\.partialclonefilter)$')
+	ks=$?
+	[ "$ks" -le 1 ] || return "$ks"
+	hit=0
+	[ "$ks" -ne 0 ] || hit=1
+	pv=$(git -C "$a1" config --type=bool --get-regexp '^remote\..*\.promisor$')
+	case $? in
+	0)
+		while IFS= read -r line; do
+			case $line in
+			*' true')
+				printf '%s\n' "$line"
+				hit=1
+				;;
+			esac
+		done <<EOF
+$pv
+EOF
+		;;
+	1) ;;
+	*) hit=1 ;;
+	esac
+	[ -z "$keys" ] || printf '%s\n' "$keys"
+	[ "$hit" -eq 1 ]
+}
+p_flagged() {
+	tmpf=$(mktemp) || cannot "make a temporary file" "${TMPDIR:-/tmp}"
+	git -c core.fsmonitor=false -C "$a1" ls-files -v > "$tmpf" || return $?
+	fc=$(grep -c '^[Shs] ' < "$tmpf")
+	[ $? -le 1 ] || cannot "read" "$tmpf"
+	printf '%s\n' "$fc"
 }
 p_gh_hosts() {
 	gh auth status --json hosts --hostname "$a1" --jq '.hosts | length'
 }
 p_pr_field() {
-	jq -r ".$a2" -- "$a1"
+	if [ "$a2" = mergeCommit ]; then
+		jq -r '.mergeCommit.oid // empty' -- "$a1"
+	else
+		jq -r ".$a2" -- "$a1"
+	fi
 }
 p_collisions() {
 	sh "$here/collisions.sh" "$a1" "$a2" "$a3" "$@"
@@ -122,12 +163,13 @@ p_parent() {
 	gh api --hostname "$a1" graphql -f query='query($owner: String!, $repo: String!, $n: Int!) { repository(owner: $owner, name: $repo) { issue(number: $n) { parent { number url repository { nameWithOwner } } } } }' -f owner="$a2" -f repo="$a3" -F n="$a4" --jq '{parent: (.data.repository.issue.parent | if . then {number, url, repo: .repository.nameWithOwner} else null end)}'
 }
 
-[ $# -ge 1 ] || usage "forge.sh partial-clone | gh-hosts | pr-field | collisions | pr-hash | review-comments | issue | parent, then its arguments"
+[ $# -ge 1 ] || usage "forge.sh partial-clone | flagged | gh-hosts | pr-field | collisions | pr-hash | review-comments | issue | parent, then its arguments"
 sub=$1
 shift
 sunk=0
 case $sub in
 partial-clone) want=1 producer=p_partial_clone ;;
+flagged) want=1 producer=p_flagged ;;
 gh-hosts) want=1 producer=p_gh_hosts ;;
 pr-field) want=2 producer=p_pr_field ;;
 collisions) want=4 sunk=1 producer=p_collisions ;;
@@ -176,7 +218,7 @@ case $sub in
 gh-hosts) word_ok "$a1" || usage "the host holds a character outside letters, digits and ._:- or starts with -" ;;
 pr-field)
 	case $a2 in
-	headRefOid | headRefName | baseRefName | baseRefOid | url | number | state | title) ;;
+	headRefOid | headRefName | baseRefName | baseRefOid | url | number | state | title | mergeCommit) ;;
 	*) usage "unknown field '$a2'" ;;
 	esac
 	;;

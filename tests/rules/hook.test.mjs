@@ -218,10 +218,10 @@ test('the matcher of the PreToolUse hook takes a shell call and a tool named ser
   for (const name of ['rename_chat', 'tool_search_tool', 'apply_patch', 'view', 'skill']) assert.equal(whole.test(name), false, name);
 });
 
-test('plugin.json names the plugin rules at version 0.2.1, with a description of the whole plugin', () => {
+test('plugin.json names the plugin rules at version 0.2.2, with a description of the whole plugin', () => {
   const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'rules');
-  assert.equal(manifest.version, '0.2.1');
+  assert.equal(manifest.version, '0.2.2');
   assert.equal(typeof manifest.description, 'string');
   for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
     assert.equal(manifest.description.includes(word), true, word);
@@ -231,10 +231,10 @@ test('plugin.json names the plugin rules at version 0.2.1, with a description of
 
 test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), '118dd34679667ce495cc59dde656d94f20dcf5d0c9bcba3aeeb396415a4f9269');
-  assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '97a4133ab93b4706c4b4e9649d9ff715e0a9e19dc811ac6630e73ec2cb2be7da');
-  assert.equal(sha(join(PLUGIN, 'rules/core.md')), '2c0f87278c2391fd3474c883e84a7c014aa0cdf6041c43d1ac753eed70fb6975');
-  assert.equal(sha(join(PLUGIN, 'rules/style.md')), 'e83d30c37971e3108c70faa8e57a09241eb803629971df831316b6e203e15a69');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), '7eee3ade34cb968ac8df9344848d087565db234438581e2b3ecdf9953be639b9');
+  assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '0e09264e7b3283d8ae57b6320fd20e8a3b02d359baf3b0db1012d2a3daabf8b5');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), '753b326454f0318e2d0d75c9926a5962988f0fc5395c4e2e9c18e629e25cee6d');
+  assert.equal(sha(join(PLUGIN, 'rules/style.md')), '1fb47310bc8a1d700b5583bbea4049b60982728eae25c506c92855e443c97498');
   assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
 });
 

@@ -13,6 +13,9 @@
 //     folder's group, which is not grouped again: the file's path selects them all
 //   - sibling groups under one fifth of <split> are merged in byte order of path, a folder's own files last; a merged group
 //     closes when it reaches that fifth, names its files one by one, and is never made of one group alone
+//   - a group's paths stay within 8,000 characters, one space between them, so that a review's command line holds them on
+//     every system: a folder's own files are cut, in byte order, into groups that fit, and a merged group closes before a
+//     group that would take it past the bound; a single path longer than the bound is a group of its own
 //   - a slug is the group's path in lowercase with each run outside [a-z0-9] written as one `-`; a folder's own files end in
 //     `root` and a merged group in `small`; a path that gives no slug is `group`; a slug already taken, `all` included,
 //     gets `-2`, else `-3`, and so on
@@ -27,6 +30,20 @@ export const USAGE = 'usage: git diff --numstat -z --no-renames <merge-base>...H
 
 const bytes = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 const sum = (groups) => groups.reduce((n, g) => n + g.lines, 0);
+const PATHS = 8000;
+// The characters the paths of these files take, one space between them.
+const text = (files) => files.reduce((n, f) => n + f.path.length + 1, -1);
+
+// A folder's own files as groups whose paths fit within PATHS; any other group as it is.
+function cut(g) {
+  if (g.key !== '.') return [g];
+  const parts = [[]];
+  for (const f of g.files) {
+    if (parts.at(-1).length > 0 && text([...parts.at(-1), f]) > PATHS) parts.push([]);
+    parts.at(-1).push(f);
+  }
+  return parts.map((files) => ({ ...g, files, lines: sum(files) }));
+}
 const slugOf = (path) => path.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 // The numstat records as [{ path, segs, lines }], or null when the text is not such records.
@@ -71,7 +88,7 @@ function groupsOf(files, depth, parent, split) {
   for (const g of kids) {
     const deeper = g.key !== '.' && g.lines > split ? groupsOf(g.files, g.key.split('/').length + 1, g.key, split) : null;
     if (deeper) out.push(...deeper);
-    else kept.push(g);
+    else kept.push(...cut(g));
   }
   kept.sort((a, b) => (a.key === '.') - (b.key === '.') || bytes(a.key, b.key));
   const floor = split / 5;
@@ -86,6 +103,7 @@ function groupsOf(files, depth, parent, split) {
       out.push(g);
       continue;
     }
+    if (open.length > 0 && text([...open.flatMap((o) => o.files), ...g.files]) > PATHS) close();
     open.push(g);
     if (sum(open) >= floor) close();
   }

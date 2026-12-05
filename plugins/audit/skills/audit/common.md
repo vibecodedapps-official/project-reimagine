@@ -41,7 +41,10 @@ Every rule holds in every stage, for the orchestrator and for every agent.
    program call with no pipe, redirect, `&&`, `;`, variable or wildcard, a path
    placeholder standing for the absolute path in double quotes (`SKILL.md`, Commands),
    with `<scripts>` the absolute path its prompt names:
-   - `git -C "<repo>" <command>` for `show`, `log`, `grep`, `ls-files`, `rev-parse`,
+   - `git -C "<repo>" <command>` for `show` and `log` with `--no-textconv`, since a diff
+     they print runs any filter the repository's configuration names (a
+     `git -C "<repo>" show "<sha>:<path>"` blob read runs none and needs no flag), `grep`,
+     `ls-files`, `rev-parse`,
      `merge-base`, `ls-tree`, `cat-file` with `-t`, `-s` or `-p`, `branch --list`, and
      `diff --no-ext-diff --no-textconv --no-color <base>...<head>`, as in
      `git -C "<repo>" diff --no-ext-diff --no-textconv --no-color <base>...<head>`; in a
@@ -54,8 +57,8 @@ Every rule holds in every stage, for the orchestrator and for every agent.
    - the read and search tools over an exported file under the run directory;
      `git -C "<repo>" grep` over a pinned tree; `sh "<scripts>/forms.sh" count` with
      `lines`, `records` or `bytes` of a file; and, for a digester's byte range,
-     `sh "<scripts>/forms.sh" window` and `sh "<scripts>/forms.sh" slice`, in slices of at
-     most 24000 bytes;
+     `sh "<scripts>/forms.sh" slice-len` and `sh "<scripts>/forms.sh" slice`, in slices of
+     at most 18000 bytes and 1000 lines, measured with one byte and one line more;
    - `sh "<scripts>/forms.sh" run file "<scratch folder>/<name>" git -C "<repo>" <read-only command>`,
      which keeps the raw output in its own scratch folder; a search pattern reaches
      `git grep` through `-f "<scratch folder>/pattern-<n>.txt"`, a file it writes with the
@@ -316,9 +319,11 @@ Every agent:
    `refused: <tool> <path or first line of the command>; ...`, or writes `none refused`.
    A refused read is something the agent did not see. A read that a retry then made in full,
    such as a smaller page of the same file, is not listed.
-5. Ends the file with the line `status: complete`, as its last line. A merger that cannot
-   read an input to its end ends it instead with `status: failed at <file>:<line>`. The
-   file is final then: the agent writes nothing to it afterwards.
+5. Ends the file with the line `status: complete`, as its last line. A merger or the late
+   adversary that cannot read an input to its end ends it instead with
+   `status: failed at <file>:<line>`, and a digester that cannot read its range to its end
+   with `status: failed at byte <offset>`. The file is final then: the agent writes nothing
+   to it afterwards.
 6. Returns only the output path and one line of status.
 
 Only the merger may add an `opened:` heading, before `consumed:`, listing each ledger

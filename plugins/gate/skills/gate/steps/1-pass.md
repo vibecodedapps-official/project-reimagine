@@ -27,13 +27,13 @@ Each review is one launch of the stand-in (The stand-in). At most `parallel` run
 
 ## The stand-in
 
-1. Write `diff-<n>[-<slug>].patch` in the record with `git --literal-pathspecs diff <merge-base>...HEAD`, giving `--output=<the patch's absolute path>` after the range and, for a split pass, then `-- ` and the group's `paths`.
+1. Write `diff-<n>[-<slug>].patch` in the record with `git --literal-pathspecs diff --no-prefix <merge-base>...HEAD`, giving `--output=<the patch's absolute path>` after the range and, for a split pass, then `-- ` and the group's `paths`.
 2. Launch an agent (SKILL.md, Roles), at `models.reviewer` where the key names one, with the level word as the launch's reasoning effort, in pass 1 as in every later pass. The request names the patch's absolute path, the merge-base, the checkout's absolute path, and the instruction files and conventions of SKILL.md, Approval scope, rule 1, tells the agent to edit nothing, run no git command that writes and start no background command, and asks for a review of the whole change for correctness bugs, the reply ending in a fenced json array of objects with `file`, `line`, `summary` and `failure_scenario`, with repository-relative paths, and `[]` when there are none. The launches of a pass go as The reviews says.
 3. Save the reply as `review-<n>[-<slug>].md` with the file tool, and set `engine` to `stand-in` in `passes.json`, since a record the source's gate made may say `subprocess`.
 
 ## Findings
 
-Run `node "<scripts>/findings.mjs" <n> <record>/findings.json <output>...` with every review output of the pass. It reads them all. On exit 0 it has written the ledger and prints a summary on stdout; otherwise it writes nothing and prints one stderr line per bad output.
+Run `node "<scripts>/findings.mjs" <n> <record>/findings.json <output>...` with every review output of the pass. It reads them all. On exit 0 it has written the ledger and prints a summary; otherwise it writes nothing and prints one stderr line per bad output.
 
 On exit 0, write one `reviews[]` entry per output from the summary:
 
@@ -45,7 +45,7 @@ On exit 0, write one `reviews[]` entry per output from the summary:
 
 A failed review is a non-zero exit of `findings.mjs` or a launch that ended in a tool error. Write the pass `"status": "failed"` with its `ended`, one `reviews[]` entry per output with `null` numbers, and `next` left `null`; keep the stderr lines for the report; end the run `unconverged`. Never write a finding list of your own.
 
-A `findings: warning:` line on stderr names an entry that an earlier triage matched without writing its `match`. Before this triage, add the `match` to that entry in `findings.json`, the earlier id being the one that pass's `findings` in `passes.json` keys the finding under, else the one its reason names, and key the finding under that id in the earlier pass. With neither, leave the entry. Either way the report's Log names it.
+A `findings: warning:` line naming an `element` reports one dropped as no finding. Any other names an entry that an earlier triage matched without writing its `match`. Before this triage, add the `match` to that entry in `findings.json`, the earlier id being the one that pass's `findings` in `passes.json` keys the finding under, else the one its reason names, and key the finding under that id in the earlier pass. With neither, leave the entry. Either way the report's Log names it.
 
 ## Triage
 
@@ -58,7 +58,7 @@ Before any fix, sort every finding of the pass into one bucket with a one-line r
 1. A finding the script printed with a bucket keeps it and its reason: a regression arrives as `fix`, a carried rejection as `reject`, a returning deferral as `defer`. Sort the rest.
 2. A finding the script marked `new` may be a defect an earlier review worded differently. The summary prints its `candidates`: earlier entries of the same file that no review of this pass reported, nearest line first, then entries of other files that share an identifier with it. When the finding is the same defect as a candidate, it takes what the script gives a returning entry of the candidate's state: `fix` and `regressed` for a fixed one, `reject` and `carried` for a rejected or carried one, `defer` and `deferred` for a deferred one. A match to a regressed entry gives no bucket: sort it with the rest, its state staying `regressed`.
 3. Write each ledger entry's bucket and reason in its `passes.<n>` and set its state: `open` for `fix`, with a regression staying `regressed`, `deferred` for `defer`, `rejected` for `reject`. A matched finding's `match`, `{"of": "<earlier id>", "reason": "<why>"}`, goes in this same write, never a later one.
-4. Write `findings` in the pass entry, `{"<id>": {"bucket": "<bucket>", "reason": "<reason>"}}` for every finding of the pass, a matched one under the earlier id, and write `findings.json`, both before the fix round. Then run `node "<scripts>/findings.mjs" --check <n> <record>/findings.json`, and repair each entry a `findings: warning:` line names, as above.
+4. Write `findings` in the pass entry, `{"<id>": {"bucket": "<bucket>", "reason": "<reason>", "file": "<the summary's file>"}}` for every finding of the pass, a matched one under the earlier id, and write `findings.json`, both before the fix round. Then run `node "<scripts>/findings.mjs" --check <n> <record>/findings.json`, and repair each entry a `findings: warning:` line names, as above.
 
 With more than 30 findings to sort, readers do the reading: read-only agents (SKILL.md, Roles), at `models.reader` where the key names one, one per batch of at most 40 findings, the launches in batches within the number the host allows at a time, each batch one message, each reader named in the Log. A reader gets its findings with file, line, summary and failure scenario, each `new` finding's `candidates`, the merge-base, the checkout path, and the instruction files and conventions of SKILL.md, Approval scope, rule 1, and is told to edit nothing, run no git command that writes and start no background command. Per finding it returns:
 
@@ -70,6 +70,6 @@ With more than 30 findings to sort, readers do the reading: read-only agents (SK
 - a recorded decision or rule the finding conflicts with, or an instruction file it rests on that the brief does not name, or `none`;
 - one line of evidence with its file and line.
 
-A reader never returns a bucket; you sort from the replies. Take a `same as` as given when its candidate is rejected, carried or deferred, and check it against the code when the candidate is fixed or regressed. Read the cited code yourself for every finding you put in `fix` and for every `unsure`. A failed reader call is retried once; then you read that batch.
+A reader never returns a bucket; you sort from the replies. Take a `same as` as given when its candidate is rejected, carried or deferred, else check it against the code. Read the cited code yourself for every finding you put in `fix` and for every `unsure`. A failed reader call is retried once; then you read that batch.
 
 In "no fixes" mode, or with an empty `fix` bucket, the run goes to `steps/3-next.md`. Otherwise it goes to `steps/2-fix.md`.

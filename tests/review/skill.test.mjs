@@ -73,8 +73,12 @@ test('no file of the skill names a plugin variable, which this host fills in for
 });
 
 test('posts.mjs and its test are the source files, byte for byte', () => {
-  assert.equal(sha(new URL('scripts/posts.mjs', REVIEW)), 'cb204a7e5b65e1596bff85b7b549d041783f55c681ce68ff17c18458e8e9586e');
-  assert.equal(sha(new URL('posts.test.mjs', import.meta.url)), '9945b40ced89791ac3c3ee7c078639a3cff972fe71733ba14f76701914a25980');
+  assert.equal(sha(new URL('scripts/posts.mjs', REVIEW)), 'd0415084460582bb14813d8165260384ba2ca59839413096741f6ea68886069b');
+  assert.equal(sha(new URL('posts.test.mjs', import.meta.url)), 'b25fd18bc0f277cbff6fd0dedc5b4948f1079ed2bcaeea01636a61892d3c4228');
+});
+
+test('follow-up.md is the source file, byte for byte', () => {
+  assert.equal(sha(new URL('skills/run/follow-up.md', REVIEW)), '6a619ee1cf2f2d02e3bb9605549fb53b3ed057e333cbde98b0bd747b2e2f243a');
 });
 
 test('the plugin\'s LICENSE is the root LICENSE, byte for byte', () => {

@@ -1,6 +1,6 @@
 # rules
 
-The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.64. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a refactor review against the rules, a handoff prompt and a check on drafts written for other people.
+The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.66. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a refactor review against the rules, a handoff prompt and a check on drafts written for other people.
 
 Status: the block, the notice at session start and the skill `/rules` ran in the Agents window on 2026-12-02, from an install of 0.2.0 from the catalog (`docs/acceptance.md`, item 8). The outbound check ran there the same day (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included. No session has run `draft`, `handoff-prompt` or `refactor`, and none of this has run in Copilot CLI.
 
@@ -12,7 +12,7 @@ Status: the block, the notice at session start and the skill `/rules` ran in the
 - The skill `rules`, which you invoke yourself, expected to be listed as `/rules`.
 - The skill `refactor`, which you invoke yourself. It reviews a repository against the house rules and the repository's own instruction files and, on your yes, writes one ticket file per bundle to the repository's ignored scratch directory, else to the data folder.
 - The skill `handoff-prompt`. It writes a prompt that carries this session's work to a later one, from a summary of a discussion or a single idea, for you to paste. It writes no file.
-- The skill `draft`, which a session is meant to reach on its own when it writes a message for someone else. It checks each version of the finished draft before it is shown or published: it strikes detail no reader acts on, verifies what the draft states, and keeps its notes for you outside the draft.
+- The skill `draft`, which a session is meant to reach on its own when it writes a message for someone else. It checks each version of the finished draft before it is shown or published: it strikes detail no reader will use, verifies what the draft states, and keeps its notes for you outside the draft.
 - The outbound check, a hook that denies a commit, a push or a forge post holding a string you listed. It does nothing until the list exists (see Outbound check).
 - A hook at session start that prints one notice line when the block is older than the plugin's rules.
 
@@ -39,7 +39,7 @@ The plugin keeps the source's name, `rules`, so uninstall the source's `rules` b
 
 ## Use
 
-Run `/rules`. It shows the change as a diff and asks before it writes. Once per change. The first line of what it shows is `target:`, the path of the file it would change.
+Run `/rules`. It shows the change as a diff and asks before it writes. Once per change. Only the change you were shown is written: where another session planned a change after it, your yes is refused and you run `/rules` again. The first line of what it shows is `target:`, the path of the file it would change.
 
 - `/rules`: add the block, or update it when the plugin's rules are newer.
 - `/rules --remove`: take the block out.
@@ -50,7 +50,7 @@ Run `/rules`. It shows the change as a diff and asks before it writes. Once per 
 
 Any other argument is refused, and nothing runs. The skill's name is `rules` and so is its plugin's, and the Agents window listed the skill `gate` of the plugin `gate` as `/gate` (items 1 (b) and 3); this one is listed as `/rules` too (item 8 (g)). A skill of a plugin is otherwise listed as `/<plugin>:<skill>` there, and the window lists `/rules:draft`, `/rules:handoff-prompt` and `/rules:refactor` (item 8 (g)). Copilot CLI's documentation gives `/<skill>`, so the three are expected under their own names in the CLI, which no run has shown.
 
-Run `refactor` in a repository for a read-only review of the whole tree against the house rules and the repository's own instruction files: the root `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `.claude/rules/**/*.md`, and no file they import. It launches one read-only agent per area and then one agent per area that tries to refute the findings. The findings come back in bundles; on your yes it writes one ticket file per bundle, and prints a `reimagine loop <path>, thorough` line for each. The line needs the `loop` plugin, which the same catalog lists.
+Run `refactor` in a repository for a read-only review of the whole tree against the house rules and the repository's own instruction files: the root `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `.claude/rules/**/*.md`, and no file they import. It launches one read-only agent per area and then one agent per area that tries to refute the findings. The findings come back in bundles; on your yes it writes one ticket file per bundle, and prints a `reimagine loop "<path>", primary "<repository>", thorough` line for each. The line needs the `loop` plugin, which the same catalog lists.
 
 Ask for a handoff prompt, or run `handoff-prompt`, for a prompt that carries this session's work to a later session, from a summary or a single idea, in one block for you to paste; it states what was settled and what is open as you left it, suggests nothing, and writes no file.
 
@@ -64,7 +64,7 @@ The plan file `rules-plan.json`, the state file `rules-state.json` and a lock fo
 
 The script works the folder out from `COPILOT_HOME` in the environment of the shell that runs it. The hook's process had that variable in the Agents window (item 6), and so had a session's shell there (item 7 (c)). Where a shell does not, the script reads and writes under `~/.copilot` while the host may read another folder. Look at the `target:` line before you answer yes.
 
-The command line is `node rules.mjs <verb> [args]`, with the verbs `status`, `plan`, `remove`, `apply`, `decline` and `session-start`, and no folder argument. Any argument a verb does not take is refused for `status`, `plan`, `remove`, `apply` and `decline`. `session-start` given any argument prints nothing and exits 0, as it does on every error, so a hook entry in the source's form, with a folder after `session-start`, shows no notice.
+The command line is `node rules.mjs <verb> [args]`, with the verbs `status`, `plan`, `remove`, `apply`, `decline` and `session-start`, and no folder argument. `plan` and `remove` save the change under an id that they print on a `plan:` line, and `apply` and `decline` take that id and refuse a saved plan with another id or none. Any argument a verb does not take is refused for `status`, `plan`, `remove`, `apply` and `decline`. `session-start` given any argument prints nothing and exits 0, as it does on every error, so a hook entry in the source's form, with a folder after `session-start`, shows no notice.
 
 ## The house rules block
 
@@ -82,7 +82,7 @@ The house rules ask every session to log what it learned about its rules and con
 
 ## Backups
 
-Before it changes an existing file, the script copies it to `<path>.reimagine-backup-<YYYYMMDDHHMMSS>`.
+Before it changes an existing file, the script copies it to `<path>.reimagine-backup-<YYYYMMDDHHMMSS>`, with `-2`, `-3` and so on added where that name is taken.
 
 ## Startup notice
 
@@ -92,7 +92,7 @@ When the block in your file is older than the plugin's, the first message of a s
 {"additionalContext":"rules: the house rules in <path> are older than this plugin's; tell the user that /rules updates them"}
 ```
 
-The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. The line is context for the session, which is asked to tell you. In the one session that tested it the session did not tell the owner unasked, and repeated the line when asked whether anything at its start spoke of the house rules (item 8 (d)).
+The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. A block that a newer version of the plugin wrote gives no notice, and `/rules` leaves it as it is. The line is context for the session, which is asked to tell you. In the one session that tested it the session did not tell the owner unasked, and repeated the line when asked whether anything at its start spoke of the house rules (item 8 (d)).
 
 The entry has no matcher and a timeout of 10 seconds. In the Agents window a `SessionStart` hook ran when the first message was sent, not when the session opened, and `additionalContext` from such an entry reached the session (`docs/architecture.md`, Hooks; items 2 (h) and (i)). An entry in the form of `exec` under `SessionStart` ran there too (item 8 (d)).
 
@@ -121,8 +121,9 @@ Where this section says the hook gives a warning, this plugin's hook asks instea
 - At a command that holds the words `git` and `push`: the messages of the commits on any local branch that no remote-tracking branch holds yet, so a commit on a branch you are not pushing is denied too. `git` does not count as part of a path, as in `.git` or `~/git/app`, and `git stash push` is no push, nor is a plain `git stash` call. Under Bash a backslash and a line break join a line before the words are looked for.
 - At a plain `git push` also: its own words, the commits of a tag it names and the name of the branch you are on, so a listed string in a refspec or a branch name is denied as well.
 - At a plain `git push` also: the commit that the source of a refspec names by a ref, an id or a pattern such as `refs/tmp/*`, as one more tip. With `--mirror`, or in a push of more than 64 words or 4,000 characters, every ref is read. The word after `-o` or `--push-option` is read as a source too, so a push can be denied for a listed string in a commit it does not send.
-- A file named with `=`: after `--file`, `--body-file`, `--notes-file` and `--input` always, and after `-F` where a file of that name is there, since it may be a field. A value with `=` stays in the searched command. `-F` also counts behind one to three lower-case letters of a cluster, as `-qF msg.txt` or `-qFmsg.txt`; the word after a cluster stays in the searched command too, since it may be text joined to `-m`, as in `-mF./notes.txt`, which bash hands on in one word.
+- A file named with `=`: after `--file`, `--body-file`, `--notes-file` and `--input` always, and after `-F` where a file of that name is there, since it may be a field. A value with `=` stays in the searched command. `-F` also counts behind one to three lower-case letters of a cluster, as `-qF msg.txt`, `-qFmsg.txt` or `-qF=msg.txt`, where git takes the `=` as part of the file's name; the word after a cluster stays in the searched command too, since it may be text joined to `-m`, as in `-mF./notes.txt`, which bash hands on in one word.
 - A file named in the .NET calls `[IO.File]::ReadAllText(`, `ReadAllLines(` and `ReadLines(`, with `System.` before `IO` or not, as the first argument. The path stays in the searched command, since after `--%` PowerShell hands the rest of the line on as typed, so a call there, as in `git commit --% -m [IO.File]::ReadAllText('notes.txt')`, is the message.
+- Under PowerShell, which on Windows is how the hook reads every shell call (What differs from the source), a path in single quotes with a doubled quote inside, as `'O''Brien.txt'`, is read as PowerShell reads it and also as Bash would.
 - A named file saved as UTF-16 with a byte order mark, as a redirect in Windows PowerShell saves one, is read as such and searched as UTF-8 too.
 - A file that a quoted message only names, after `cat`, `gc`, `type`, `Get-Content`, `@`, a cluster's `-F` or a .NET call, is read too, so the commit is denied for a listed string in that file.
 - At an MCP tool call: every string value the tool is given.
@@ -217,13 +218,13 @@ A read through `gh` or an MCP tool whose text holds a listed string is denied to
 - `refactor` launches its agents with the tool the host gives, its general-purpose agent, and sets a model only where an instruction file names one for reviews, since a short model name was refused for an agent whose file requires its model (item 5); the source launches at model `sonnet`. It has no cap of 20: the launches stay within what the host allows at a time. The repository's instruction files are the list that `docs/architecture.md` gives for this host, and the source's nested `CLAUDE.md` and `AGENTS.md` files, imports and `.claude/skills/` are not read. The ticket directory, when the repository has no ignored scratch directory, is `refactor/<key>/` in the data folder, where the source uses its plugin data directory. The time in a ticket's name is UTC as `YYYYMMDD-HHMMSS`, from `date -u +%Y%m%d-%H%M%S` in a POSIX shell and `(Get-Date).ToUniversalTime().ToString('yyyyMMdd-HHmmss')` in PowerShell. `/primer` is named as the source's plugin, which the port does not have, and the lines for the loop are followed by a sentence that they need the `loop` plugin, which the same catalog lists.
 - The source's feedback log paragraph and its note on `/reload-plugins` after an update are not carried: they rest on Claude Code's settings and commands, and no run shows what this host does with a session open during an update.
 - The hook entries are written with `exec` and `args`, the form that ran in the Agents window (item 2 (c)), and have no `onFailure`, which changed nothing in the host (items 1 (d) and 2 (e)).
-- `scripts/outbound.mjs` and `scripts/chain.mjs` are the source's files at 0.1.64, unchanged. The header comment of `outbound.mjs` names the source's list location; on this host the location is the one above.
+- `scripts/outbound.mjs` and `scripts/chain.mjs` are the source's files at 0.1.66, unchanged. The header comment of `outbound.mjs` names the source's list location; on this host the location is the one above.
 - `scripts/hook.mjs` is the entry the hooks file names. It turns the host's payload into the one the source's script reads, and the script's answer into the form the host documents.
 - Under the event name this plugin uses, the host names every shell call `Bash`. On Windows the hook reads such a call as PowerShell, the shell the host's sessions were seen to use there. This is an inference, and only the Agents window has shown it: there a command sent with the `powershell` tool, which named a file as `$env:TEMP\note.md`, was read by PowerShell's rules, and no session sent a call with a Bash tool (`docs/acceptance.md`, item 6 (g)). Where it is wrong, a command sent to a Bash tool on Windows is read by PowerShell's rules: a `$NAME` in a path is not replaced by its value, and a path such as `/c/Users/...` or `/tmp/...` is not turned into its Windows form, so a file named that way is not read. The hook then asks where the file is named through an option such as `--body-file`, and says nothing where it is named another way, such as after `cat`, so a listed string in that file is not caught. A push is still read from its commits, unless the command names its folder in such a path form: the push is then denied as from a folder that was not found.
 
 ## Uninstall
 
-1. Run `/rules --remove` to take the block out. It gives back the original bytes of the file, except after `/rules --adopt`: an adopt moved your own copies of the rules into the block, and remove does not put them back. The backup that the adopt wrote, `<path>.reimagine-backup-<YYYYMMDDHHMMSS>`, holds the file as it was before the adopt, with those lines. A file the plugin created is deleted, unless you added text to it.
+1. Run `/rules --remove` to take the block out. It gives back the original bytes of the file, except after `/rules --adopt`: an adopt moved your own copies of the rules into the block, and remove does not put them back. The backup that the adopt wrote, `<path>.reimagine-backup-<YYYYMMDDHHMMSS>` or that name with a number added, holds the file as it was before the adopt, with those lines. A file the plugin created is deleted, unless you added text to it.
 2. In the Agents window, use the Agent Customizations editor's Uninstall. In Copilot CLI or a Copilot session, run `/plugin uninstall rules`.
 3. Delete the folder `project-reimagine/rules` under your config folder, and `rules-outbound.txt` there if you made it. The uninstall leaves both.
 

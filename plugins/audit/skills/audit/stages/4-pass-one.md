@@ -114,8 +114,9 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
       entries, with those hashes. Confirm each with `git -C "<run dir>" hash-object --no-filters "<run dir>/<file>"`;
       a file whose hash differs from its entry counts at its current hash. A
       `not_applicable` stage adds nothing; a `failed` stage adds the outputs it completed.
-   2. Compare the set with the report's `consumed:` list. A final file the list lacks, or
-      lists with another hash, is a miss.
+   2. Compare the set with the report's `consumed:` lists. A top-up appends a list, so
+      per file the hash in the last list that names it is the report's hash. A final
+      file no list names, or named with another hash, is a miss.
    3. No miss: the scope clears the barrier. Start its pass two at once, per
       `"<skill>/stages/5-pass-two.md"`, without waiting for other
       scopes.
@@ -125,7 +126,7 @@ barrier miss. SKILL.md and `common.md` apply throughout and are not restated her
       barrier", names by absolute path `audit-brief.md`, `common.md`,
       `audit-evidence.md`, the scope file `scope/<scope>.md`, the output file
       `pass1/<scope>.md`, the scripts folder `<scripts>` and the scratch folder `tmp/agents/pass1-<scope>-<n>/`, `<n>`
-      counting the scope's top-ups from 1, and gives each missed digest and map path with
+      the next free number (SKILL.md, Agent launch rules, rule 3), and gives each missed digest and map path with
       its hash and the scope's questions. The agent definition holds the top-up duties.
    5. A top-up succeeded when the file ends with `status: complete`, holds a top-up
       section, and keeps the saved report: strip CR from every line, take the saved copy
