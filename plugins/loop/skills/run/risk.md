@@ -40,11 +40,11 @@ The final reviewer's effort at Step 5 is its reasoning effort. The effort in for
 | `xhigh` | `xhigh` | `xhigh` |
 | `max` | `max` | `xhigh` |
 
-The final reviewer's effort is never above `xhigh`: the word "max" gives `xhigh` to the final reviewer while other launches keep `max`. A floored run uses at least `high` in both columns, and no hint lowers that. The final reviewer of Step 5 takes the last column as its reasoning effort. Record the level in `run.md`.
+The final reviewer's effort is never above `xhigh`: the word "max" gives `xhigh` to the final reviewer while other launches keep `max`. A floored run raises the reviewers' effort and the final reviewer's effort as Risk floor, above, says. The final reviewer of Step 5 takes the last column as its reasoning effort. Record the level in `run.md`.
 
 ## Effort hint
 
-Effort words in the request set the effort (SKILL.md, Reading the request). The hint never lowers a floored run below `high`: a floored run with "quick" passes `high`. A hint above `high` stands.
+Effort words in the request set the effort (SKILL.md, Reading the request). The hint never lowers what Risk floor, above, raises: a floored run with "quick" passes `high` to its reviewers. A hint above `high` stands.
 
 Record the hint, the floor and the effort in force in `inputs.md`, and name all three and the Step 5 level in the report.
 

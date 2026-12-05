@@ -14,7 +14,7 @@ The primary is the `<checkout>` of Step 0, Primary checkout (the toplevel of the
 
 **Steps 0.2 to 0.4.** Run each per repository, with its own base branch, base commit, start commit and planning snapshot. "base <branch>" and the `base` key set the primary's base alone; an additional repository takes its remote's default branch.
 
-**Step 0.3.** The worktree exception applies to the primary only. For an additional repository, record its skip-worktree and assume-unchanged paths that differ from HEAD. No slice may edit them, because the edit is invisible to diff, `git add -N` and staging. A plan that needs one ends the run `blocked` at Step 2.
+**Step 0.3.** The worktree exception applies to the primary only. An additional repository's flagged paths are recorded as the primary's are, and Step 2 gives none of them to a slice (`steps/1-plan.md`, Step 2).
 
 **Step 0.5.** The record lives only in the primary's original checkout. `inputs.md` and `run.md` get a section per repository.
 
@@ -41,7 +41,7 @@ After the user answers the adoption question with a yes or a subset, run these i
 1. Host detection for each.
 2. Step 0.1 for each, and print the permission statement again.
 3. Step 0.2 for each: base branch and base commit.
-4. Step 0.3 clean-tree check for each. A dirty tree ends the run `blocked`.
+4. Step 0.3 clean-tree check and flagged-path record for each. A dirty tree ends the run `blocked`.
 5. The branch question below.
 6. Step 0.2's continue checks for each repository that continues a branch.
 7. Step 0.2's start commit, Step 0.4 and the `.reimagine/` exclude for each.
@@ -58,6 +58,6 @@ The shared stem of two names is their longest common prefix, kept whole when it 
 
 Print one line per repository: `<path>: suggested <branch>[, <branch>]` or `<path>: no suggestion`. Then ask: reply `yes` to take the single suggestion where a repository has exactly one, then give one `<path>@<branch>` or `<path>@new` line for each other repository.
 
-Validate each branch with `git check-ref-format --branch` and the exact remote ref `refs/heads/<branch>`. A branch that is missing from the remote, or a reply that does not cover every repository, ends the run `stopped`.
+A `<path>@new` line gives that repository a new branch with the run's own branch name (SKILL.md, Record), which Step 3.7.2 checks exists neither locally nor on the remote. Validate each other branch with `git check-ref-format --branch` and the exact remote ref `refs/heads/<branch>`. A named branch that is missing from the remote, or a reply that does not cover every repository, ends the run `stopped`.
 
 Return to the step that sent you here.

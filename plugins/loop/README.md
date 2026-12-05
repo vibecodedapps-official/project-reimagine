@@ -1,8 +1,8 @@
 # loop
 
-The port of reimagine-engine's `loop` plugin 0.1.40 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+The port of reimagine-engine's `loop` plugin 0.1.41 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1 has not run on the host.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1 and 0.1.2 have not run on the host.
 
 ## Requirements
 
@@ -36,15 +36,15 @@ The bare `/loop` may be the host's own schedule command and not this skill: the 
 
 Phrases the loop recognizes:
 
-- `plan only`: write and review the plan, change nothing, stop.
+- `plan only`: write and review the plan, change nothing in your checkout, stop.
 - `do not publish`: build and check, then print the commands that push and open the pull request.
 - `confirm the plan`: pause after the plan review and wait for a clear yes. A change you describe gets another review round and the question again; any other reply ends the run `plan-only`.
-- `continue <branch>`: resume that branch and its record.
+- `continue <branch>`: resume that branch and its record. Without a ticket, a file or a description, the run takes up the record's own.
 - `on branch <name>`: use that branch name.
 - `base <branch>`: review against and open the pull request against that branch instead of the repository's default branch.
 - `primary <path>`: work in that checkout instead of the one the session opened. It must be the root of a git checkout or a linked worktree.
 - `also edit <path>` and `also edit <path> on <branch>`: add a checkout the run may change, with its own pull request.
-- `budget <n> minutes`: set the run budget.
+- `budget <n> minutes`: set the run budget. Time spent waiting for your answer to the loop's own questions does not count; time a permission prompt waits does.
 - Effort words: `quick` or `low`, `medium`, `thorough` or `high`, `very thorough` or `xhigh`, `max`. They set the effort of every subagent the run starts. A word counts when it stands as its own phrase, for example after a comma (`reimagine loop #12, thorough`). Work that touches auth, permissions, schemas, row-level security, data access or a public API is always reviewed at `high` or above. The final reviewer works at the word's level, `high` without a word, and never above `xhigh`, so `max` reviews at `xhigh`.
 
 Ticket forms:
@@ -68,7 +68,7 @@ A reference to an open pull request in the repository, not from a fork, continue
 
 ## What invoking approves
 
-Invoking the loop by name approves, for that run only: creating a branch, committing, pushing that branch, opening one pull request per repository, editing the body of a pull request the loop opened, one comment per run on it, and comments on the source tickets. For the open items it cannot settle, it also opens a ticket or comments on an existing one and attaches a record to each ticket it comments on or opens. Your instruction files win: an ask-first rule there still prompts, and one question covers all the tickets of a run's open items.
+Invoking the loop by name approves, for that run only: creating a branch, committing, pushing that branch, opening one pull request per repository, editing the body of a pull request the loop opened, one comment per run on it, and comments on the source tickets. A comment on a pull request the loop did not open is asked first. For the open items it cannot settle, it also opens a ticket or comments on an existing one and attaches a record to each ticket it comments on or opens. Your instruction files win: an ask-first rule there still prompts, and one question covers all the tickets of a run's open items.
 
 These always ask: a force push, `--no-verify`, a merge, anything that deploys, a change to repository settings, and any other new issue. A permission you deny is final; the loop does not retry it or work around it.
 
@@ -82,9 +82,9 @@ An item from a file, a text or a Salesforce case is filed on the primary reposit
 
 ## The record
 
-Each run keeps its files in `.reimagine/loop/<branch-slug>/` in your checkout: the inputs as fetched, the plan, a log, a completion record, and the report. The directory is excluded through `.git/info/exclude`, never `.gitignore`, and is never committed. Run the loop again on that branch and it reads the record and continues.
+Each run keeps its files in `.reimagine/loop/<branch-slug>/` in your checkout, or in its main checkout when `primary <path>` names a linked worktree: the inputs as fetched, the plan, a log, a completion record, and the report. The directory is excluded through `.git/info/exclude`, never `.gitignore`, and is never committed. Run the loop again on that branch and it reads the record and continues.
 
-When a file marked skip-worktree or assume-unchanged differs from its committed copy in a clean main checkout, the run works in a detached worktree beside the checkout, `<checkout-name>-reimagine-<branch-slug>`, and keeps it. The report names it with the command that removes it.
+When a file marked skip-worktree or assume-unchanged differs from its committed copy in a clean main checkout, the run works in a detached worktree beside the checkout, `<checkout-name>-reimagine-<branch-slug>`, a plan-only run too, and keeps it. A later run on that branch reuses it while it is detached and clean; any other folder at that path ends the run `blocked`. The report names it with the command that removes it. Outside such a worktree, a plan that would edit a file marked that way ends the run `blocked`, since git does not show the edit. In a linked worktree, a marked file that differs ends the run `blocked` at the start.
 
 The folder is the one the source's loop uses in the same repository, so a branch built by both shares one record, and the files have the source's shape. The port adds `commit-<k>.txt`, the message of each commit, and writes no `post-<n>` file and no `steps.json.tmp`. It records a slice's file hashes with git's filters applied, so a slice that the source's loop built and you committed by hand may read as open to the port's, and the port builds it again. A path whose blob was committed with CRLF endings in a checkout that converts line endings reads as committed when the run starts with the checkout on the continued branch at its tip, and may read as open, and be built again, only otherwise.
 
@@ -98,11 +98,11 @@ When a run makes a commit of its own, it also writes `handoff.md` and `audit-man
 
 The gate writes its verdict into a top-level `gate` key of that file. A later loop run on the same record that makes a commit of its own writes the manifest whole and drops that key, as the source's loop does.
 
-When the run wrote the handoff and the change has 500 or more changed lines, the report suggests `/gate PR <n>` on the pull request first, or `/gate this branch` when there is no pull request, which needs the port's `gate` plugin. When the run wrote the handoff and the work spans more than one repository or more than one ticket, the report gives the `/audit:run` line with the manifest's path; when only the line count called for a review, it gives the same line followed by `after the gate`. The line needs the port's `audit` plugin.
+When the run wrote the handoff and the change has 500 or more changed lines, the report suggests `/gate the manifest` on the run's `audit-manifest.json` first, which needs the port's `gate` plugin, and `/audit:run` after a gate run whose verdict is `pass` or `pass-with-deferred`. When the run wrote the handoff and the work spans more than one repository or more than one ticket, the report gives the `/audit:run` line with the manifest's path. The line needs the port's `audit` plugin.
 
 ## Configuration
 
-An optional `.reimagine.json` at the repository root. Every key is optional; the values shown are the defaults, except `checks` and `base`, which are examples. An untracked one is added to `.git/info/exclude`, so it does not make the tree dirty; to commit it after that, use `git add -f .reimagine.json`. Git can overwrite an excluded file when it checks out a branch that tracks one, so keep a copy if a branch of yours commits it.
+An optional `.reimagine.json` at the repository root. Every key is optional; the values shown are the defaults, except `checks` and `base`, which are examples. An untracked one is added to `.git/info/exclude`, so it does not make the tree dirty; to commit it after that, use `git add -f .reimagine.json`. When a branch the run switches to tracks an ignored file, one the exclude file hides such as `.reimagine.json` included, the run ends `blocked` and names it, instead of letting git overwrite your copy.
 
 ```json
 {
@@ -125,7 +125,7 @@ The `gate` key belongs to the gate plugin and is skipped without a report. Any o
 ## How a run ends
 
 - `done`: the pull request is open, CI is green or not applicable, and the report is written.
-- `plan-only`: the plan was reviewed and nothing changed, or the plan confirmation got neither a clear yes nor a change.
+- `plan-only`: the plan was reviewed and nothing in your checkout changed, or the plan confirmation got neither a clear yes nor a change.
 - `prepared`: everything through the checks is done and nothing was pushed; the report has the exact commands. A rerun builds nothing again once you have committed the slices, apart from the two cases named under The record.
 - `blocked`: a blocking defect, a denied permission (one denied while publishing, before anything is pushed, ends `prepared`), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
 - `stopped`: a question the run could not settle, before any branch was created.
@@ -141,7 +141,7 @@ The `gate` key belongs to the gate plugin and is skipped without a report. Any o
 - The instruction files read are the host's: `copilot-instructions.md` and `instructions/**/*.instructions.md` in the folder `COPILOT_HOME` names when it is set, else `~/.copilot`, never both, and the repository's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `.github/instructions/` and `.claude/rules/`. The skill has no `allowed-tools` key. The permission statement is judged from the permission level the session states, an outcome the session cannot determine counts as a prompt, and nothing is pre-approved. The host does not show a session the approval prompts for its tool calls, so the report's Attended or unattended section lists the questions asked and the calls denied, and gives the mode as not known unless the session's stated permission level approves every action.
 - After a compaction the session reads the skill again from its base directory, then `record.md`, `steps.json`, this run's section of `run.md` and the files the current step names. A compaction the user starts with `/compact` ends the running turn, and the run goes on at the user's next message, for which "continue" is enough (acceptance item 10; an automatic compaction was not run). The runtime's summary of a compaction keeps the text of the most recent skill and marks an earlier skill's instructions as not retained, and nothing says that a file the session read is kept (read from the installed runtime; in item 10 the size of what was kept fits the skill's text, and the kept messages are not recorded).
 - Tickets: GitHub through `gh`; Azure DevOps through an MCP tool when one is listed, else `az`; Salesforce through an MCP tool when one is listed. The host names an MCP tool `<server>-<tool>` and may hold tools behind a search tool when many are listed, so "listed" means the session can find the tool. Every Azure DevOps and Salesforce path is not verified and not run; the attach of a record to a GitHub issue ran in acceptance item 10.
-- The report's gate and audit lines are the source's, `/gate PR <n>`, `/gate this branch` and `/audit:run "<absolute path of audit-manifest.json>"`, the last also followed by `after the gate`; the port's `gate` and `audit` take each. A gate run on `PR <n>` does not read the loop's manifest: it writes one of its own, with no tickets and no handoff, and its report's Audit line names that one (acceptance item 10 (d); the source's issue 357, point 54). To audit with the handoff, use the Audit line of the loop's report, or send the gate `gate the manifest <absolute path of audit-manifest.json>`, which writes its verdict into the loop's manifest.
+- The report's gate and audit lines are the source's, `/gate the manifest "<absolute path of audit-manifest.json>"` and `/audit:run "<absolute path of audit-manifest.json>"`, the second followed, when the gate is suggested, by the words that it runs after a gate run whose verdict is `pass` or `pass-with-deferred`; the port's `gate` and `audit` take each. A gate run sent `PR <n>` in place of the manifest does not read the loop's manifest: it writes one of its own, with no tickets and no handoff (acceptance item 10 (d)).
 
 The plugin keeps the source's name, `loop`, so the source's `loop` is uninstalled before this one is installed in the same profile. A profile with both would list `/loop:run` for either, a prediction no run has shown. `docs/decisions.md`, decision 10, gives the reason for each and what is not verified.
 

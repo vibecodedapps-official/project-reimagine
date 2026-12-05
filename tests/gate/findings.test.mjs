@@ -262,7 +262,7 @@ describe('review outputs', { concurrency }, () => {
       { output: 'group-2.json', duration_ms: 101753, total_cost_usd: 0.9521445, denials: 2, denied: DENIED.group2, models: ['claude-fable-5-1'], notes: { before: '', after: '', text: '' } },
     ]);
     assert.deepEqual(summary.findings, [
-      { id: IDS.guard4b, file: 'src/stats.mjs', line: 26, summary: SUMMARIES.guard4b, failure_scenario: SCENARIOS.guard4b, outputs: ['spike4b.json', 'group-2.json'], state: 'new', bucket: null, reason: null, candidates: [] },
+      { id: IDS.guard4b, file: 'src/stats.mjs', line: 26, summary: SUMMARIES.guard4b, failure_scenario: SCENARIOS.guard4b, outputs: ['spike4b.json', 'group-2.json'], also: [{ output: 'group-2.json', line: 26, failure_scenario: SCENARIOS.guard2 }], state: 'new', bucket: null, reason: null, candidates: [] },
       { id: IDS.test4b, file: 'tests/stats.test.mjs', line: 3, summary: SUMMARIES.test4b, failure_scenario: SCENARIOS.test4b, outputs: ['spike4b.json'], state: 'new', bucket: null, reason: null, candidates: [] },
       { id: IDS.testGroup2, file: 'src/stats.mjs', line: 22, summary: SUMMARIES.testGroup2, failure_scenario: SCENARIOS.testGroup2, outputs: ['group-2.json'], state: 'new', bucket: null, reason: null, candidates: [] },
     ]);
@@ -376,7 +376,7 @@ describe('review outputs', { concurrency }, () => {
   });
 
   test('a fenced block that does not qualify is skipped and the scan goes on', async () => {
-    const missingKey = '[{"file": "a.mjs", "line": 1, "summary": "no scenario"}]';
+    const missingKey = '[{"file": "a.mjs", "line": 1, "failure_scenario": "it breaks"}]';
     const second = REPLY(`\`\`\`json\n{"file": "a.mjs"}\n\`\`\`\n\n\`\`\`json\n${missingKey}\n\`\`\`\n\n\`\`\`json\n[${FINDING_JSON('b.mjs', 'It breaks')}]\n\`\`\``);
     const dir = kase([], { 'reply.md': second });
     const summary = succeeded(await run(dir, '1', 'findings.json', 'reply.md'));
@@ -388,12 +388,107 @@ describe('review outputs', { concurrency }, () => {
     assert.equal(summary.reviews[0].notes.after, 'One note after.');
   });
 
-  test('the first qualifying array wins', async () => {
-    const reply = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}]\n\`\`\`\n\n\`\`\`json\n[${FINDING_JSON('two.mjs', 'Second')}]\n\`\`\`\n`;
+  test('an array that holds a finding keeps its findings and drops each other element with a line on stderr', async () => {
+    const reply = REPLY(`\`\`\`json\n[${FINDING_JSON('a.mjs', 'One')}, {"file": 123, "summary": "s", "failure_scenario": "f"}, ${FINDING_JSON('b.mjs', 'Two')}, {"file": "c.mjs", "failure_scenario": "f"}]\n\`\`\``);
+    const dir = kase([], { 'reply.md': reply });
+    const r = await run(dir, '1', 'findings.json', 'reply.md');
+    assert.equal(r.stderr, 'findings: warning: reply.md: element 2 is not a finding and is dropped: {"file":123,"summary":"s","failure_scenario":"f"}\nfindings: warning: reply.md: element 4 is not a finding and is dropped: {"file":"c.mjs","failure_scenario":"f"}\n');
+    assert.equal(r.status, 0);
+    assert.deepEqual(JSON.parse(r.stdout).findings.map((f) => f.id), ['a.mjs|one', 'b.mjs|two']);
+    assert.deepEqual(Object.keys(JSON.parse(ledgerText(dir)).findings), ['a.mjs|one', 'b.mjs|two']);
+  });
+
+  test('the line of a dropped element ends with its JSON text cut to 200 characters', async () => {
+    const reply = REPLY(`\`\`\`json\n[${FINDING_JSON('a.mjs', 'One')}, {"file": 5, "summary": "${'a'.repeat(300)}"}]\n\`\`\``);
+    const dir = kase([], { 'reply.md': reply });
+    const r = await run(dir, '1', 'findings.json', 'reply.md');
+    assert.equal(r.status, 0);
+    assert.equal(r.stderr, 'findings: warning: reply.md: element 2 is not a finding and is dropped: {"file":5,"summary":"' + 'a'.repeat(179) + '\n');
+  });
+
+  test('an element with a file and a summary and no failure_scenario is a finding with a null one', async () => {
+    const reply = '```json\n[{"file": "src/a.js", "line": 3, "summary": "null deref when x is empty"}, {"file": "README.md", "summary": "typo", "failure_scenario": "it reads wrong"}]\n```\n';
+    const dir = kase([], { 'reply.md': reply });
+    const r = await run(dir, '1', 'findings.json', 'reply.md');
+    assert.equal(r.stderr, '');
+    assert.deepEqual(JSON.parse(r.stdout).findings.map((f) => [f.id, f.line, f.failure_scenario]), [
+      ['src/a.js|null deref when x is empty', 3, null],
+      ['README.md|typo', null, 'it reads wrong'],
+    ]);
+    assert.deepEqual(Object.keys(JSON.parse(ledgerText(dir)).findings), ['src/a.js|null deref when x is empty', 'README.md|typo']);
+  });
+
+  test('a repeat without a failure_scenario at the same line adds nothing, and one with a scenario is listed', async () => {
+    const bare = '```json\n[{"file": "a.mjs", "line": 3, "summary": "Same"}]\n```\n';
+    const withScenario = '```json\n[{"file": "a.mjs", "line": 3, "summary": "Same", "failure_scenario": "it breaks"}]\n```\n';
+    const dir = kase([], { 'one.md': bare, 'two.md': bare, 'three.md': withScenario });
+    const [finding] = succeeded(await run(dir, '1', 'findings.json', 'one.md', 'two.md', 'three.md')).findings;
+    assert.equal(finding.failure_scenario, null);
+    assert.deepEqual(finding.also, [{ output: 'three.md', line: 3, failure_scenario: 'it breaks' }]);
+  });
+
+  test('a dropped element is not reported when another output fails the pass', async () => {
+    const reply = `\`\`\`json\n[${FINDING_JSON('a.mjs', 'One')}, 7]\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply, 'bad.md': 'No array here.\n' });
+    failed(await run(dir, '1', 'findings.json', 'reply.md', 'bad.md'), 1, ['findings: bad.md: no fenced json array of findings'], dir);
+  });
+
+  test('the same array printed twice is read once, with the text around the last', async () => {
+    const block = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}]\n\`\`\``;
+    const dir = kase([], { 'reply.md': `${block}\n\nAgain:\n\n${block}\n` });
+    const summary = succeeded(await run(dir, '1', 'findings.json', 'reply.md'));
+    assert.deepEqual(summary.findings.map((f) => f.id), ['one.mjs|first']);
+    assert.equal(summary.reviews[0].notes.before, block + '\n\nAgain:');
+  });
+
+  test('two arrays that hold different findings are a bad review, and the other outputs are still read', async () => {
+    const sample = '[{"file": "path/to/file.ext", "line": 1, "summary": "the problem"}]';
+    const reply = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}, ${FINDING_JSON('two.mjs', 'Second')}]\n\`\`\`\n\nFormat reminder:\n\n\`\`\`json\n${sample}\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply, 'bad.md': 'No array here.\n' });
+    failed(
+      await run(dir, '1', 'findings.json', 'reply.md', 'bad.md'),
+      1,
+      ['findings: reply.md: two arrays hold different findings', 'findings: bad.md: no fenced json array of findings'],
+      dir,
+    );
+  });
+
+  test('a later array that holds fewer of the findings is a bad review too', async () => {
+    const reply = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}, ${FINDING_JSON('two.mjs', 'Second')}]\n\`\`\`\n\n\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}]\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply });
+    failed(await run(dir, '1', 'findings.json', 'reply.md'), 1, ['findings: reply.md: two arrays hold different findings'], dir);
+  });
+
+  test('an empty array before the findings array is not the review', async () => {
+    const reply = `An empty review reads:\n\n\`\`\`json\n[]\n\`\`\`\n\nThis one:\n\n\`\`\`json\n[${FINDING_JSON('two.mjs', 'Second')}]\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply });
+    const summary = succeeded(await run(dir, '1', 'findings.json', 'reply.md'));
+    assert.deepEqual(summary.findings.map((f) => f.id), ['two.mjs|second']);
+  });
+
+  test('an empty array after the findings array is a bad review, and the other outputs are still read', async () => {
+    const reply = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}]\n\`\`\`\n\nA clean review returns:\n\n\`\`\`json\n[]\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply, 'bad.md': 'No array here.\n' });
+    failed(
+      await run(dir, '1', 'findings.json', 'reply.md', 'bad.md'),
+      1,
+      ['findings: reply.md: an empty array follows one that holds findings', 'findings: bad.md: no fenced json array of findings'],
+      dir,
+    );
+  });
+
+  test('two arrays with the same findings are one review, though an earlier one holds a malformed element', async () => {
+    const reply = `\`\`\`json\n[${FINDING_JSON('a.mjs', 'Real')}, 7]\n\`\`\`\n\n\`\`\`json\n[${FINDING_JSON('a.mjs', 'Real')}]\n\`\`\`\n`;
+    const dir = kase([], { 'reply.md': reply });
+    const summary = succeeded(await run(dir, '1', 'findings.json', 'reply.md'));
+    assert.deepEqual(summary.findings.map((f) => f.id), ['a.mjs|real']);
+  });
+
+  test('an unclosed json fence after the findings array leaves the array read', async () => {
+    const reply = `\`\`\`json\n[${FINDING_JSON('one.mjs', 'First')}]\n\`\`\`\n\n\`\`\`json\n[\n`;
     const dir = kase([], { 'reply.md': reply });
     const summary = succeeded(await run(dir, '1', 'findings.json', 'reply.md'));
     assert.deepEqual(summary.findings.map((f) => f.id), ['one.mjs|first']);
-    assert.equal(summary.reviews[0].notes.after, '```json\n[' + FINDING_JSON('two.mjs', 'Second') + ']\n```');
   });
 });
 
@@ -432,13 +527,42 @@ describe('identity', { concurrency }, () => {
     assert.equal(normalize('\u2018a\u2019 \u201cb\u201d it\u2019s'), 'a b its');
     assert.equal(normalize('a---b...c,,  d'), 'a b c d');
     assert.equal(normalize('  --Leading and trailing!!  '), 'leading and trailing');
-    assert.equal(normalize('Caf\u00e9 au lait'), 'caf au lait');
+    assert.equal(normalize('Caf\u00e9 au lait'), 'caf\u00e9 au lait');
+    assert.equal(normalize('`a < b` should be `a <= b`'), 'a < b should be a <= b');
+    assert.equal(normalize('`a <= b` should be `a < b`'), 'a <= b should be a < b');
+    assert.equal(normalize('x != y, not x == y'), 'x != y not x == y');
+    assert.equal(normalize('`a !== b` and `a === b`'), 'a !== b and a === b');
+    assert.equal(normalize('loop runs while i<=n'), 'loop runs while i <= n');
+    assert.equal(normalize('loop runs while i <= n'), 'loop runs while i <= n');
+    assert.equal(normalize('done!'), normalize('done'));
+    assert.equal(normalize('wait! = y'), 'wait = y');
+    assert.equal(normalize('\u092e\u093e\u0928'), '\u092e\u093e\u0928');
+    assert.notEqual(normalize('\u092e\u093e\u0928'), normalize('\u092e\u0940\u0928'));
+    assert.equal(normalize('cafe\u0301'), 'caf\u00e9');
+    assert.equal(normalize('\u914d\u5217\u304c\u7a7a\u306e\u3068\u304d\u306b\u843d\u3061\u308b'), '\u914d\u5217\u304c\u7a7a\u306e\u3068\u304d\u306b\u843d\u3061\u308b');
+    assert.equal(normalize('\u0417\u043d\u0430\u0447\u0435\u043d\u0438\u0435 \u2116 2'), '\u0437\u043d\u0430\u0447\u0435\u043d\u0438\u0435 2');
     assert.equal(normalize('n-1 vs n\'1'), 'n 1 vs n1');
     assert.equal(normalize(''), '');
     assert.equal(normalize('a'.repeat(150)), 'a'.repeat(120));
     assert.equal(normalize('word '.repeat(30)), 'word '.repeat(24));
     assert.equal(normalize('a'.repeat(119) + ' b'), 'a'.repeat(119) + ' ');
     assert.equal(identity('Src/A.mjs', 'The Result IS wrong.'), 'Src/A.mjs|the result is wrong');
+  });
+
+  test('a finding of the pass that shares an identity with another keeps its line and failure scenario in also', async () => {
+    const f = (line, scenario) => JSON.stringify({ file: 'a.mjs', line, summary: 'Off by one', failure_scenario: scenario });
+    const dir = kase([], {
+      'one.md': `\`\`\`json\n[${f(3, 'first')}, ${f(9, 'second')}, ${f(3, 'first')}]\n\`\`\`\n`,
+      'two.md': `\`\`\`json\n[${f(9, 'second')}, ${f(12, 'third')}]\n\`\`\`\n`,
+    });
+    const summary = succeeded(await run(dir, '1', 'findings.json', 'one.md', 'two.md'));
+    assert.deepEqual(summary.findings, [
+      {
+        id: 'a.mjs|off by one', file: 'a.mjs', line: 3, summary: 'Off by one', failure_scenario: 'first', outputs: ['one.md', 'two.md'],
+        also: [{ output: 'one.md', line: 9, failure_scenario: 'second' }, { output: 'two.md', line: 12, failure_scenario: 'third' }],
+        state: 'new', bucket: null, reason: null, candidates: [],
+      },
+    ]);
   });
 });
 
@@ -1023,7 +1147,7 @@ describe('validation errors', { concurrency }, () => {
     ['a plain fence', '```\n[]\n```\n'],
     ['an array of strings', '```json\n["a", "b"]\n```\n'],
     ['an object', '```json\n{"findings": []}\n```\n'],
-    ['an element missing a key', '```json\n[{"file": "a.mjs", "line": 1, "summary": "s"}]\n```\n'],
+    ['an element missing a key', '```json\n[{"file": "a.mjs", "line": 1, "failure_scenario": "f"}]\n```\n'],
     ['a block that does not parse', '```json\n[{"file": \n```\n'],
   ]) {
     test(`a stand-in reply with ${name} has no array`, async () => {
@@ -1124,5 +1248,39 @@ describe('validation errors', { concurrency }, () => {
     failed(await run(dir, '2', 'findings.json', 'spike1b.json', 'spike3.json'), 1, ['findings: spike3.json: no fenced json array of findings']);
     assert.equal(ledgerText(dir), before);
     assert.deepEqual(readdirSync(dir).sort(), ['findings.json', 'ledger-fixed.json', 'spike1b.json', 'spike3.json']);
+  });
+});
+
+describe('the ledger rename', { concurrency }, () => {
+  // A rename that throws an error with each code in turn, then succeeds; it counts its calls.
+  const renamer = (...codes) => {
+    const fake = () => {
+      fake.calls++;
+      const code = codes.shift();
+      if (code) throw Object.assign(new Error(`${code} ${fake.calls}`), { code });
+    };
+    fake.calls = 0;
+    return fake;
+  };
+
+  test('a rename refused while another process holds the file is tried again', async () => {
+    const { renameLedger } = await import(pathToFileURL(script).href);
+    const rename = renamer('EPERM', 'EBUSY', 'EACCES');
+    renameLedger('a.tmp', 'a', rename, 1);
+    assert.equal(rename.calls, 4);
+  });
+
+  test('a rename still refused after five tries throws the last error', async () => {
+    const { renameLedger } = await import(pathToFileURL(script).href);
+    const rename = renamer('EBUSY', 'EBUSY', 'EBUSY', 'EBUSY', 'EBUSY', 'EBUSY');
+    assert.throws(() => renameLedger('a.tmp', 'a', rename, 1), { code: 'EBUSY', message: 'EBUSY 5' });
+    assert.equal(rename.calls, 5);
+  });
+
+  test('a rename that fails for another cause is not tried again', async () => {
+    const { renameLedger } = await import(pathToFileURL(script).href);
+    const rename = renamer('ENOENT');
+    assert.throws(() => renameLedger('a.tmp', 'a', rename, 1), { code: 'ENOENT' });
+    assert.equal(rename.calls, 1);
   });
 });

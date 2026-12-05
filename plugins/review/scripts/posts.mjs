@@ -23,7 +23,7 @@
 // compare prints one line per draft, in name order, and exits 0:
 //   posted <draft> <comment id>          one comment equal to the draft
 //   twice <draft> <comment id>,<id>...   two or more equal comments
-//   differs <draft> <comment id>         the comment its posted id names holds another text
+//   differs <draft> <comment id>         the comment its posted id names holds another text, whatever else is equal
 //   missing <draft>                      no comment equal to it
 // Equal means the same text once each line's trailing white space and the text's trailing blank lines are dropped and
 // CRLF or CR is read as LF; leading and inner white space count. A comment draft is compared with the threads at its path
@@ -48,20 +48,20 @@
 // leaks, else 0.
 //
 // A refusal prints one line "posts: <reason>", or for leak one for each draft it cannot read, in the order given, and
-// exits 1, with nothing else printed.
+// exits 1, with nothing else printed. A file that holds a NUL, as UTF-16 text does, cannot be read.
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const USAGE = 'usage: node posts.mjs compare <drafts directory> <threads file> | leak --<kind> <string>... <draft>...';
-export const KINDS = ['home', 'user', 'host', 'record', 'worktree', 'model', 'plugin'];
+const USAGE = 'usage: node posts.mjs compare <drafts directory> <threads file> | leak --<kind> <string>... <draft>...';
+const KINDS = ['home', 'user', 'host', 'record', 'worktree', 'model', 'plugin'];
 const PATH_KINDS = ['home', 'record', 'worktree'];
 const ASSISTANT = ['Claude', 'Anthropic'];
 const NAME = /^\d{2}-[a-z0-9][a-z0-9-]*\.md$/;
 const HEADER_KEYS = ['kind', 'path', 'line', 'posted'];
 
 // Holds one line per reason.
-export class Refusal extends Error {
+class Refusal extends Error {
   constructor(reasons) {
     super([reasons].flat().join('\n'));
     this.lines = [reasons].flat();
@@ -70,18 +70,21 @@ export class Refusal extends Error {
 const refuse = (message) => { throw new Refusal(message); };
 
 const lf = (text) => text.replace(/\r\n?/g, '\n');
-export const normalize = (text) => lf(text).split('\n').map((l) => l.replace(/[ \t]+$/, '')).join('\n').replace(/\n+$/, '');
+const normalize = (text) => lf(text).split('\n').map((l) => l.replace(/[ \t]+$/, '')).join('\n').replace(/\n+$/, '');
 
 function readText(path, what) {
+  let text;
   try {
-    return readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
+    text = readFileSync(path, 'utf8');
   } catch {
     return refuse(`cannot read ${what} ${path}`);
   }
+  if (text.includes('\0')) refuse(`cannot read ${what} ${path}: it holds a NUL, so it is not UTF-8`);
+  return text.replace(/^\uFEFF/, '');
 }
 
 // A draft file's header and body, or a refusal naming the file.
-export function parseDraft(name, text) {
+function parseDraft(name, text) {
   const lines = lf(text).split('\n');
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
   if (end < 0) refuse(`${name}: no header between two --- lines`);
@@ -110,7 +113,7 @@ export function parseDraft(name, text) {
   return { name, kind, path: header.path ?? null, line: header.line === undefined ? null : Number(header.line), posted: header.posted ?? null, body };
 }
 
-export function readDrafts(dir) {
+function readDrafts(dir) {
   let names;
   try {
     names = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.md')).map((e) => e.name);
@@ -125,7 +128,7 @@ export function readDrafts(dir) {
 const idOf = (v) => (typeof v === 'string' && v !== '' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : null);
 
 // The threads as [{ path, line, comments: [{ id, body }] }], or a refusal.
-export function parseThreads(text) {
+function parseThreads(text) {
   let data;
   try {
     data = JSON.parse(text);
@@ -153,7 +156,7 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // True when a saved comment equals a draft's text, a value the credential scan replaced standing for any text there.
 const MARK = /<redacted: [A-Za-z_]+>/;
 const PEM = /<redacted: [Pp][Ee][Mm]_[Kk][Ee][Yy]>/;
-export function same(saved, draft) {
+function same(saved, draft) {
   if (saved === draft) return true;
   const cut = saved.search(PEM);
   const open = cut >= 0;
@@ -173,24 +176,24 @@ export function same(saved, draft) {
   return !open || (draft.length - tail.length >= pos && draft.endsWith(tail));
 }
 
-export function compare(drafts, threads) {
+function compare(drafts, threads) {
   return drafts.map((d) => {
     const body = normalize(d.body);
     const kind = threads.filter((t) => (t.path === null) === (d.kind === 'summary'));
     const scope = d.kind === 'summary' ? kind : kind.filter((t) => t.path === d.path && t.line === d.line);
     const equal = scope.flatMap((t) => t.comments).filter((c) => c.body === body);
     const own = d.posted === null ? null : kind.flatMap((t) => t.comments).find((c) => c.id === d.posted) ?? null;
-    if (own && same(own.body, body) && !equal.includes(own)) equal.unshift(own);
     const ids = (list) => list.map((c) => c.id ?? '-').join(',');
+    if (own && !same(own.body, body)) return `differs ${d.name} ${ids([own])}`;
+    if (own && !equal.includes(own)) equal.unshift(own);
     if (equal.length > 1) return `twice ${d.name} ${ids(equal)}`;
     if (equal.length === 1) return `posted ${d.name} ${ids(equal)}`;
-    if (own) return `differs ${d.name} ${ids([own])}`;
     return `missing ${d.name}`;
   });
 }
 
 // Every spelling of a string the leak check looks for.
-export function spellings(kind, value) {
+function spellings(kind, value) {
   if (!PATH_KINDS.includes(kind)) return [value];
   const bare = value.replace(/[\\/]+$/, '') || value;
   const out = new Set([bare, bare.replaceAll('\\', '/'), bare.replaceAll('/', '\\')]);
@@ -201,7 +204,7 @@ export function spellings(kind, value) {
   return [...out];
 }
 
-export function parseLeak(args) {
+function parseLeak(args) {
   const wanted = [];
   let i = 0;
   while (i < args.length && args[i].startsWith('--')) {
@@ -219,7 +222,7 @@ export function parseLeak(args) {
   return { wanted, drafts };
 }
 
-export function leak(wanted, drafts, read = (p) => readText(p, 'the draft')) {
+function leak(wanted, drafts) {
   const patterns = [...KINDS, 'assistant']
     .map((kind) => ({ kind, strings: kind === 'assistant' ? ASSISTANT : wanted.filter((w) => w.kind === kind).flatMap((w) => spellings(kind, w.value)) }))
     .filter(({ strings }) => strings.length)
@@ -232,7 +235,7 @@ export function leak(wanted, drafts, read = (p) => readText(p, 'the draft')) {
   const unread = [];
   const texts = drafts.map((draft) => {
     try {
-      return read(draft);
+      return readText(draft, 'the draft');
     } catch (e) {
       if (!(e instanceof Refusal)) throw e;
       unread.push(...e.lines);
@@ -251,7 +254,7 @@ export function leak(wanted, drafts, read = (p) => readText(p, 'the draft')) {
 }
 
 // Returns { lines, code }. A refusal throws.
-export function main(argv) {
+function main(argv) {
   const [verb, ...rest] = argv;
   if (verb === 'compare') {
     if (rest.length !== 2) refuse(USAGE);

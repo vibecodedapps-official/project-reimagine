@@ -20,8 +20,9 @@
 # batches       splits <run dir>/ledger/mandatory.txt, 60 ids to a file, into
 #               <run dir>/second-opinion/batch-<k>.txt and prints the number of batches.
 # fill-ids      replaces IDS-BATCH-<k> in the request file, in place, with the ids of batch <k>,
-#               joined by ", ". Exit 1, nothing moved, when no line holds the placeholder or the
-#               batch holds no id.
+#               joined by ", ", through <run dir>/tmp/request-<k>.new, one temporary file per
+#               batch. Exit 1, nothing moved, when no line holds the placeholder or the batch
+#               holds no id.
 # ack           writes the lines of tmp/sentinels.txt that the output file does not hold to
 #               <run dir>/tmp/unack-<k>.txt and prints "unacknowledged <n>" and "not-read <n>"
 #               (the lines of the output file that start with optional blanks and "not read:").
@@ -30,13 +31,17 @@
 #               <run dir>/tmp/missing-<k>.txt and prints their count (comm's exit code on failure).
 # additions     appends each "### X<n>: " block of second-opinion/response.md to ledger/6.md with
 #               the line "- origin: second-opinion" (a given origin line is replaced, else the
-#               line follows the heading). A block runs to the next "## " or "### " line or a
-#               line that is exactly runs:, consumed:, opened: or status: complete; lines inside
-#               a code fence never start or end one.
+#               line follows the heading). A block runs to a line that ends a block under the
+#               ledger parse rules (the next "## " or "### " line, or a line that is exactly
+#               runs:, runs: none, consumed:, consumed: none, opened:, opened: none or
+#               status: complete) or that starts "refused:" or is "none refused", trailing
+#               blanks ignored; lines inside a code fence never start or end one.
 # missing-positions
 #               sets the one "missing_positions" line of <run dir>/stages.json.tmp to the
-#               non-empty lines of tmp/missing.txt as a JSON array of strings. Exit 1, nothing
-#               moved, when the file holds no such line or more than one.
+#               non-empty lines of tmp/missing.txt as a JSON array of strings. With no
+#               tmp/missing.txt, as after a stage 6 that failed before its step 4, that file is
+#               first written from ledger/mandatory.txt, or empty when there is none. Exit 1,
+#               nothing moved, when stages.json.tmp holds no such line or more than one.
 # slice-add     appends to the slice file every section of <id> in ledger/5.md, 6.md, 7.md,
 #               live/findings.md, the whole of live/carried/<id>.md and the lines of gate.md
 #               that start "<id>: ", each section behind a "source:" line; what is absent is
@@ -192,7 +197,7 @@ cmd_fill_ids() {
 	[ -f "$req" ] || io "read" "$req"
 	ids=$(paste -sd, "$batch" | sed 's/,/, /g')
 	mkdirp "$dir/tmp"
-	tmpf=$dir/tmp/request.new
+	tmpf=$dir/tmp/request-$k.new
 	awk -v p="IDS-BATCH-$k" -v ids="$ids" '{ i = index($0, p); if (i) { n++; $0 = substr($0, 1, i - 1) ids substr($0, i + length(p)) } print } END { exit (n == 0 || ids !~ /[^ ]/) }' < "$req" > "$tmpf"
 	rc=$?
 	case $rc in
@@ -274,7 +279,9 @@ cmd_additions() {
 				next
 			}
 			if (!inf) {
-				if (l ~ /^## / || l ~ /^### / || l == "runs:" || l == "consumed:" || l == "opened:" || l == "status: complete") flush()
+				e = l
+				sub(/[ \t]+$/, "", e)
+				if (l ~ /^## / || l ~ /^### / || e == "runs:" || e == "runs: none" || e == "consumed:" || e == "consumed: none" || e == "opened:" || e == "opened: none" || e == "status: complete" || e == "none refused" || index(e, "refused:") == 1) flush()
 				if (l ~ /^### X[0-9]+: /) { inb = 1; nb = 0; oi = 0 }
 			}
 			if (inb) {
@@ -292,7 +299,16 @@ cmd_missing_positions() {
 	dir=$1
 	f=$dir/stages.json.tmp
 	[ -f "$f" ] || io "read" "$f"
-	[ -f "$dir/tmp/missing.txt" ] || io "read" "$dir/tmp/missing.txt"
+	if [ ! -f "$dir/tmp/missing.txt" ]; then
+		mkdirp "$dir/tmp"
+		tmpf=$dir/tmp/missing.txt.tmp.$$
+		if [ -f "$dir/ledger/mandatory.txt" ]; then
+			cp "$dir/ledger/mandatory.txt" "$tmpf" 2> /dev/null || io "write" "$dir/tmp/missing.txt"
+		else
+			: > "$tmpf" 2> /dev/null || io "write" "$dir/tmp/missing.txt"
+		fi
+		settle "$tmpf" "$dir/tmp/missing.txt"
+	fi
 	arr=$(awk '
 		function esc(s,   o, i, c) {
 			o = ""

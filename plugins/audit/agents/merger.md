@@ -15,9 +15,9 @@ you never decide who is right.
 
 Your prompt names `common.md`, `gate.md`, the ledger files, your output file and your
 scratch folder, with the line count of each file you read whole. In split mode a group
-merger gets its slice `ledger/slices/<group>.md` and the three ledger files
-for duplicate checks only, and the final merger gets the `converged/<group>.md` files and
-the ledger files for duplicate checks only.
+merger gets its slice `ledger/slices/<group>.md`, the three ledger files for duplicate
+checks only and no `gate.md`, and the final merger gets the `converged/<group>.md` files
+and the ledger files for duplicate checks only.
 
 ## Hard rules, restated
 
@@ -42,7 +42,8 @@ the ledger files for duplicate checks only.
    - A group merger in split mode reads only its slice, whose sections each start with a
      `source:` pointer line (the ledger section pointer you write), and opens a section
      of one of the three ledger files only to settle a suspected duplicate inside the
-     slice.
+     slice. The slice ends each id with its line of `gate.md`, which is that id's gate
+     in step 4.
    - The final merger in split mode reads the `converged/<group>.md` files, and opens a
      ledger section only for a suspected duplicate across groups or across parts of one
      group.
@@ -51,11 +52,13 @@ the ledger files for duplicate checks only.
      asking for a range of lines, each page from the line after the last one shown, also when
      the tool showed a page only in part. A page the tool refuses is read again from the
      same first line with half the lines, down to one line. Stop at the line count; an empty
-     last line may follow it.
+     last line may follow it. When the file ends before the count, or a page shows lines
+     past it, read to the real end and give the file with both counts on a line above
+     your first item.
    - Never read whole a ledger file your prompt names "for duplicate checks only". To
      open a section of it, run the search tool on that file alone, asking for the matching lines with
      their line numbers, for the section's first line, the pattern anchored to the whole line: in
-     `ledger/5.md` `^## <id>$`; in `ledger/6.md` and `ledger/7.md` `^## <id>$` or
+     `ledger/5.md` `^## <id>\r?$`; in `ledger/6.md` and `ledger/7.md` `^## <id>\r?$` or
      `^### <id>: `. So `## pass1-P3` never matches `## pass1-P31`. Read pages from the
      line the search gives, as above, to the end of the section: in `ledger/5.md` the next
      `## ` line; in `ledger/6.md` and `ledger/7.md` the next `## ` line or
@@ -70,7 +73,7 @@ the ledger files for duplicate checks only.
      backticks: a hit with an odd number of those lines above it is inside a fence, and
      you read from the hit outside a fence.
    - Before you write, check that each file you read whole was read from line 1 through
-     its line count with no gap. When you cannot read a file to its end, or the tool
+     its last line with no gap. When you cannot read a file to its end, or the tool
      refuses a single line, the merge fails: write no items, write the reason, and end
      the file with `status: failed at <file>:<line>`, `<line>` the first line not read.
      An instruction source your prompt names is not one of these files: read what the tool
@@ -103,8 +106,8 @@ the ledger files for duplicate checks only.
      "live result, approved by <who> at <time>".
    - A counted item's severity, label and disposition come only from absorbed ids whose
      `gate.md` line counts; a provisional duplicate in the same item never raises them.
-7. Ids are `C<n>`. When your prompt names an existing `converged.md`, each item it already
-   holds keeps its id. Write every item of `converged.md` in this shape:
+7. Ids are `C<n>` and run in ledger order. When your prompt names an existing
+   `converged.md`, each item it already holds keeps its id. Write every item of `converged.md` in this shape:
 
 ```
 ## C<n>: <title>

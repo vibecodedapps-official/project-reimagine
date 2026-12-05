@@ -127,10 +127,12 @@ fwd() {
 # ---------------------------------------------------------------------------
 # A refused call exits 120 with one line on stderr, and nothing reaches gh.
 u=forge:
-run "no arguments" 120 "" "$u usage: forge.sh partial-clone | gh-hosts | pr-field | collisions | pr-hash | review-comments | issue | parent, then its arguments"
+run "no arguments" 120 "" "$u usage: forge.sh partial-clone | flagged | gh-hosts | pr-field | collisions | pr-hash | review-comments | issue | parent, then its arguments"
 run "unknown subcommand" 120 "" "$u usage: unknown subcommand 'tree-size'" tree-size a b
 run "partial-clone without its argument" 120 "" "$u usage: partial-clone takes 1 argument(s), no sink" partial-clone
 run "partial-clone with two" 120 "" "$u usage: partial-clone takes 1 argument(s), no sink" partial-clone a b
+run "flagged without its argument" 120 "" "$u usage: flagged takes 1 argument(s), no sink" flagged
+run "flagged with a sink word" 120 "" "$u usage: flagged takes 1 argument(s), no sink" flagged a print
 run "gh-hosts with a sink word" 120 "" "$u usage: gh-hosts takes 1 argument(s), no sink" gh-hosts github.com print
 run "pr-field with one" 120 "" "$u usage: pr-field takes 2 argument(s), no sink" pr-field "$tmp/pr.json"
 run "pr-field of a field not in the list" 120 "" "$u usage: unknown field 'body'" pr-field "$tmp/pr.json" body
@@ -163,6 +165,40 @@ extensions.partialclone origin"
 run "partial-clone" 0 "$want" "" partial-clone "$repo"
 run "partial-clone with backslashes" 0 "$want" "" partial-clone "$(bs "$repo")"
 run "partial-clone of a folder that is not there" 128 "" ANY partial-clone "$tmp/no such repo"
+# A promisor key counts only when git reads it as true, or cannot read it as a boolean; a
+# partial clone filter counts whatever the promisor value.
+pc="$tmp/pc repo"
+git init -q "$pc"
+git -C "$pc" config remote.origin.promisor false
+run "partial-clone of a promisor key that is false" 1 "" "" partial-clone "$pc"
+git -C "$pc" config remote.origin.partialclonefilter blob:none
+run "partial-clone of a filter with a promisor key that is false" 0 "remote.origin.partialclonefilter blob:none" "" partial-clone "$pc"
+pc="$tmp/pc yes"
+git init -q "$pc"
+git -C "$pc" config remote.origin.promisor yes
+run "partial-clone of a promisor key that is yes" 0 "remote.origin.promisor true" "" partial-clone "$pc"
+pc="$tmp/pc maybe"
+git init -q "$pc"
+git -C "$pc" config remote.origin.promisor maybe
+run "partial-clone of a promisor key that is not a boolean" 0 "" ANY partial-clone "$pc"
+
+# ---------------------------------------------------------------------------
+# flagged: the count of paths ls-files -v tags S, h or s, and git's status on a failure.
+fr="$tmp/fl repo"
+git init -q "$fr"
+printf 'a\n' > "$fr/a.txt"
+printf 'b\n' > "$fr/b.txt"
+printf 'c\n' > "$fr/c.txt"
+git -C "$fr" add a.txt b.txt c.txt
+git -C "$fr" -c user.name=t -c user.email=t@example.com commit -qm init
+run "flagged of a repository with none" 0 0 "" flagged "$fr"
+git -C "$fr" update-index --skip-worktree a.txt
+run "flagged of a skip-worktree path" 0 1 "" flagged "$fr"
+git -C "$fr" update-index --assume-unchanged b.txt
+git -C "$fr" update-index --skip-worktree --assume-unchanged c.txt
+run "flagged of the three tags" 0 3 "" flagged "$fr"
+run "flagged with backslashes" 0 3 "" flagged "$(bs "$fr")"
+run "flagged of a folder that is not there" 128 "" ANY flagged "$tmp/no such repo"
 
 # ---------------------------------------------------------------------------
 # gh-hosts: gh's number with the CR stripped, gh's status and stderr otherwise.
@@ -188,6 +224,11 @@ run "pr-field number" 0 5 "" pr-field "$tmp/p r/pr.json" number
 run "pr-field state" 0 OPEN "" pr-field "$tmp/p r/pr.json" state
 run "pr-field title with a CR in the value" 0 T "" pr-field "$tmp/p r/pr.json" title
 run "pr-field with backslashes" 0 abc123 "" pr-field "$(bs "$tmp/p r/pr.json")" headRefOid
+printf '%s\n' '{"state":"MERGED","mergeCommit":{"oid":"m789"}}' > "$tmp/p r/merged.json"
+printf '%s\n' '{"state":"OPEN","mergeCommit":null}' > "$tmp/p r/open-pr.json"
+run "pr-field mergeCommit of a merged pull request" 0 m789 "" pr-field "$tmp/p r/merged.json" mergeCommit
+run "pr-field mergeCommit when it is null" 0 "" "" pr-field "$tmp/p r/open-pr.json" mergeCommit
+run "pr-field mergeCommit when the file has none" 0 "" "" pr-field "$tmp/p r/pr.json" mergeCommit
 run "pr-field of a file that is not there" 2 "" ANY pr-field "$tmp/p r/none.json" url
 printf '%s\n' '{"url":' > "$tmp/bad.json"
 run "pr-field of a file that is not JSON" 5 "" ANY pr-field "$tmp/bad.json" url

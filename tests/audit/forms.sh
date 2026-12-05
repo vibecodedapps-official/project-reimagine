@@ -113,7 +113,7 @@ sha=$(git -C "$repo" rev-parse HEAD)
 
 # ---------------------------------------------------------------------------
 # Calls with no subcommand, an unknown one, and each subcommand with the wrong arguments.
-run "no subcommand" 120 "" "forms: usage: forms.sh run|append|copy|move|remove|mkdir-new|mkdirs|count|sha256|stamp|window|slice"
+run "no subcommand" 120 "" "forms: usage: forms.sh run|append|copy|move|remove|mkdir-new|mkdirs|count|sha256|stamp|window|slice-len|slice"
 run "unknown subcommand" 120 "" "forms: usage: unknown subcommand: foo" foo
 run "run without a sink" 120 "" "forms: usage: run <sink> <program> [<argument>...]" run
 run "append with one argument" 120 "" "forms: usage: append <src> <dest>" append x
@@ -172,11 +172,14 @@ gone "a refused git writes nothing" "$tmp/work/o.txt"
 gone "a refused git makes no sink file" "$tmp/work/out/never.txt"
 
 # The twelve copies by their bare names: each is found beside forms.sh and run as its own
-# script, which prints its usage and exits 1 or 2, never the 120 or 127 of a missing one.
+# script, which prints its usage and exits 1 or 2, readonly 4, never the 120 or 127 of a
+# missing one.
 for name in collisions handoff ledger live memory readonly registry report revert-tests run-copies working-tree work-items; do
 	if sh "$fs" run null "$name" > /dev/null 2>&1 < /dev/null; then st=0; else st=$?; fi
-	case $st in
-	1 | 2) ;;
+	case $name:$st in
+	readonly:4) ;;
+	readonly:*) fail "run null readonly: expected exit 4, got $st" ;;
+	*:1 | *:2) ;;
 	*) fail "run null $name: expected exit 1 or 2, got $st" ;;
 	esac
 done
@@ -478,6 +481,26 @@ holdsb "copy, a path with a dash" cp/dash.txt 'abc'
 run "window of a file that is not there" 121 "" "forms: cannot read: nosuch.txt" window 1 100 nosuch.txt
 run "window with a start that is not a number" 120 "" "forms: usage: window: <s> is not a number: a" window a 100 w.txt
 run "window with a size that is not a number" 120 "" "forms: usage: window: <n> is not a number: 1.5" window 1 1.5 w.txt
+
+# slice-len: the length of a digester's next slice, at most 18,000 bytes and 1,000 lines.
+run "slice-len of a range under the caps" 0 18 "" slice-len 1 18 w.txt
+run "slice-len of a range that ends inside a line" 0 10 "" slice-len 1 10 w.txt
+run "slice-len from the second line" 0 12 "" slice-len 7 12 w.txt
+run "slice-len, backslashes" 0 18 "" slice-len 1 18 'wd\w.txt'
+yes x | head -n 1500 > short.txt
+run "slice-len of 1,500 short lines in 3,000 bytes" 0 2000 "" slice-len 1 3000 short.txt
+yes x | head -n 10000 > many.txt
+run "slice-len of 10,000 short lines in 20,000 bytes" 0 2000 "" slice-len 1 20000 many.txt
+yes "$(printf '%099d' 0 | tr 0 y)" | head -n 200 > long.txt
+run "slice-len of 200 lines of 100 bytes" 0 18000 "" slice-len 1 20000 long.txt
+{ printf '%017999d' 0 | tr 0 z; printf '\nmore\n'; } > edge.txt
+run "slice-len of a line whose LF is the 18,000th byte" 0 18000 "" slice-len 1 18005 edge.txt
+{ printf '%018000d' 0 | tr 0 z; printf '\nmore\n'; } > nolf.txt
+run "slice-len of 18,000 bytes with no LF" 0 0 "" slice-len 1 18006 nolf.txt
+run "slice-len of a blob" 0 20 "" slice-len 1 20 "$repo" "$sha" .gitattributes
+run "slice-len with two arguments" 120 "" "forms: usage: slice-len <s> <bytes left> <file> | <repo> <sha> <path>" slice-len 1 2
+run "slice-len with a count that is not a number" 120 "" "forms: usage: slice-len: <bytes left> is not a number: x" slice-len 1 x w.txt
+run "slice-len of a file that is not there" 121 "" "forms: cannot read: nosuch.txt" slice-len 1 10 nosuch.txt
 
 run "slice of the whole file" 0 "5:line1
 6:line2

@@ -29,6 +29,12 @@ test('R41: staleNotice gives the notice line for an unedited block whose digest 
   assert.equal(staleNotice(PATH, block('core,style', 'cb477dddc15de845', 'C1\nC2\n'), TEXTS), notice(PATH));
 });
 
+test('R41: staleNotice is empty for a block a newer version wrote, and not for an older one', () => {
+  assert.equal(staleNotice(PATH, OLD.replace('version=0.0.1', 'version=1.10.0'), TEXTS, [], '1.9.0'), '');
+  assert.equal(staleNotice(PATH, OLD.replace('version=0.0.1', 'version=1.8.0'), TEXTS, [], '1.9.0'), notice(PATH));
+  assert.equal(staleNotice(PATH, OLD.replace('version=0.0.1', 'version=99.0.0'), TEXTS), '');
+});
+
 test('R41: staleNotice is empty for a current block, whatever the options of the block', () => {
   assert.equal(staleNotice(PATH, CURRENT, TEXTS), '');
   assert.equal(staleNotice(PATH, `mine\n\n${CURRENT}`, TEXTS), '');
@@ -99,7 +105,7 @@ test('R41: session-start prints the literal notice with the path of the target',
 test('R41: session-start prints nothing for a current block made by plan and apply', sandbox((s) => {
   const planned = s.spawn('plan');
   assert.equal(planned.status, 0);
-  assert.equal(s.spawn('apply').status, 0);
+  assert.equal(s.spawn('apply', planned.stdout.match(/^plan: ([0-9a-f]{12})$/m)?.[1]).status, 0);
   const r = s.spawn('session-start');
   assert.equal(r.stdout, '');
   assert.equal(r.status, 0);
@@ -108,8 +114,9 @@ test('R41: session-start prints nothing for a current block made by plan and app
 test('R41: session-start prints nothing after the stale text is declined', sandbox((s) => {
   writeFileSync(s.target, OLD_RULES);
   assert.equal(s.spawn('session-start').stdout, `${s.notice()}\n`);
-  assert.equal(s.spawn('plan').status, 0);
-  assert.equal(s.spawn('decline').status, 0);
+  const planned = s.spawn('plan');
+  assert.equal(planned.status, 0);
+  assert.equal(s.spawn('decline', planned.stdout.match(/^plan: ([0-9a-f]{12})$/m)?.[1]).status, 0);
   const r = s.spawn('session-start');
   assert.equal(r.stdout, '');
   assert.equal(r.status, 0);
@@ -174,10 +181,10 @@ test('R41: main reads the state under the data folder of the config folder, and 
   const run = () => main(['session-start'], { env: s.env, home: s.home });
   writeFileSync(s.target, OLD_RULES);
   mkdirSync(join(s.home, '.copilot', 'project-reimagine', 'rules'), { recursive: true });
-  writeFileSync(join(s.home, '.copilot', 'project-reimagine', 'rules', 'rules-state.json'), '{"declined":["2c0f87278c2391fd"]}\n');
+  writeFileSync(join(s.home, '.copilot', 'project-reimagine', 'rules', 'rules-state.json'), '{"declined":["753b326454f0318e"]}\n');
   assert.deepEqual(run(), [s.notice()]);
   mkdirSync(s.data, { recursive: true });
-  writeFileSync(join(s.data, 'rules-state.json'), '{"declined":["2c0f87278c2391fd"]}\n');
+  writeFileSync(join(s.data, 'rules-state.json'), '{"declined":["753b326454f0318e"]}\n');
   assert.deepEqual(run(), []);
 }));
 

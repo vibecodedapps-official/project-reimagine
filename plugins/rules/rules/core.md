@@ -87,9 +87,9 @@ pass on an approval the user gave and gives none of its own.
   what you touched, directly or through what uses it. Leave the rest to CI that runs on
   the change, and where none does run the repo's checks once. Send what one request holds
   through CI together, as far as review, a revert and anyone's need for a part sooner
-  allow. A check passes only when it could fail, ran as its own command, and you read its
-  exit code. Rerun a fix's behavioral check when the code under it changes, merges
-  included.
+  allow. A check passes only when it could fail, measures what the request is for, ran as
+  its own command, and you read its exit code. Rerun a fix's behavioral check when the
+  code under it changes, merges included.
 - A behavior change gets a test if the repo has a suite, else one check that fails if
   the logic breaks.
 - A check that failed before you started is not yours to fix. Say so, with the run that

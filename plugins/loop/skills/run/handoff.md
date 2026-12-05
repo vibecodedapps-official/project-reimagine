@@ -4,7 +4,7 @@ Read this file in Final report handling, before the report is filled, when the r
 
 Write `handoff.md` and `audit-manifest.json` in the record. Write them only from the record (`inputs.md`, `plan.md` with its review log, `run.md`, the pull request bodies the run wrote) and from git. A value the record does not hold is written as the format's `none`, `none recorded` or `not recorded`; you never invent an option, a reason, an owner or a check.
 
-A run with no commit of its own writes neither file, and you never commit to make a handoff possible. The loop runs no check of its own on the file: the audit's `handoff.sh check` validates it when the audit reads it. Both files are rewritten by every run that has a commit of its own. No credential appears in either file; copy from the redacted record only.
+A run with no commit of its own writes neither file, and you never commit to make a handoff possible. The loop runs no check of its own on the file: the audit's `handoff.sh check` validates it when the audit reads it. Both files are rewritten by every run that has a commit of its own. No credential appears in either file (`record.md`, Redaction).
 
 ## Parent and links
 
@@ -67,7 +67,7 @@ Keys, in this order:
 - `owner`: the login of the first assignee, else `none`.
 - `parent` (optional, GitHub only): the parent issue as `github:<nameWithOwner>#<number>`. Omit the key when the issue has no parent or the read failed.
 - `links` (optional, GitHub only): entries `  - closed by: github:<owner>/<repo>#<n>`, one per closing pull request; `none` only when the read succeeded and returned none. Omit the key when the read failed.
-- `bundles`: the names of the bundles holding this input's commits, comma-separated.
+- `bundles`: the names of the bundles holding this input's commits, comma-separated, else the first bundle.
 - `problem`: Step 1's reading of the problem.
 - `decision`: the approach the plan took.
 - `commits`: `  - <bundle> <sha>: <commit subject>` for each commit this record's runs made, attributed to this input; the sha is 7 to 40 lowercase hex characters copied from git output; `none` when there is none.

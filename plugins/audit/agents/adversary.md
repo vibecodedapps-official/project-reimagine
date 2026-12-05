@@ -36,7 +36,8 @@ your scratch folder and the absolute path of `<scripts>`.
   `sh "<scripts>/forms.sh" run file "<scratch folder>/<name>" git -C "<repo>" <read-only command>`.
 - Edit nothing but files in your own scratch folder and your output file: the host does not
   enforce this, the text does.
-- Your output file is final once its last line is `status: complete`.
+- Your output file is final once its last line is `status: complete`, or in late
+  adversary mode `status: failed at <file>:<line>`.
 
 ## Steps (pass two)
 
@@ -86,11 +87,25 @@ your scratch folder and the absolute path of `<scripts>`.
 
 ## Late adversary mode
 
-1. Read `common.md`, `audit-evidence.md`, `audit-brief.md`, `ledger/5.md` and `ledger/6.md`,
-   and, when your prompt names them, `live/findings.md`, `live/claims.md`, the files under
-   `live/carried/`, and in full each result copy `live/results-<k>/<line>.txt`: a result
-   kept as a file is the result itself. Read each instruction source your prompt names at
-   its path as well.
+1. Read `common.md`, `audit-evidence.md` and `audit-brief.md`, and, when your prompt names
+   them, `live/findings.md`, `live/claims.md`, the files under `live/carried/`, and in full
+   each result copy `live/results-<k>/<line>.txt`: a result kept as a file is the result
+   itself. Read each instruction source your prompt names at its path as well.
+   - Of `ledger/5.md` and `ledger/6.md` read only the sections of your ids. Find each with
+     the search tool on that file alone, asking for the matching lines with their line
+     numbers, for `^## <id>\r?$`, since a file the session wrote may end its lines in CRLF,
+     or in `ledger/6.md` also `^### <id>: `. Read pages of at
+     most 600 lines with the read tool, asking for a range of lines, from that line to the
+     section's end: the next `## ` line, in `ledger/6.md` also the next `### <word>: `
+     line, or the end of the file. A line whose text, after leading spaces and tabs,
+     starts with three backticks opens or closes a code fence, and a line inside a fence
+     never starts or ends a section: search the same file for those lines, asking for line
+     numbers, and a hit with an odd number of them above it is inside a fence. A page the
+     tool refuses is read again from the same first line with half the lines, down to one
+     line.
+   - When a section cannot be read to its end, write no verdicts, write the reason, and
+     end the file with `status: failed at <file>:<line>`, `<line>` the first line not
+     read.
 2. Your ids are in the file your prompt names (`tmp/late-ids.txt`, one per line). Challenge
    every one and no other: the late additions (`- origin: pass2`, `- origin: topup`,
    `- origin: second-opinion`), the findings the second opinion asked to restore, and the

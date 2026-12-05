@@ -631,7 +631,7 @@ function sp(m) {
 	else prob(m)
 }
 
-function parse_source(r,   path, kind, sc, m, n, i, e, e2, head, p, rest, id, word, hd, cap, k, want, need_, unclosed, last, lastl) {
+function parse_source(r,   path, kind, sc, m, n, i, e, e2, head, p, rest, id, word, hd, cap, k, want, unclosed, last, lastl) {
 	path = rp[r]
 	kind = rk[r]
 	sc = rs[r]
@@ -838,7 +838,7 @@ function build_out(   s, sc, k, any, r) {
 # ---------------------------------------------------------------------------
 # The ledger files.
 
-function load_l5(   n, i, rest, cur, mode, t, st, p, q, rem, w, pp) {
+function load_l5(   n, i, rest, cur, mode, t, st, p, q, rem, w) {
 	n = readfile(run "/ledger/5.md", L5A)
 	if (n < 0) return
 	l5nl = n
@@ -1297,7 +1297,7 @@ function late_ids(   i, id) {
 	for (i = 1; i <= livn; i++) addli(liveord[i])
 }
 
-function check5(   i, id, na, ne, m, k, first, nexp) {
+function check5(   i, id, na, ne, m, k, first) {
 	if (mapA != 1) cprob(mapA == 0 ? "ledger/5.md: no '## Map corrections applied' heading" : "ledger/5.md: '## Map corrections applied' appears " mapA " times")
 	if (mapN != 1) cprob(mapN == 0 ? "ledger/5.md: no '## Map corrections not applied' heading" : "ledger/5.md: '## Map corrections not applied' appears " mapN " times")
 	if (mapA >= 1 && mapN >= 1 && mapNline < mapAline) cprob("ledger/5.md: '## Map corrections not applied' comes before '## Map corrections applied'")
@@ -1322,7 +1322,7 @@ function check5(   i, id, na, ne, m, k, first, nexp) {
 	if (first) cprob("ledger/5.md differs from the build5 output at line " first)
 }
 
-function check6(   i, id, k, n, s6c, expect) {
+function check6(   i, id, s6c, expect) {
 	s6c = (stage6 == "complete")
 	if (!s6c && !l6ok) return
 	for (i = 1; i <= p6n; i++) {
@@ -1367,7 +1367,7 @@ function check6(   i, id, k, n, s6c, expect) {
 	}
 }
 
-function check7(   w7, i, id, n, k, p, items, nit, c, j, hd, e, abs, na, cnt, anyc, a, ns_, ng, ln, g, exp_, seenl, gl, gid, last, nm, cnn) {
+function check7(   w7, i, id, n, k, p, j, hd, e, abs, na, anyc, a, ng, g, seenl, gid, cnn) {
 	if (late == "complete") {
 		for (i = 1; i <= l7n; i++) {
 			id = l7ord[i]
@@ -1400,12 +1400,10 @@ function check7(   w7, i, id, n, k, p, items, nit, c, j, hd, e, abs, na, cnt, an
 	# gate.md
 	np0 = np
 	n = readfile(run "/gate.md", GA)
-	ln = 0
 	for (i = 1; i <= n; i++) {
 		if (trim(GA[i]) == "") continue
 		p = index(GA[i], ": ")
 		gid = (p > 0 ? substr(GA[i], 1, p - 1) : GA[i])
-		ln++
 		if (!(gid in guni)) cprob("gate.md:" i ": line for unknown id " gid)
 		else if (gid in seenl) cprob("gate.md:" i ": second line for " gid)
 		else if (GA[i] != gline[gid]) cprob("gate.md:" i ": '" GA[i] "', expected '" gline[gid] "'")
@@ -1427,7 +1425,6 @@ function check7(   w7, i, id, n, k, p, items, nit, c, j, hd, e, abs, na, cnt, an
 	n = readfile(run "/converged.md", CA)
 	if (n < 0) return
 	if (classify(CA, n)) cprob("converged.md: the file ends inside a code fence")
-	nit = 0
 	for (i = 1; i <= n; i++) {
 		if (K[i] != "H2" || index(CA[i], "## C") != 1) continue
 		hd = substr(CA[i], 4)
@@ -1438,7 +1435,6 @@ function check7(   w7, i, id, n, k, p, items, nit, c, j, hd, e, abs, na, cnt, an
 		if (hd in citem) cprob("converged.md:" i ": duplicate item id " hd)
 		citem[hd] = 1
 		e = extent(i, n)
-		nit++
 		na = 0
 		ng = 0
 		anyc = 0

@@ -60,7 +60,7 @@ Prose carries three kinds of phrase. A phrase is the text between commas, semico
 
 - Effort: `effort low`, `effort medium` or `effort high`, or `low`, `medium` or `high` standing as a phrase by itself. "reimagine audit PR 12, high" gives `high`; "audit the high-traffic path" gives nothing.
 - `budget <n> minutes`: the soft budget for this invocation.
-- `<role> on <model>`: the role is one of digester, mapper, auditor, adversary, merger, second opinion; the model is a model id as the host lists it. A model written as one of the source's short names (`opus`, `sonnet`, `haiku`, `fable`) is not passed: the role runs with no model named, and the reading block's `Models:` line says so. Any other role stops the run with a line that quotes the phrase.
+- `<role> on <model>`: the role is one of digester, mapper, auditor, adversary, merger, second opinion; the model is a model id as the host lists it. A model written as one of the source's short names (`opus`, `sonnet`, `haiku`, `fable`) is not passed: the role runs with no model named, and the reading block's `Models:` line says so. A phrase is an override only when the text before `on` is a listed role or the text after it is one of those short names; then an unlisted role stops the run with a line that quotes the phrase. "focus on the retry path" is request text.
 
 Bundle forms in prose:
 
@@ -157,7 +157,7 @@ An agent fails when it returns an error, when its output file is a failed output
 
 1. Launch every agent with the tool the host gives for launching one, as `audit:<role>`, and wait for its reply: never in the background, never a fork, never a general-purpose agent. Launch at most `max_agents` agents in one message, and the next batch when that one has returned. Take the time (Commands) before each batch and at its return.
 2. Name a model on a launch only where the prose override `<role> on <model>` or the manifest `models` key gives one, as a model id the host lists; there is no default, and a relaunch follows the ladder (Roles). Record it as the requested model, or `none` where a launch names none; `none` is also the model field of a line of `ledger/inventory.txt`. The host says which model an agent ran on only where it switched it (rule 6), so records and the report say "requested", never "used".
-3. Before each launch, create the agent's scratch folder with `sh "<scripts>/forms.sh" mkdirs "<run dir>/tmp/agents/<folder>"`, where `<folder>` is `<stage>-<scope>[-<n>]`, unique per launch, with `<n>` for a top-up, a relaunch or a batch. Every agent gets one, the merger included.
+3. Before each launch, create the agent's scratch folder with `sh "<scripts>/forms.sh" mkdirs "<run dir>/tmp/agents/<folder>"`, where `<folder>` is `<stage>-<scope>[-<n>]`, unique per launch. `<n>` counts the launches after the first of that stage and scope, relaunches and top-ups together, from 1; a batch's number is part of its scope. Every agent gets one, the merger included.
 4. Keep the prompt short: the absolute paths of `audit-brief.md`, `common.md`, the scope file or list, the output file and the scratch folder, the absolute path of `<scripts>`, since an agent has no skill block, the scope's questions, and the items the stage file names. An auditor's or adversary's prompt also names `audit-evidence.md`, except in second opinion, whose prompt names the request in place of the brief and both rule files. The agent definition holds the standing instructions; do not restate them. Every prompt, the merger's included, also names by absolute path each instruction source of the brief's Instruction sources that bears on the agent's question, and quotes each convention held from no file there, since an agent knows only its prompt and what the host loads for it; a second opinion's request carries them in its Inputs. Beyond those, a merger's prompt holds only what stage 7 names.
 5. Each agent returns its output path and one line. Read the file to judge it.
 6. On each agent's return, add to the stage's `agents` list: `type`, `model` (requested, or `none`), `scope`, `started`, `ended`, `tokens` (`null`, since the host reports none), `tokens_scope` `"not reported by the host"`, `duration_ms`, and `result` (`complete` or `failed: <reason>`). `started`, `ended` and `duration_ms` come from your own time reads before the batch and at its return. Where the return holds, ahead of the agent's own text, the host's line that the agent switched to a model because its earlier model could not be used, also add a swap to the stage entry: the role, the scope, from the requested model, to the model that line names, as the line gives it, with the reason `host fallback`. It is no failure, and the ladder does not run for it.
@@ -219,6 +219,8 @@ Stage 1 takes the baseline per audited repository `<name>` in its step 1b, once 
 `sh "<scripts>/forms.sh" run print readonly snapshot "<repo>" "<run dir>" "<run dir>/baseline/<name>"`
 
 It writes `.marker`, `.status`, `.refs`, `.stash`, `.config`, `.hashes` and `.ignored` under that prefix, walking nested repositories and submodules with `GIT_OPTIONAL_LOCKS=0`. A path git prints quoted, or a partial clone at the top level or nested, a checked-out submodule included, is unsupported and exits 2.
+
+Either call that exits 4 was mistyped, and the script printed its usage: run it again once as written here. A second exit 4 counts as exit 2.
 
 After every stage, stages 1 and 8 included, and before that stage's final entry, create that stage's baseline folder with `sh "<scripts>/forms.sh" mkdirs "<run dir>/baseline/<stage>"` and run for each repository:
 
@@ -287,7 +289,7 @@ A repeated command changes nothing, so run it again when you cannot tell that it
 
 ```json
 {
-  "plugin_version": "0.1.1",
+  "plugin_version": "0.1.2",
   "approvals": [ { "kind": "fetch", "target": "<repo name>:<remote>",
                    "decision": "approved", "time": "2026-10-15T09:15:00Z",
                    "commands": ["git -C \"<repo>\" fetch --no-tags --refmap= ..."] } ],

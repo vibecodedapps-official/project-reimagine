@@ -483,6 +483,15 @@ list_ks() {
 	sort -n "$tmp/all.raw" > "$tmp/all.ks" || fail2 "cannot sort the results files"
 }
 
+# active_ks: write the numbers <k> of the results files that live/retired.md does not
+# retire, in numeric order, to $tmp/active.ks. Needs $tmp/ret.R from read_retired.
+active_ks() {
+	list_ks
+	awk '{ print "K " $0 }' "$tmp/all.ks" > "$tmp/all.K" || fail2 "awk failed"
+	cat "$tmp/ret.R" "$tmp/all.K" > "$tmp/combo" || fail2 "cannot write a temp file"
+	awk '$1 == "R" { r[$2] = 1; next } !($2 in r) { print $2 }' "$tmp/combo" > "$tmp/active.ks" || fail2 "awk failed"
+}
+
 # rm_pending: remove what an import left uncommitted: each results-*.md.pending, each
 # results-<k>.pending/ directory, and each results-<k>/ directory without its
 # results-<k>.md (an import stopped between its two renames).
@@ -702,10 +711,7 @@ build_state() {
 			printf 'C\t%s\n' "${cb%.md}" >> "$tmp/state.tsv" || fail2 "cannot write a temp file"
 		done
 	fi
-	list_ks
-	awk '{ print "K " $0 }' "$tmp/all.ks" > "$tmp/all.K" || fail2 "awk failed"
-	cat "$tmp/ret.R" "$tmp/all.K" > "$tmp/combo" || fail2 "cannot write a temp file"
-	awk '$1 == "R" { r[$2] = 1; next } !($2 in r) { print $2 }' "$tmp/combo" > "$tmp/active.ks" || fail2 "awk failed"
+	active_ks
 	verify_copies || return 1
 	while read -r ak; do
 		awk -v k="$ak" '
@@ -1080,10 +1086,7 @@ mode_retire() {
 		exit 1
 	fi
 	rm_pending
-	list_ks
-	cat "$tmp/ret.R" > "$tmp/combo" || fail2 "cannot write a temp file"
-	awk '{ print "K " $0 }' "$tmp/all.ks" >> "$tmp/combo" || fail2 "awk failed"
-	awk '$1 == "R" { r[$2] = 1; next } !($2 in r) { print $2 }' "$tmp/combo" > "$tmp/active.ks" || fail2 "awk failed"
+	active_ks
 	moves=
 	for mn in findings.md claims.md carried; do
 		[ -e "$live/$mn" ] && moves="$moves $mn"

@@ -21,7 +21,7 @@
 #  3 tracked file restored             9 a local config key
 #  4 ignored file appended            10 run directory inside an ignored directory
 #  5 ignored file deleted             11 second check, ignored base moved
-#  6 same-size rewrite, same second   12 usage and baseline errors
+#  6 same-size rewrite, same second   12 baseline errors
 # 13 submodule: ignored file added    17 nested repo: HEAD moves
 # 14 submodule: tracked file edited   18 upstream ref moves
 # 15 dirty submodule edited again     19 run directory in other letters
@@ -34,6 +34,7 @@
 # 27 a linked worktree in an ignored directory of the repo
 # 28 a configured core.fsmonitor hook is not run
 # 29 touched b.txt next to a blocked `a b.txt`  30 one of two identical config lines removed
+# 31 a relative prefix that awk would read as an assignment (k=v/...)
 # 32 an unreadable ignored directory
 # 33 a new branch with its remote and merge config
 # 34 a new branch next to an unrelated config key
@@ -45,6 +46,10 @@
 # 41 branch config of a second worktree's branch that did not move
 # 42 that branch gets a commit and a changed remote config
 # 43 a second worktree whose folder is gone, its branch moved in the audited checkout
+# 44 a partial clone, as a submodule or at the top level, by a promisor remote or by
+#    extensions.partialclone or a remote's partial clone filter; a promisor remote set to
+#    false alone is no partial clone
+# 45 a call with the wrong arguments
 #
 # Prints one line per mismatch, then `readonly test: ok` when there were none. Exit 0
 # when every case matches, otherwise 1.
@@ -718,7 +723,9 @@ ro check "$A" "$R" "$R/b" "$R/b" "$R/c"
 expect "case 43" 1 "blocked refs + $sha2 commit\trefs/heads/sibling\nblocked refs - $sha commit\trefs/heads/sibling\n" ''
 
 # 44. a partial clone, as a checked-out submodule or at the top level: refused, since a git
-# read of an object it lacks would fetch it.
+# read of an object it lacks would fetch it. A promisor remote set to false is not one; a
+# value git cannot read as a boolean is, and so is a remote with a partial clone filter
+# whatever its promisor value.
 case_id="case 44"
 fresh
 add_sub
@@ -729,6 +736,33 @@ git -C "$A/sub" config --unset remote.origin.promisor
 git -C "$A" config remote.origin.promisor true
 ro snapshot "$A" "$R" "$R/b"
 expect "case 44, top level" 2 '' 'readonly: partial clones are not supported\n'
+git -C "$A" config remote.origin.promisor false
+ro snapshot "$A" "$R" "$R/b"
+expect "case 44, promisor false" 0 '' ''
+git -C "$A" config remote.origin.promisor maybe
+ro snapshot "$A" "$R" "$R/b"
+expect "case 44, promisor not a boolean" 2 '' 'readonly: partial clones are not supported\n'
+git -C "$A" config remote.origin.promisor false
+git -C "$A" config extensions.partialclone origin
+ro snapshot "$A" "$R" "$R/b2"
+expect "case 44, extensions.partialclone" 2 '' 'readonly: partial clones are not supported\n'
+git -C "$A" config --unset extensions.partialclone
+git -C "$A" config remote.origin.partialclonefilter blob:none
+ro snapshot "$A" "$R" "$R/b3"
+expect "case 44, partial clone filter with promisor false" 2 '' 'readonly: partial clones are not supported\n'
+
+# 45. a call with the wrong arguments: the usage on stderr and exit 4, not 2, so the run
+# can tell its own slip from a boundary that could not be checked.
+case_id="case 45"
+usage_err='usage: readonly.sh snapshot <repo> <run dir> <out prefix>\n       readonly.sh check <repo> <run dir> <baseline prefix> <ignored base prefix> <out prefix>\n'
+ro
+expect "case 45, no mode" 4 '' "$usage_err"
+ro snap "$R" "$R" "$R/b"
+expect "case 45, unknown mode" 4 '' "$usage_err"
+ro snapshot "$A" "$R"
+expect "case 45, snapshot with two arguments" 4 '' "$usage_err"
+ro check "$A" "$R" "$R/b" "$R/b"
+expect "case 45, check with four arguments" 4 '' "$usage_err"
 
 if [ "$bad" -gt 0 ]; then
 	exit 1

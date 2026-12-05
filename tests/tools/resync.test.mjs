@@ -1,0 +1,70 @@
+// tools/resync.mjs against a made-up source of two commits and a made-up port.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { classify, imports, main, missingExports, movePins } from '../../tools/resync.mjs';
+
+const put = (root, files) => { for (const [p, text] of Object.entries(files)) { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), text); } };
+
+// A source with a first commit and a second one that changes four files, and a port that holds the first commit's a.mjs
+// and b.mjs unchanged, an edited c.md and no d.md, and a test file that pins a.mjs by the sha256 of its first bytes.
+function setup(t, secondA = "import { x } from './b.mjs';\nexport const a = 2;\n") {
+  const dir = mkdtempSync(join(tmpdir(), 'resync-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = join(dir, 'source'), port = join(dir, 'port');
+  mkdirSync(source);
+  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(dir, 'none') };
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE']) delete env[key];
+  const git = (...args) => { const r = spawnSync('git', ['-C', source, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], { env, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q');
+  const first = { 'plugins/p/scripts/a.mjs': "import { x } from './b.mjs';\nexport const a = 1;\n", 'plugins/p/scripts/b.mjs': 'export const x = 1;\n', 'plugins/p/c.md': 'one\n', 'plugins/p/d.md': 'one\n', 'docs/e.md': 'one\n' };
+  put(source, first); git('add', '-A'); git('commit', '-q', '-m', 'first');
+  const oldRev = git('rev-parse', 'HEAD');
+  put(source, { 'plugins/p/scripts/a.mjs': secondA, 'plugins/p/c.md': 'two\n', 'plugins/p/d.md': 'two\n', 'docs/e.md': 'two\n' });
+  git('add', '-A'); git('commit', '-q', '-m', 'second');
+  put(port, { 'plugins/p/scripts/a.mjs': first['plugins/p/scripts/a.mjs'].replace(/\n/g, '\r\n'), 'plugins/p/scripts/b.mjs': first['plugins/p/scripts/b.mjs'], 'plugins/p/c.md': 'the port\'s one\n',
+    'tests/p/pin.test.mjs': "['plugins/p/scripts/a.mjs', '6c2d6c206cbf1e19e0b15e83d5e1df8724e2afe4279ac4bf95ac09701d5ec898']\n" });
+  return { source, port, oldRev, newRev: git('rev-parse', 'HEAD') };
+}
+
+test('a file equal to the source at the old commit is a copy, whatever its line ends; a differing one is edited; a missing one is absent; a path outside plugins and tests is not listed', (t) => {
+  const { source, port, oldRev, newRev } = setup(t);
+  assert.deepEqual(classify(source, oldRev, newRev, port).map((e) => [e.path, e.kind]),
+    [['plugins/p/c.md', 'edited'], ['plugins/p/d.md', 'absent'], ['plugins/p/scripts/a.mjs', 'copy']]);
+});
+
+test('--apply writes the copy as the source\'s new bytes, moves its pin in the test file and leaves an edited file as it was', (t) => {
+  const { source, port, oldRev, newRev } = setup(t);
+  assert.equal(main([source, oldRev, newRev, '--apply'], port), 0);
+  assert.equal(readFileSync(join(port, 'plugins/p/scripts/a.mjs'), 'utf8'), "import { x } from './b.mjs';\nexport const a = 2;\n");
+  assert.equal(readFileSync(join(port, 'plugins/p/c.md'), 'utf8'), 'the port\'s one\n');
+  // sha256 of a.mjs as the second commit has it
+  assert.equal(readFileSync(join(port, 'tests/p/pin.test.mjs'), 'utf8'), "['plugins/p/scripts/a.mjs', '912f28e7d3c695a1eb356edc56e4a09fdeb9e92eb1cf58ebcd4625270ff5fecf']\n");
+});
+
+test('a copy that imports a name the port\'s module does not export stops the run with exit 1 and nothing written', (t) => {
+  const { source, port, oldRev, newRev } = setup(t, "import { x, y } from './b.mjs';\nexport const a = 2;\n");
+  assert.equal(main([source, oldRev, newRev, '--apply'], port), 1);
+  assert.equal(readFileSync(join(port, 'plugins/p/scripts/a.mjs'), 'utf8'), "import { x } from './b.mjs';\r\nexport const a = 1;\r\n");
+});
+
+test('imports gives each named import of a sibling module with the module\'s path, and none of a node module', () => {
+  assert.deepEqual(imports("import { join } from 'node:path';\nimport { a, b as c } from './m.mjs';\n", 'plugins/p/scripts/s.mjs'),
+    [['plugins/p/scripts/m.mjs', 'a'], ['plugins/p/scripts/m.mjs', 'b']]);
+});
+
+test('missingExports names an import of a module that is not there', () => {
+  const copies = [{ at: 'x/s.mjs', after: Buffer.from("import { a } from './m.mjs';\n") }];
+  assert.deepEqual(missingExports(copies, () => null), ['x/s.mjs imports a from x/m.mjs']);
+  assert.deepEqual(missingExports(copies, () => 'export function a() {}\n'), []);
+});
+
+test('movePins replaces the sha256 of a copy\'s old bytes by that of its new bytes and names the copy', () => {
+  // sha256 of "one\n" and of "two\n"
+  const one = '2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806', two = '27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a';
+  const copies = [{ at: 'x/f.md', before: Buffer.from('one\n'), after: Buffer.from('two\n') }];
+  assert.deepEqual(movePins(`['x/f.md', '${one}'], ['x/g.md', 'abc']`, copies), { text: `['x/f.md', '${two}'], ['x/g.md', 'abc']`, moved: ['x/f.md'] });
+});

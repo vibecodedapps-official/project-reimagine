@@ -9,7 +9,7 @@ Run this check on the finished text of each version of a message to someone else
 
 ## Strike
 
-- A commit id, build number, file name, test id, count or explanation of a mechanism that no named reader acts on.
+- A commit id, build number, file name, test id, count or explanation of a mechanism that no named reader will use.
 - A decision handed to the reader that is the sender's to settle. That includes an invitation to reverse or approve again what the sender already did, and a stated plan to go on doing what the message already shows.
 - A sentence that restates a source the draft names.
 - A heading or phrase about the draft itself, such as its length or that it summarizes.

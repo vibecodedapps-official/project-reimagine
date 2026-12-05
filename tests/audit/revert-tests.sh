@@ -45,7 +45,9 @@
 #    same two stops with a PowerShell that fails (15l, 15m); TERM to bg as a setup ends, so
 #    the test file would start during the stop (15n); on Windows, TERM to bg while the run
 #    ends a passed file's program by id (15o)
-# 16 a partial clone is refused without fetching   17 a tab path is not used
+# 16 a partial clone is refused without fetching; a promisor remote set to true alone is
+#    refused too, and one set to false is not unless the remote has a partial clone filter
+#    17 a tab path is not used
 # 18 forkdone, from the script's own text: bash's `child setpgid` line is dropped and any
 #    other fork-time line kept (18a); a job started outside its own group fails the start
 #    with exit 2 (18b); bg with a directory at `<result>.fork` fails with exit 2 and leaves no
@@ -79,7 +81,8 @@ GIT_CONFIG_NOSYSTEM=1
 export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 # A tenth of a second per tick, so the script's polls and its ten-tick grace take a tenth
-# of the time. The `sleep 60` fixtures stay: the watchdog ends them.
+# of the time. The `sleep 60` fixtures stay: the watchdog ends them. Case 5b's `sleep 300`
+# outlasts its default 10-second grace.
 REVERT_TESTS_TICK=0.1
 export REVERT_TESTS_TICK
 # On Windows the script ends a command's group by id and sends it no TERM.
@@ -407,7 +410,7 @@ case_id="case 5b"
 mkrepo c5b
 put 100644 README 'x\n'
 commit main
-put 100644 tests/test_stubborn.sh 'echo $$ > "$RT_PIDS/stubborn"\nsleep 60\n'
+put 100644 tests/test_stubborn.sh 'echo $$ > "$RT_PIDS/stubborn"\nsleep 300\n'
 commit feature main
 unset REVERT_TESTS_TICK
 run "$R" 'command\ttrap "" TERM; sh\nrun\ttests/test_*.sh\ntimeout\t2\n'
@@ -416,9 +419,12 @@ export REVERT_TESTS_TICK
 ok
 verdicts '- `tests/test_stubborn.sh`: does not pass at head (timed out)\n'
 status tests/test_stubborn.sh > "$tmp/st"
-# On Windows the group has no TERM and no grace: it is ended by id at the deadline.
+# On Windows the group has no TERM and no grace: it is ended by id at the deadline. The
+# duration includes that stop, a PowerShell start among it, so the bound of 2 to 59 seconds
+# shows that the group was stopped, not that it got no grace; no other case checks that on
+# this path.
 if [ -n "$win_t" ]; then
-	grep -qx -- '- Exit status: timed out after [2-9] seconds (exit status 0)' "$tmp/st" ||
+	grep -qxE -- '- Exit status: timed out after ([2-9]|[1-5][0-9]) seconds \(exit status 0\)' "$tmp/st" ||
 		mismatch "$case_id: status [$(cat "$tmp/st")]"
 else
 	grep -qx -- '- Exit status: timed out after 1[2-9] seconds (exit status 137)' "$tmp/st" ||
@@ -428,12 +434,13 @@ fi
 # 5d. 5b's repo with the low tick: the KILL comes ten ticks, 1 second, after the deadline,
 # a duration the default can never give, so the grace is ten ticks.
 case_id="case 5d"
+# On Windows the bound shows only that the group was stopped, as in 5b.
 run "$R" 'command\ttrap "" TERM; sh\nrun\ttests/test_*.sh\ntimeout\t2\n'
 ok
 verdicts '- `tests/test_stubborn.sh`: does not pass at head (timed out)\n'
 status tests/test_stubborn.sh > "$tmp/st"
 if [ -n "$win_t" ]; then
-	grep -qx -- '- Exit status: timed out after [2-9] seconds (exit status 0)' "$tmp/st" ||
+	grep -qxE -- '- Exit status: timed out after ([2-9]|[1-5][0-9]) seconds \(exit status 0\)' "$tmp/st" ||
 		mismatch "$case_id: status [$(cat "$tmp/st")]"
 else
 	grep -qx -- '- Exit status: timed out after [2-9] seconds (exit status 137)' "$tmp/st" ||
@@ -765,6 +772,31 @@ run "$root/partial" "$run_keys"
 fails 'revert-tests: partial clones are not supported'
 find "$root/partial/.git/objects/pack" -name '*.pack' -type f | sort > "$tmp/packs.after"
 cmp -s "$tmp/packs.before" "$tmp/packs.after" || mismatch "$case_id: pack files changed"
+case_id="case 16, partial clone with its promisor key set to false"
+g "$root/partial" config remote.origin.promisor false
+run "$root/partial" "$run_keys"
+fails 'revert-tests: partial clones are not supported'
+find "$root/partial/.git/objects/pack" -name '*.pack' -type f | sort > "$tmp/packs.after"
+cmp -s "$tmp/packs.before" "$tmp/packs.after" || mismatch "$case_id: pack files changed"
+case_id="case 16, promisor remote set to false"
+g "$R" config remote.origin.promisor false
+run "$R" "$run_keys"
+ok
+verdicts '- `tests/test_a.sh`: passes at head and without the change\n'
+case_id="case 16, promisor remote set to true"
+g "$R" config remote.origin.promisor true
+run "$R" "$run_keys"
+fails 'revert-tests: partial clones are not supported'
+case_id="case 16, promisor remote not a boolean"
+g "$R" config remote.origin.promisor maybe
+run "$R" "$run_keys"
+fails 'revert-tests: partial clones are not supported'
+case_id="case 16, extensions.partialclone alone"
+g "$R" config remote.origin.promisor false
+g "$R" config extensions.partialclone origin
+run "$R" "$run_keys"
+fails 'revert-tests: partial clones are not supported'
+g "$R" config --unset extensions.partialclone
 
 # 17. A test-code path holding a tab is listed as not used and never run.
 case_id="case 17, tab path is not used"
@@ -888,6 +920,11 @@ bgstart "$R" 'command\tsh\nrun\ttests/test_slow.sh\ntimeout\t60\n'
 unset REVERT_TESTS_DEADLINE
 waitrun
 bgdone 0
+# A work dir still here is reported by checkleft; name first what may hold it.
+if [ -e "$wd" ]; then
+	if [ -n "$win_t" ]; then c_ps=$(ps -W 2> /dev/null); else c_ps=$(ps -eo pid,pgid,ppid,stat,args 2> /dev/null); fi
+	echo "revert-tests test: $case_id: the work dir is there after the run; .err [$(tr '\n' '|' < "$tmp/err" 2> /dev/null)], processes [$(printf '%s' "$c_ps" | tr '\n' '|')]"
+fi
 checkleft
 fails 'revert-tests: stopped at the deadline of 2 seconds'
 nosides
@@ -1032,11 +1069,12 @@ if [ -n "$win_t" ]; then
 	bgstart "$root/c15" 'command\tsh\nrun\ttests/test_slow.sh\ntimeout\t60\n'
 	unset REVERT_TESTS_DEADLINE
 	bgdone 0
-	# The first line follows a listing that found a step of the run. A test file that has
-	# started gives one; a deadline that lands in the setup before it may find none.
+	# The first line follows only a listing that found a step of the run. The test file can
+	# start after the listing, or the stop can land between steps, so the deadline line
+	# alone passes whatever the pid file holds; case 15m checks the first line.
 	printf 'revert-tests: cannot end a process tree by id; a step of the run can hold off its end\nrevert-tests: stopped at the deadline of 4 seconds\n' > "$tmp/exp"
 	printf 'revert-tests: stopped at the deadline of 4 seconds\n' > "$tmp/exp.setup"
-	cmp -s "$tmp/exp" "$tmp/res.err" || { [ ! -s "$RT_PIDS/slow" ] && cmp -s "$tmp/exp.setup" "$tmp/res.err"; } ||
+	cmp -s "$tmp/exp" "$tmp/res.err" || cmp -s "$tmp/exp.setup" "$tmp/res.err" ||
 		mismatch "$case_id: .err is [$(tr '\n' '|' < "$tmp/res.err")]"
 	waitrun
 	checkleft

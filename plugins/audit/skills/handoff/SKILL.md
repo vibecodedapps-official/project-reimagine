@@ -7,7 +7,8 @@ You forward this request to the audit skill. Take the steps below in order, and 
 
 1. Read the words the user typed after the skill's name. They are part of the request wherever the host puts them, a line after this text that starts `ARGUMENTS:` included.
 
-   - Split the words into tokens at spaces. Text the user put in quotes stays one token.
+   - Split the words into tokens at spaces. Text the user put in quotes stays one token,
+     without its quote marks.
    - Every token is a flag or a flag's value. The flags are `--out`, `--verdicts` and
      `--memory`, each at most once, each with one value: the next token, which does not start
      with `--`. Reject any other flag or token, a repeated flag and a missing value.

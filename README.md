@@ -8,7 +8,7 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 - `audit`: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.
 - `review`: a review of a pull request someone else wrote, ending in drafted comments for its author and a summary for the person who gates the merge, posted only on a later request, each post approved by name.
 
-Status: the five plugins are on `main` and in the catalog, each tagged at its first version of the port: `rules--v0.2.0`, and `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` also holds the re-sync of `rules`, `gate`, `loop` and `audit` to the source's releases of 2026-12-04 (`docs/decisions.md`, decision 16), as `rules` 0.2.1 and `gate`, `loop` and `audit` 0.1.1, which are not tagged and which no session has run. All five plugins have run on the host, each in the Agents window alone. In the Agents window, `rules` and `review` were installed from the catalog on GitHub; the outbound check of `rules`, its block, its notice at session start and its skill `/rules` ran, and `review` ran one first review to its drafts; `gate`, installed from its folder, took two branches to `pass`, each with one fix, and resumed one record; `loop`, installed from the catalog with `gate`, ran 14 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued, and `gate` took a manifest and a pull request of those runs to `pass`; `audit`, installed from the catalog, ran five audits on pull requests of a throwaway GitHub repository, four of which ended `reported`, resumed one and acted on one item of it with a local commit. In Copilot CLI, `review` was installed from the catalog, on GitHub and in a local folder. No session has run the skills `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
+Status: the five plugins are on `main` and in the catalog, each tagged at its first version of the port: `rules--v0.2.0`, and `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` also holds two re-syncs to the source, to its releases of 2026-12-04 and of 2026-12-05 (`docs/decisions.md`, decisions 16 and 17), which leave `rules` at 0.2.2, `gate`, `loop` and `audit` at 0.1.2 and `review` at 0.1.1; these versions are not tagged, no session has run them, and what follows was run on the tagged versions. All five plugins have run on the host, each in the Agents window alone. In the Agents window, `rules` and `review` were installed from the catalog on GitHub; the outbound check of `rules`, its block, its notice at session start and its skill `/rules` ran, and `review` ran one first review to its drafts; `gate`, installed from its folder, took two branches to `pass`, each with one fix, and resumed one record; `loop`, installed from the catalog with `gate`, ran 14 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued, and `gate` took a manifest and a pull request of those runs to `pass`; `audit`, installed from the catalog, ran five audits on pull requests of a throwaway GitHub repository, four of which ended `reported`, resumed one and acted on one item of it with a local commit. In Copilot CLI, `review` was installed from the catalog, on GitHub and in a local folder. No session has run the skills `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them. `docs/acceptance.md` holds each hand run and its result, and each plugin's README says what no run has shown for it. The source's `primer` and `guard` are not ported.
 
 ## Requirements
 
@@ -65,13 +65,13 @@ Run `/rules --remove` before you uninstall `rules` if you want the block out of 
 
 | Plugin | Version | Source version |
 | --- | --- | --- |
-| `rules` | 0.2.1 | 0.1.64 |
-| `loop` | 0.1.1 | 0.1.40 |
-| `gate` | 0.1.1 | 0.1.28 |
-| `audit` | 0.1.1 | 0.1.37 |
-| `review` | 0.1.0 | 0.1.8 |
+| `rules` | 0.2.2 | 0.1.66 |
+| `loop` | 0.1.2 | 0.1.41 |
+| `gate` | 0.1.2 | 0.1.29 |
+| `audit` | 0.1.2 | 0.1.38 |
+| `review` | 0.1.1 | 0.1.9 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `3127dcb412354bb0d3b3928462dc430981bde647` of 2026-12-04. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12 and 16, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `80769c25abeaa3b6b144fad306c2063c64bf56d0` of 2026-12-05. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16 and 17, records each read of the source and what the port changed.
 
 ## Development
 
@@ -84,9 +84,10 @@ node --test "tests/review/*.test.mjs" tests/catalog.test.mjs
 node --test "tests/gate/*.test.mjs"
 node --test "tests/loop/*.test.mjs"
 node --test "tests/audit/*.test.mjs"
+node --test tests/tools/resync.test.mjs
 ```
 
-The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest.
+The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks, and with `--apply` takes the copies and moves their pins (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit>`.
 
 Design documents:
 

@@ -317,8 +317,9 @@ result's text, approver and time; a `result_file` result's text is its copy
       takes one option where a fix or a choice has two; contested items keep their
       status; a decision entry is named in words, never with an invented `C<n>`.
     - `/audit:act <run-id> <ids>`: the `act first` ids in that order, and only report
-      items `C<n>`; omitted when none are listed. A decision or scope entry has no
-      `C<n>` and never appears on either act line, and a `W<n>` operation is not an act
+      items `C<n>`; omitted when none are listed. On both act lines the ids are
+      separated by single spaces. A decision or scope entry has no `C<n>` and never
+      appears on either act line, and a `W<n>` operation is not an act
       argument. With no registry entry the line is still printed, since act takes the
       run id, with the note that act stops at its first step until the entry is added.
     - `recommended: /audit:act <run-id> <ids>`, only when its ids differ from the strict

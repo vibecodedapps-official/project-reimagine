@@ -151,16 +151,16 @@ test('no file of the skill names a plugin variable, which this host fills in for
 
 test('the files copied from the export are the export\'s, byte for byte', () => {
   const pins = [
-  ['plugins/gate/scripts/findings.mjs', 'be920146c4316992f2a19dd523cac4abb815bb54ee94d81b75dc527f0331d42b'],
-  ['plugins/gate/scripts/next.mjs', '3f113619d341ae3be397bf201459eda50d49b70e50b8726b7c66fdeed468e3ef'],
+  ['plugins/gate/scripts/findings.mjs', 'fda524ae3ebc610b5c6807258964d092fdda2a23aa7b42e0484e0597620c71f0'],
+  ['plugins/gate/scripts/next.mjs', 'c289cb3a09a7b4b6a0d50f075e21c4277b5cc8dfdef6bd92a35e9b110dc3521d'],
   ['plugins/gate/scripts/resume.mjs', '160a10c0296704eb30840e3d5e45bdf1d367631fab84fc0eb15c9f951ec2b1f7'],
-  ['plugins/gate/scripts/split.mjs', '4873b86bd684ab8c4fab29b8781c5c2a7fc41a8c61fa6b5b35d7a79ede756182'],
-  ['tests/gate/findings.test.mjs', 'f71398f3fdf680a732b6f39080e9c96166130f123d51b0d24b9bc9b3ffcb2ebd'],
-  ['tests/gate/next.test.mjs', 'a8feb8c1e7f9a5b15eddf3d23cc8987d27bc72beec6dce2ab1175d36afb54367'],
+  ['plugins/gate/scripts/split.mjs', '9bcad8c4d7898f9a57dec9f51acc66bea8508c4be176dac6afa13d90208f4ce0'],
+  ['tests/gate/findings.test.mjs', '3cebec6783a36c158ebc7b5db9af1eeb0af04a782c80a1b61602e8b12d2ca431'],
+  ['tests/gate/next.test.mjs', '4c2dd170a9416059c3a87250f733349671e5dda6cf4b42508b6585c53819cef9'],
   ['tests/gate/resume.test.mjs', '817353e009a458c8af1a3303d21aaebacbe5a8cf024048c9b2ff76d70cec3f80'],
-  ['tests/gate/split.test.mjs', '4bdae5422889c9e7115cddd012fcc2d576163e7b54541d130dd87122f0a84c03'],
+  ['tests/gate/split.test.mjs', '6fd9aa6e5301997fcbcbc3e3ef9403e86af0c66de5c96cf98644627d6e476f3d'],
   ['tests/gate/fixture.test.mjs', 'f4e829fed92689f63e32c47aa98acfe2a0c244b43fda416f7e17721aaa53fabe'],
-  ['tests/gate/paths.test.mjs', 'a5c60829a631f934212521ed6552eb180818e6b679bb196a02b5c5354191a8a0'],
+  ['tests/gate/paths.test.mjs', 'f936c303528003bc2097a43ff8fffad92dc1354bf9909a829634c79753e9fb3f'],
   ['tests/gate/fixture/build.mjs', 'd3e8e902f41dea93e202a6e70e0a32ceb0ab8ac00654c1760d4a1f331dafc4af'],
   ['tests/gate/fixture/finished-review.json', 'bf42e5429619dade7562210eca6c4f91ccff5981b39cb1a5c82dbd19cf89ebdb'],
   ['tests/gate/fixture/group-2.json', 'f1ee9a06cce4dee2c268080a9a4db0d6907ecd6173ac851651f1fa08c93ce932'],
@@ -290,4 +290,20 @@ test('R310: the pass entry a pass starts with has the keys of the pass record.md
 
 test('R315: the step that ends a run shows the gate key the manifest gets', () => {
   assert.ok(read('steps/4-publish.md').includes('{"verdict": "<state>", "passes": <n>, "record": "<absolute path of passes.json>"}'));
+});
+
+test('R353: every checkout of a branch and fast-forward preflight shows refuses to overwrite an ignored file', () => {
+  const spans = shown(read('steps/0-preflight.md')).filter((s) => /\bgit checkout (?!--\s)/.test(s) || /\bgit merge --ff-only\b/.test(s));
+  assert.ok(spans.length >= 3, 'the scan does not see the checkouts and the fast-forward');
+  for (const span of spans) assert.ok(span.includes(' --no-overwrite-ignore '), `preflight shows a command that can overwrite an ignored file: ${span}`);
+});
+
+test('R353: every path the fix round and the report give git after -- is a literal pathspec', () => {
+  // git hash-object takes a file, not a pathspec.
+  const spans = ['steps/2-fix.md', 'report.md'].flatMap((rel) => shown(read(rel))).filter((s) => /\bgit (?!hash-object\b)\S+( .*)? -- /.test(s));
+  assert.ok(spans.length >= 6, 'the scan does not see the commands that give git a path');
+  for (const span of spans) {
+    const paths = span.slice(span.indexOf(' -- ') + 4);
+    assert.match(paths, /^":\(literal\)<path>"(\.\.\.)?$/, `a path is not a literal pathspec: ${span}`);
+  }
 });

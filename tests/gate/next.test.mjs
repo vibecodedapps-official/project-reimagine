@@ -203,6 +203,25 @@ describe('fix-of-fix', { concurrency }, () => {
     await ok([first, pass(2, 1, 'high', { fix: ['an id with no file part'], ...checked })], HIGH);
   });
 
+  test('a fix finding counts by its own file where the pass records one, not by the file of the id it is keyed under', async () => {
+    const keyed = (id, file) => ({ ...pass(2, 1, 'high', checked), findings: { [id]: { bucket: 'fix', reason: 'matched', file } } });
+    await ok([first, keyed('src/a.mjs|x', 'src/c.mjs')], HIGH);
+    await ok([first, keyed('src/c.mjs|z', 'src/a.mjs')], FIXED);
+  });
+
+  test('a check that failed on the reviewed head, as its baseline records, is left out of the checks the round must pass', async () => {
+    const checks = [{ command: 'npm test', result: 'pass' }, { command: 'npm run lint', result: 'fail' }];
+    const round = (baseline) => pass(2, 1, 'high', { fix: ['src/a.mjs|p'], ...checked, checks, ...(baseline ? { baseline } : {}) });
+    await ok([first, round([{ command: 'npm test', result: 'pass' }, { command: 'npm run lint', result: 'fail' }])], FIXED);
+    await ok([first, round([{ command: 'npm test', result: 'pass' }, { command: 'npm run lint', result: 'pass' }])], HIGH);
+    await ok([first, round(null)], HIGH);
+  });
+
+  test('a round whose every check failed on the reviewed head does not stop this way', async () => {
+    const lint = { command: 'npm run lint', result: 'fail' };
+    await ok([first, pass(2, 1, 'high', { fix: ['src/a.mjs|p'], ...checked, checks: [lint], baseline: [lint] })], HIGH);
+  });
+
   test('the first pass of a run never stops this way', async () => {
     await ok([pass(1, 1, 'xhigh', { fix: ['src/a.mjs|p'], ...checked })], HIGH);
     await ok([first, pass(2, 2, 'xhigh', { fix: ['src/a.mjs|p'], ...checked })], HIGH);
@@ -620,6 +639,9 @@ describe('validation errors', { concurrency }, () => {
   entry('a bucket of skip', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'skip', reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is "skip", not fix, defer or reject');
   entry('a finding with no bucket', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { reason: 'r' } } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
   entry('a finding that is a number', 0, (p) => ({ ...p, findings: { 'a.mjs|x': 1 } }), 'passes[0].findings["a.mjs|x"].bucket is missing, not fix, defer or reject');
+  entry('a baseline that is not a list', 0, (p) => ({ ...p, baseline: {} }), 'passes[0].baseline is not a list of checks');
+  entry('a baseline check with no command', 0, (p) => ({ ...p, baseline: [{ result: 'fail' }] }), 'passes[0].baseline is not a list of checks');
+  entry('a file that is not a string', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'fix', file: 3 } } }), 'passes[0].findings["a.mjs|x"].file is 3, not a path');
   entry('a null bucket under an id that holds quotes', 0, (p) => ({ ...p, findings: { 'a.mjs|x': { bucket: 'fix' }, 'b "q"': { bucket: null } } }), 'passes[0].findings["b \\"q\\""].bucket is null, not fix, defer or reject');
 
   test('the first failure wins within an entry', async () => {

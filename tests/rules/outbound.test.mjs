@@ -955,6 +955,9 @@ test('R405: -F and a message after other letters of a short-option cluster are r
   denied(w.shell('git commit -qF msg.txt'), 'zqxlisted', file, w);
   denied(w.shell('git commit -qFmsg.txt'), 'zqxlisted', file, w);
   denied(w.shell('git commit -aqF msg.txt'), 'zqxlisted', file, w);
+  // git takes an = after a cluster's -F as the first character of the file's name.
+  writeFileSync(join(w.work, '=msg.txt'), 'subject\n\nzqxlisted in the body\n');
+  denied(w.shell('git commit -qF=msg.txt'), 'zqxlisted', `the file ${join(w.work, '=msg.txt')}`, w);
   denied(w.shell('git commit --allow-empty -qmzqxlisted'), 'zqxlisted', 'the command', w);
   denied(w.shell('git commit -amzqxlisted'), 'zqxlisted', 'the command', w);
   denied(w.shell('git commit -aqmzqxlisted'), 'zqxlisted', 'the command', w);
@@ -1105,9 +1108,32 @@ test('R405: a named file saved as UTF-16 is read as such, and one a .NET ReadAll
   denied(w.shell('gh pr create --title t --body ([System.IO.File]::ReadAllLines("msg.txt") -join " ")', 'PowerShell'), 'zqxlisted', file, w);
   denied(w.shell("gh pr create --title t --body ([IO.File]::ReadAllText('msg.txt', [Text.Encoding]::UTF8))", 'PowerShell'), 'zqxlisted', file, w);
   denied(w.shell("gh pr create --title t --body ([IO.File]::ReadLines('msg.txt') -join ' ')", 'PowerShell'), 'zqxlisted', file, w);
+  // PowerShell reads a doubled quote inside a single-quoted path as one; the reading Bash gives it is kept too.
+  writeFileSync(join(w.work, "O'Brien.txt"), 'zqxlisted in the body\n');
+  const quoted = `the file ${join(w.work, "O'Brien.txt")}`, joined = `the file ${join(w.work, 'OBrien.txt')}`;
+  denied(w.shell("git commit -m ([IO.File]::ReadAllText('O''Brien.txt'))", 'PowerShell'), 'zqxlisted', quoted, w);
+  denied(w.shell("git commit -m (Get-Content 'O''Brien.txt' -Raw)", 'PowerShell'), 'zqxlisted', quoted, w);
+  writeFileSync(join(w.work, "O'Brien.txt"), 'clean\n');
+  writeFileSync(join(w.work, 'OBrien.txt'), 'zqxlisted in the body\n');
+  denied(w.shell("git commit -m (Get-Content 'O''Brien.txt' -Raw)", 'PowerShell'), 'zqxlisted', joined, w);
+  denied(w.shell("git commit -m \"$(cat 'O''Brien.txt')\""), 'zqxlisted', joined, w);
   // After --% PowerShell hands the rest of the line on as typed, so a .NET call there is text, and its path stays in the searched command.
   writeFileSync(join(w.work, 'zqxlisted.txt'), 'clean\n');
   denied(w.shell("git commit --% -m [IO.File]::ReadAllText('zqxlisted.txt')", 'PowerShell'), 'zqxlisted', 'the command', w);
+});
+
+test('a doubled quote in a single-quoted path under PowerShell warns of an unread file only when neither reading was read', () => {
+  const w = world();
+  w.list('zqxlisted');
+  const command = "gh pr create --title t --body-file 'O''Brien.txt'";
+  const unread = (name) => ({ decision: 'warn', reason: `rules: ${join(w.work, name)} could not be read, so its text was not checked against ${w.listFile}` });
+  assert.deepEqual(w.shell(command, 'PowerShell'), unread("O'Brien.txt"));
+  assert.deepEqual(w.shell(command, 'Bash'), unread('OBrien.txt'));
+  writeFileSync(join(w.work, "O'Brien.txt"), 'clean\n');
+  none(w.shell(command, 'PowerShell'));
+  rmSync(join(w.work, "O'Brien.txt"));
+  writeFileSync(join(w.work, 'OBrien.txt'), 'clean\n');
+  none(w.shell(command, 'PowerShell'));
 });
 
 test('R405: a file a message only names is still read, and a -F<file> after a text that ends in a cluster is found', () => {
