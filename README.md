@@ -87,7 +87,7 @@ node --test "tests/audit/*.test.mjs"
 node --test tests/tools/resync.test.mjs
 ```
 
-The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks, and with `--apply` takes the copies and moves their pins (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit>`.
+The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks, and with `--apply` takes the copies, deletes a copy the source removed, moves their pins, and prints a `stale pin` line for a test file that still pins a deleted copy and a `no pin` line for a copy that no test pins (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]`.
 
 Design documents:
 

@@ -2,10 +2,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { classify, imports, main, missingExports, movePins } from '../../tools/resync.mjs';
+
+// The tool reads its port from its own location, so a copy of it runs inside the made-up port.
+const cli = (port, ...args) => {
+  mkdirSync(join(port, 'tools'), { recursive: true });
+  copyFileSync(fileURLToPath(new URL('../../tools/resync.mjs', import.meta.url)), join(port, 'tools/resync.mjs'));
+  const r = spawnSync(process.execPath, [join(port, 'tools/resync.mjs'), ...args], { encoding: 'utf8' });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+};
 
 const put = (root, files) => { for (const [p, text] of Object.entries(files)) { mkdirSync(dirname(join(root, p)), { recursive: true }); writeFileSync(join(root, p), text); } };
 
@@ -53,15 +62,21 @@ const removal = { first: { 'plugins/p/f.md': 'one\n' }, remove: ['plugins/p/f.md
 
 test('a file the source removed is a copy with no new bytes; --apply deletes the port\'s file and names the test file that still pins it', (t) => {
   const { source, port, oldRev, newRev } = setup(t, undefined, removal);
-  const lines = [];
-  t.mock.method(console, 'log', (line) => lines.push(line));
-  assert.equal(main([source, oldRev, newRev], port), 0);
+  const listing = ['copy\tplugins/p/f.md (removed in the source)', 'copy\tplugins/p/scripts/a.mjs', 'edited\tplugins/p/c.md', 'absent\tplugins/p/d.md'];
+  const listed = cli(port, source, oldRev, newRev);
+  assert.deepEqual(listed, { status: 0, stdout: listing.join('\n') + '\n', stderr: '' });
   assert.equal(existsSync(join(port, 'plugins/p/f.md')), true);
-  lines.length = 0;
-  assert.equal(main([source, oldRev, newRev, '--apply'], port), 0);
+  const applied = cli(port, source, oldRev, newRev, '--apply');
+  assert.deepEqual(applied, { status: 0, stdout: [...listing, 'stale pin\tplugins/p/f.md\ttests/p/old.test.mjs'].join('\n') + '\n', stderr: '' });
   assert.equal(existsSync(join(port, 'plugins/p/f.md')), false);
-  assert.deepEqual(lines, ['copy\tplugins/p/f.md (removed in the source)', 'copy\tplugins/p/scripts/a.mjs', 'edited\tplugins/p/c.md', 'absent\tplugins/p/d.md',
-    'stale pin\tplugins/p/f.md\ttests/p/old.test.mjs']);
+});
+
+test('a file the source removed and the port edited is listed as edited and removed, and --apply leaves it as it was', (t) => {
+  const { source, port, oldRev, newRev } = setup(t, undefined, { first: { 'plugins/p/g.md': 'one\n' }, remove: ['plugins/p/g.md'], ported: { 'plugins/p/g.md': 'the port\'s one\n' } });
+  const listing = ['copy\tplugins/p/scripts/a.mjs', 'edited\tplugins/p/c.md', 'edited\tplugins/p/g.md (removed in the source)', 'absent\tplugins/p/d.md'].join('\n') + '\n';
+  assert.deepEqual(cli(port, source, oldRev, newRev), { status: 0, stdout: listing, stderr: '' });
+  assert.deepEqual(cli(port, source, oldRev, newRev, '--apply'), { status: 0, stdout: listing, stderr: '' });
+  assert.equal(readFileSync(join(port, 'plugins/p/g.md'), 'utf8'), 'the port\'s one\n');
 });
 
 test('a blob the source cannot read is an error, not a removal', (t) => {
@@ -73,8 +88,8 @@ test('a blob the source cannot read is an error, not a removal', (t) => {
 
 test('an argument other than three positionals and --apply returns 2 and writes nothing', (t) => {
   const { source, port, oldRev, newRev } = setup(t);
-  t.mock.method(console, 'error', () => {});
-  for (const argv of [[source, oldRev, newRev, '--aply'], [source, oldRev, newRev, '--apply', '-apply'], [source, oldRev, '--aply'], [source, oldRev, '--apply']]) assert.equal(main(argv, port), 2);
+  const usage = 'usage: node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]\n';
+  for (const argv of [[source, oldRev, newRev, '--aply'], [source, oldRev, newRev, '--apply', '-apply'], [source, oldRev, '--aply'], [source, oldRev, '--apply']]) assert.deepEqual(cli(port, ...argv), { status: 2, stdout: '', stderr: usage });
   assert.equal(readFileSync(join(port, 'plugins/p/scripts/a.mjs'), 'utf8'), "import { x } from './b.mjs';\r\nexport const a = 1;\r\n");
 });
 

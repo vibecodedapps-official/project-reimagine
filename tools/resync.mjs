@@ -26,17 +26,17 @@ const show = (source, rev, path) => git(source, ['cat-file', 'blob', `${rev}:${p
 // The port's file as git would store it: line ends as LF, which .gitattributes sets for every text file.
 const stored = (path) => { const b = readFileSync(path); return b.includes(0) ? b : Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1'); };
 
-// The changed paths, each with its kind and, for a copy, the old and new bytes.
+// The changed paths, each with its diff status and kind and, for a copy, the old and new bytes.
 export function classify(source, oldRev, newRev, port) {
   const fields = git(source, ['diff', '--name-status', '--no-renames', '-z', oldRev, newRev, '--', ...ROOTS], 'utf8').split('\0').filter(Boolean);
   const changes = [];
   for (let i = 0; i < fields.length; i += 2) changes.push({ status: fields[i], path: fields[i + 1] });
   return changes.map(({ status, path }) => {
     const at = MOVED[path] ?? path, file = join(port, at);
-    if (!existsSync(file)) return { path, at, kind: 'absent' };
+    if (!existsSync(file)) return { path, at, status, kind: 'absent' };
     const before = status === 'A' ? null : show(source, oldRev, path), after = status === 'D' ? null : show(source, newRev, path);
-    if (MOVED[path] || before === null || blobId(stored(file)) !== blobId(before)) return { path, at, kind: 'edited' };
-    return { path, at, kind: 'copy', before, after };
+    if (MOVED[path] || before === null || blobId(stored(file)) !== blobId(before)) return { path, at, status, kind: 'edited' };
+    return { path, at, status, kind: 'copy', before, after };
   });
 }
 
@@ -82,7 +82,7 @@ export function main(argv, port = fileURLToPath(new URL('..', import.meta.url)))
   const list = classify(source, oldRev, newRev, port), copies = list.filter((e) => e.kind === 'copy');
   const read = (rel) => { const c = copies.find((e) => e.at === rel); if (c) return c.after?.toString('utf8') ?? null; const f = join(port, rel); return existsSync(f) ? readFileSync(f, 'utf8') : null; };
   const missing = missingExports(copies, read);
-  for (const kind of ['copy', 'edited', 'absent']) for (const e of list.filter((x) => x.kind === kind)) console.log(`${kind}\t${e.path}${e.at === e.path ? '' : ` (the port's ${e.at})`}${kind === 'copy' && e.after === null ? ' (removed in the source)' : ''}`);
+  for (const kind of ['copy', 'edited', 'absent']) for (const e of list.filter((x) => x.kind === kind)) console.log(`${kind}\t${e.path}${e.at === e.path ? '' : ` (the port's ${e.at})`}${e.status === 'D' ? ' (removed in the source)' : ''}`);
   for (const m of missing) console.log(`missing\t${m}`);
   if (missing.length) { console.error('a copied script imports a name the port does not export; nothing was written'); return 1; }
   if (!apply) return 0;
