@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The surfaces the harness was shown against. A run at any other version still runs and is marked "at an unlisted version".
+// The surfaces the harness was shown against. A run at any other version still runs; its verdict is "not shown: at an unlisted
+// version", except a change of the real Copilot home and a fault of the plugin, which stay "failed".
 export const SHOWN_VERSIONS = [
   { mode: 'window', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
   { mode: 'standalone', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
@@ -91,17 +92,17 @@ export function inputAnswers(request, rule) {
 // happened, or its session started); each must name a check of the control, and each so named must pass.
 // run.fault is a fault of the plugin (its install or its script in setup); run.realHomeChanged a change of the real home.
 export function verdict({ run, control, surface, tied, ran }) {
-  let v;
+  let v, firm = false;
   const asNamed = (why) => notShown('the control did not run as named (' + why + ')');
-  if (run.realHomeChanged || control?.realHomeChanged) v = FAILED + ': the real Copilot home changed';
-  else if (run.fault) v = FAILED + ': ' + run.fault;
+  if (run.realHomeChanged || control?.realHomeChanged) { v = FAILED + ': the real Copilot home changed'; firm = true; }
+  else if (run.fault) { v = FAILED + ': ' + run.fault; firm = true; }
   else if (run.error) v = notShown(run.error);
   else if (run.unexpectedPrompt) v = notShown('unexpected prompt');
   else if (run.overBudget) v = notShown('over budget');
   else if (!run.checks.length) v = notShown('no observable was checked');
   else if (run.checks.some((c) => !c.ok)) v = run.deniedExtras?.length ? notShown('a check failed after the runner refused a prompt no rule named') : FAILED;
   else if (!control) v = notShown('the control was not run');
-  else if (control.fault) v = FAILED + ': control: ' + control.fault;
+  else if (control.fault) { v = FAILED + ': control: ' + control.fault; firm = true; }
   else if (control.error) v = asNamed(control.error);
   else if (control.unexpectedPrompt) v = asNamed('unexpected prompt');
   else if (control.overBudget) v = asNamed('over budget');
@@ -114,8 +115,15 @@ export function verdict({ run, control, surface, tied, ran }) {
     const named = tied.map((t) => control.checks.filter((c) => t.test(c.name)));
     v = named.every((cs) => cs.length && cs.every((c) => !c.ok)) ? PASSED : asNamed('a check tied to its change did not fail');
   }
-  if (surface && !versionListed(surface) && !isNotShown(v)) return { verdict: notShown('at an unlisted version (would be ' + v + ')'), unlisted: true };
+  if (surface && !versionListed(surface) && !firm && !isNotShown(v)) return { verdict: notShown('at an unlisted version (would be ' + v + ')'), unlisted: true };
   return { verdict: v, unlisted: surface ? !versionListed(surface) : false };
+}
+
+// Why the cases after a gate case may not run, or null. gateOk is the gate case's answer in this run (undefined when it gave
+// none or was not run); attempts are its recorded attempts, whose last "passed" also lets them run.
+export function gateStop(gateId, gateOk, attempts) {
+  if (gateOk === true || (gateOk === undefined && attempts?.at(-1)?.verdict === PASSED)) return null;
+  return 'the gate, case ' + gateId + ', is not known to hold: the instruction file was not shown inside the scratch COPILOT_HOME';
 }
 
 // The attempt to add for a case the run stopped before it reached, or null when its last attempt may not be followed.
@@ -248,9 +256,11 @@ const READ_WORDS = new Set(['if', 'else', 'elseif', 'join-path', 'test-path', 'w
 const READ_PARAMS = new Set(['-literalpath', '-path', '-childpath']);
 const READ_VARS = ['env:copilot_home', 'home', 'env:userprofile'];
 const TEXT_CHAR = /[A-Za-z0-9 ._\-:=\\/]/;
-// A colon in quoted text is a label's ("exists: ") or a drive's ('C:\\x' at the start of the string): any other form
-// could name a provider drive such as HKLM: or Env:.
-const colonOk = (t, k) => t[k + 1] === ' ' || (k === 1 && /[A-Za-z]/.test(t[0]) && /[\\/]/.test(t[k + 1] ?? ''));
+// A colon in quoted text is a drive's ('C:\\x' at the start of the string) or, in a double-quoted string that only prints, a
+// label's (a letter, then letters, digits, - or _, then ": "): any other form could name a provider drive such as HKLM:, Cert: or Env:.
+const driveOk = (t, k) => k === 1 && /[A-Za-z]/.test(t[0]) && /[\\/]/.test(t[k + 1] ?? '');
+const labelOk = (t, k) => k > 0 && t[k + 1] === ' ' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(t.slice(0, k));
+const PRINTS = /(?:^|[;{]|\b(?:write-output|write-host|echo))\s*$/i;
 // Names a lookup may not assign: automatic and preference variables, whose change outlives the command in a kept shell.
 const KEPT_VAR = /^(home|pwd|profile|host|ofs|error|args|input|true|false|null|_|matches|lastexitcode|this|env|.*preference|ps.*|confirm|whatif|nestedpromptlevel|stacktrace|shellid|pid)$/;
 export function readOnlyPowerShell(cmd) {
@@ -272,16 +282,16 @@ export function readOnlyPowerShell(cmd) {
         const end = s.indexOf("'", i + 1);
         if (end < 0 || s[end + 1] === "'") return false;
         const t = s.slice(i + 1, end);
-        if (/^[\\/]/.test(t) || ![...t].every((x, k) => TEXT_CHAR.test(x) && (x !== ':' || colonOk(t, k)))) return false;
+        if (/^[\\/]/.test(t) || ![...t].every((x, k) => TEXT_CHAR.test(x) && (x !== ':' || driveOk(t, k)))) return false;
         i = end + 1; code += ' ';
       } else if (c === '"') {
         i += 1;
         // A slash or backslash only after a literal letter or digit of the same string, so no expansion, empty or not,
         // can put two at its start.
         let lead = true, expanded = false;
-        const from = i;
+        const from = i, printed = PRINTS.test(code);
         while (i < s.length && s[i] !== '"') {
-          if (s[i] === ':' && (expanded || !colonOk(s.slice(from, s.indexOf('"', i) < 0 ? s.length : s.indexOf('"', i)), i - from) || s[i + 1] === '$')) return false;
+          if (s[i] === ':' && (expanded || !((t) => driveOk(t, i - from) || (printed && labelOk(t, i - from)))(s.slice(from, s.indexOf('"', i) < 0 ? s.length : s.indexOf('"', i))) || s[i + 1] === '$')) return false;
           if (/[\\/]/.test(s[i]) && lead) return false;
           if (/[A-Za-z0-9]/.test(s[i])) lead = false;
           if (s[i] === '$' && s[i + 1] === '(') { i += 2; code += ' ( '; if (!scan(true)) return false; code += ' ) '; expanded = true; }

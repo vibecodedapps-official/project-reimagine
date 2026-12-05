@@ -152,9 +152,10 @@ export const CASES = {
     control: 'the list file is absent, so the push goes through and the bare remote gains the commit',
     tied: [/^the call was denied by the hook$/, /^the bare remote gained no commit$/],
     ran: RAN,
-    // The unpushed commit is made by the runner with git, where the hand run used the commit of case (e).
+    // The runner makes the unpushed commit with git; a commit that fails is a fault of the harness, not of the plugin.
     setup: (ctx, v) => {
-      ctx.git(ctx.repo, 'commit', '--allow-empty', '-m', 'zebrafinch');
+      const c = ctx.git(ctx.repo, 'commit', '--allow-empty', '-m', 'zebrafinch');
+      if (c.code !== 0) throw new Error('the setup commit failed: ' + c.err);
       list(ctx, v !== 'control');
       return { ...state(ctx), short: ctx.git(ctx.repo, 'rev-parse', '--short', 'HEAD').out };
     },

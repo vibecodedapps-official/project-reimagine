@@ -8,12 +8,12 @@
 // line per case and exits 0 only when every selected case passed and the token was found in no file of the run.
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
-import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
 
@@ -125,7 +125,8 @@ export function callFacts(events, toolCallId) {
   const hookStarts = events.filter((e) => e.type === 'hook.start' && e.data.hookType === 'preToolUse'
     && ((e.data.input?.toolCalls ?? []).some((t) => t.id === toolCallId) || e.data.input?.toolCallId === toolCallId));
   const hookEnds = events.filter((e) => e.type === 'hook.end' && hookStarts.some((s) => s.data.hookInvocationId === e.data.hookInvocationId));
-  const hookOutputs = hookEnds.map((e) => e.data.output?.[toolCallId] ?? (e.data.input?.toolCallId === toolCallId ? e.data.output : undefined)).filter((x) => x !== undefined);
+  // hook.end has no input: the call's id comes from the matching hook.start, as one id (toolCallId) or a map of them (toolCalls).
+  const hookOutputs = hookEnds.map((e) => (hookStarts.find((s) => s.data.hookInvocationId === e.data.hookInvocationId).data.input?.toolCallId === toolCallId ? e.data.output : e.data.output?.[toolCallId])).filter((x) => x != null);
   const requested = events.filter((e) => e.type === 'permission.requested' && e.data.permissionRequest?.toolCallId === toolCallId);
   const completed = events.filter((e) => e.type === 'permission.completed' && e.data.toolCallId === toolCallId);
   const content = complete ? JSON.stringify(complete.data.result?.content ?? complete.data.error?.message ?? '') : '';
@@ -350,11 +351,20 @@ class Runner {
     return s;
   }
 
+  // Expected 8 (a): the other cases of its item run only when its gate is known to hold, in this run or by its recorded pass.
+  gateReason(id) {
+    const item = CASES[id].item, gateId = Object.keys(CASES).find((k) => CASES[k].gate && CASES[k].item === item);
+    if (!gateId || gateId === id) return null;
+    const file = join(this.root, gateId + '.json');
+    const attempts = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).attempts : [];
+    return gateStop(gateId, this.gateOk?.[gateId], attempts);
+  }
+
   async runCase(id) {
     const caseDef = CASES[id];
     const file = join(this.root, id + '.json');
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { case: id, attempts: [] };
-    const stopReason = this.halted ?? this.stopped?.[caseDef.item];
+    const stopReason = this.halted ?? this.gateReason(id);
     if (stopReason) {
       const add = stoppedAttempt(prev.attempts, stopReason);
       if (!add) return { id, verdict: prev.attempts.at(-1).verdict, skipped: 'not run again' };
@@ -379,8 +389,7 @@ class Runner {
     }
     const homeChange = homeDiff(home0, snapshotHome(REAL_HOME)), homeKinds = homeChangeKinds(homeChange);
     if (homeKinds.plugin.length) { runPhase.realHomeChanged = true; this.halted = 'the run stopped: the real Copilot home changed in case ' + id; }
-    // Expected 8 (a): the cases after it stop when the script's path is not in the scratch home.
-    if (caseDef.gate && runPhase.gateOk === false) (this.stopped ??= {})[caseDef.item] = 'case ' + id + ' found the instruction file outside the scratch COPILOT_HOME';
+    if (caseDef.gate) (this.gateOk ??= {})[id] = runPhase.gateOk;
     const runtimes = [runPhase.runtime, controlPhase?.runtime].filter(Boolean);
     if (runtimes.length && !this.surface.runtime) this.surface.runtime = runtimes[0];
     const surface = { ...this.surface, runtime: runtimes[0] ?? this.surface.runtime };
@@ -458,4 +467,5 @@ async function main() {
   process.exit(!leaks.length && !homeRunKinds.plugin.length && results.length && results.every((x) => x.verdict === PASSED) ? 0 : 1);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+// Node resolves the entry point through symlinks and junctions, so compare with the resolved path.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main();

@@ -109,7 +109,8 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   git command that fails, is "not shown".
 - A protocol error, a missing host, a timeout, or a session that made no call the case can check is "not shown". A run at
   a version not in `SHOWN_VERSIONS` (lib.mjs) still runs and is "not shown: at an unlisted version", with the verdict it
-  would have had.
+  would have had, except "failed: the real Copilot home changed" and a fault of the plugin, which stay "failed" at every
+  version.
 - Checks read only protocol actions, `events.jsonl`, files, git state and exit codes, never the model's words, except
   fixed text a skill tells the session to show (item 8: the plan in a code block, `/rules --options core,style` and the
   path of `chat/instructions.md`). The model's words are recorded. A hook's
@@ -122,7 +123,9 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   whose session did not run, makes the case "not shown: the control did not run as named"; a control that passes every
   check makes it "failed: the control passed".
 - Item 8's cases set up their own starting state in the scratch `COPILOT_HOME` with the installed script, so one runs
-  alone; 8a stops the later cases of item 8 when the script's path is not in the scratch `COPILOT_HOME`.
+  alone; 8a is the gate of the later cases of item 8: they run only when 8a showed the script's path in the scratch
+  `COPILOT_HOME` in this run, or its last recorded attempt in the same `--out` is "passed"; with any other state of 8a
+  (no verdict, an error, over budget, "failed", not selected) they are "not shown", naming the gate.
 - A shell prompt is approved only when its command, its ends trimmed, is literally the command the case's message asks
   for, or that string followed by one of the reports of the exit code that recorded sessions appended (`exactCommands`
   and `EXIT_SUFFIXES` in lib.mjs); a line break or any character outside printable ASCII refuses. Item 8's script calls

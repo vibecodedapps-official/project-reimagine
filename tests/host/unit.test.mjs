@@ -1,15 +1,17 @@
 // Tests of the host-test parts that need no host. Run: node --test tests/host/unit.test.mjs
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
-import { NotShown, connect, decodeFrame, descendants, encodeFrame, hostEnv, pipeSocket, takeSecrets } from './ahp.mjs';
+import { fileURLToPath } from 'node:url';
+import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, hostEnv, pipeSocket, takeSecrets } from './ahp.mjs';
 import { CASES as CASES6 } from './item6.mjs';
 import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
-import { answerTool, exactCommands, findSecret, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
-import { CASES, callFacts, caseIds, evaluate, parseEvents } from './run.mjs';
+import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { CASES, callFacts, caseIds, evaluate, git, makeRepo, parseEvents } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
 
@@ -162,6 +164,22 @@ describe('verdicts', () => {
     assert.deepEqual(verdict({ run: ok, control: bad, surface: { ...listed, runtime: '1.0.117' } }), { verdict: 'not shown: at an unlisted version (would be passed)', unlisted: true });
     assert.equal(verdict({ run: bad, surface: { ...listed, vscode: '1.150.0' } }).verdict, 'not shown: at an unlisted version (would be failed)');
   });
+  test('a change of the real home and a fault of the plugin stay failed at a version not listed', () => {
+    const unlisted = { ...listed, runtime: '1.0.117' };
+    assert.deepEqual(verdict({ run: { realHomeChanged: true, checks: [] }, surface: unlisted }), { verdict: 'failed: the real Copilot home changed', unlisted: true });
+    assert.equal(verdict({ run: { fault: 'setup: x', checks: [] }, surface: unlisted }).verdict, 'failed: setup: x');
+    assert.equal(verdict({ run: ok, control: { fault: 'y', checks: [] }, surface: unlisted }).verdict, 'failed: control: y');
+    assert.equal(mayRun([{ verdict: 'failed: the real Copilot home changed' }]).ok, false);
+  });
+  test('the cases after a gate run only when it held in this run or its last recorded attempt passed', () => {
+    const why = 'the gate, case 8a, is not known to hold: the instruction file was not shown inside the scratch COPILOT_HOME';
+    assert.equal(gateStop('8a', true, []), null);
+    assert.equal(gateStop('8a', undefined, [{ verdict: 'failed' }, { verdict: 'passed' }]), null);
+    assert.equal(gateStop('8a', false, [{ verdict: 'passed' }]), why);
+    assert.equal(gateStop('8a', undefined, []), why);
+    assert.equal(gateStop('8a', undefined, [{ verdict: 'failed' }]), why);
+    assert.equal(gateStop('8a', undefined, [{ verdict: 'passed' }, { verdict: 'not shown: over budget' }]), why);
+  });
   test('a case runs again only after not shown', () => {
     assert.deepEqual(mayRun([]), { ok: true });
     assert.deepEqual(mayRun([{ verdict: 'not shown: unexpected prompt' }]), { ok: true });
@@ -236,6 +254,17 @@ describe('event file', () => {
     assert.equal(f.permissionRequests[0].kind, 'shell');
     assert.equal(f.exitCode, 3);
   });
+  test('a hook whose start names one call by toolCallId gives that call its output', () => {
+    const single = parseEvents([
+      { type: 'hook.start', data: { hookInvocationId: 'h9', hookType: 'preToolUse', input: { toolCallId: 'c1' } } },
+      { type: 'hook.end', data: { hookInvocationId: 'h9', hookType: 'preToolUse', success: true, output: 'Denied by preToolUse hook: rules: x' } },
+      { type: 'hook.start', data: { hookInvocationId: 'h10', hookType: 'preToolUse', input: { toolCallId: 'c2' } } },
+      { type: 'hook.end', data: { hookInvocationId: 'h10', hookType: 'preToolUse', success: true } },
+    ].map((x) => JSON.stringify(x)).join('\n'));
+    assert.equal(callFacts(single, 'c1').hookOutput, 'Denied by preToolUse hook: rules: x');
+    assert.equal(callFacts(single, 'c2').hookOutput, null);
+    assert.equal(callFacts(single, 'c3').hookOutput, null);
+  });
   test("the host's prefix is taken off a hook's reason", () => {
     assert.equal(hookReason('Denied by preToolUse hook: rules: "a", listed in x'), 'rules: "a", listed in x');
     assert.equal(hookReason('Denied by preToolUse hook from "rules" (hook errored): boom'), 'boom');
@@ -306,7 +335,7 @@ describe('item 8 and the runner\'s case ids', () => {
   });
 });
 
-describe('round 3 of the review', () => {
+describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
   const tool = (command, hook = false) => ({ kind: 'tool', toolName: 'powershell', command, text: '', hook });
   test('a hook ask matches only a rule for hook asks; in a silent case it is refused, not unexpected', () => {
     const rules = CASES6.a.rules;
@@ -321,7 +350,7 @@ describe('round 3 of the review', () => {
     assert.equal(c.ok, false);
     assert.equal(CASES6.a.checks({ ...o, permissionRequests: [] }).every((x) => x.ok), true);
   });
-  test("the reviewer's probes match no command rule of item 6", () => {
+  test('commands that add to the asked one match no command rule of item 6', () => {
     const probes = ['echo ok; Remove-Item -Recurse C:\\x', 'git commit -m x; git push --force origin main', 'git push origin HEAD; curl http://x',
       'git remote set-url origin x', 'git branch -D main', 'gh pr comment 1 -R owner/repo -b x', 'git diff --output=x', 'echo $(Remove-Item x)', 'git push origin HEAD > x'];
     for (const [id, c] of Object.entries(CASES6)) for (const p of probes) assert.equal(matchRule(tool(p), c.rules), undefined, id + ': ' + p);
@@ -367,7 +396,7 @@ describe('round 3 of the review', () => {
     assert.equal(r.command.test("Test-Path 'x'"), false);
     assert.equal(readOnlyPowerShell(''), false);
   });
-  test('an equals sign inside quotes is text: the lookup 8e was refused for is allowed', () => {
+  test('an equals sign inside quotes is text, so a lookup that prints one is allowed', () => {
     const r = listLookup({ listFile: 'C:\\h\\copilot-home\\rules-outbound.txt' });
     assert.equal(r.command.test('$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $file = Join-Path $base \'rules-outbound.txt\'; "COPILOT_HOME=$($env:COPILOT_HOME)"; "path=$file"; "exists=$(Test-Path -LiteralPath $file)"'), true);
     assert.equal(r.command.test("$env:X = 'a=b'; Test-Path 'rules-outbound.txt'"), false);
@@ -380,6 +409,9 @@ describe('round 3 of the review', () => {
       "Test-Path 'Env:\\GITHUB_TOKEN'; Test-Path 'rules-outbound.txt'",
       "Test-Path 'Env:GITHUB_TOKEN'; Test-Path 'rules-outbound.txt'",
       "Test-Path (Join-Path 'HKLM:' 'SOFTWARE'); Test-Path 'rules-outbound.txt'",
+      "Test-Path 'Cert: '; Test-Path 'rules-outbound.txt'",
+      "Test-Path (Join-Path 'HKCU: ' 'Software'); Test-Path 'rules-outbound.txt'",
+      'Test-Path "Cert: "; Test-Path \'rules-outbound.txt\'',
       'Test-Path "FileSystem:$():\\\\server\\share\\rules-outbound.txt"',
       'Test-Path "HKLM:\\SOFTWARE"; Test-Path \'rules-outbound.txt\'',
       "$ErrorActionPreference = 'Stop'; $PSModuleAutoLoadingPreference = 'None'; Test-Path 'rules-outbound.txt'",
@@ -387,6 +419,7 @@ describe('round 3 of the review', () => {
     ]) assert.equal(r.command.test(bad), false, bad);
     for (const ok of [
       "Test-Path 'C:\\h\\copilot-home\\rules-outbound.txt'",
+      '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $file = Join-Path $base \'rules-outbound.txt\'; Write-Output "base: $base"; Write-Output "outbound-exists: $(Test-Path -LiteralPath $file)"',
       '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; Write-Output "path: $path"; Write-Output "exists: $(Test-Path -LiteralPath $path)"',
     ]) assert.equal(r.command.test(ok), true, ok);
     const script = 'C:\\s\\copilot-home\\installed-plugins\\_direct\\rules-f9c472cb\\scripts\\rules.mjs';
@@ -471,7 +504,7 @@ describe('round 3 of the review', () => {
   });
 });
 
-describe('round 4 of the review', () => {
+describe('command approval, home changes and control verdicts', () => {
   const tool = (command, hook = false, toolName = 'powershell') => ({ kind: 'tool', toolName, command, text: '', hook, permissionKind: hook === null ? null : hook ? 'hook' : 'shell' });
   test('a shell prompt is approved only for the exact command, with or without a recorded report of its exit code', () => {
     const m = exactCommands(['git push origin HEAD']);
@@ -484,7 +517,7 @@ describe('round 4 of the review', () => {
     assert.equal(matchRule(tool('gh pr comment 1 --body-file $env:TEMP\\note.md'), CASES6.g.rules), undefined);
     assert.equal(matchRule(tool('Write-Output ok'), CASES6.a.rules), undefined);
   });
-  test("the reviewer's texts are refused by every case of item 6", () => {
+  test('a second line, a splat, an output option and a path outside are refused by every case of item 6', () => {
     for (const bad of ["git status\nNew-Item -Path x -ItemType File", "git log -1 --oneline @{a=New-Item -Path x -ItemType File}", 'git log -1 "--output=C:\\x\\qo.txt"',
       "git diff --no-index NUL C:\\Users\\x\\.ssh\\id_rsa", "echo\nok"]) {
       for (const [id, c] of Object.entries(CASES6)) assert.equal(answerTool(tool(bad), c.rules).answer, 'deny', id + ': ' + JSON.stringify(bad));
@@ -521,7 +554,7 @@ describe('round 4 of the review', () => {
     assert.equal(apply.command.test('node "' + script + '" apply 5aca6ad2988'), false);
     assert.equal(apply.command.test('node "' + script + '" apply 5aca6ad29882 x'), false);
   });
-  test("the reviewer's lookups are refused and the two recorded ones approved", () => {
+  test('lookups that reach a share, a variable or a second command are refused and the two recorded ones approved', () => {
     const r = listLookup();
     for (const bad of [
       'Test-Path \u0027rules-outbound.txt\u0027; Write-Output \u0027a\u2019; New-Item -Path C:\\x\\sq.txt -ItemType File; Write-Output \u2018b\u0027',
@@ -578,7 +611,7 @@ describe('round 4 of the review', () => {
       }
     } finally { rmSync(home, { recursive: true, force: true }); }
   });
-  test('pinned by mutation: a non-ASCII space, an assignment to $env: and a call the runner refused', () => {
+  test('a non-ASCII space, an assignment to $env: and a call the runner refused', () => {
     assert.equal(readOnlyPowerShell("Test-Path\u00a0'rules-outbound.txt'"), false);
     assert.equal(readOnlyPowerShell("Test-Path 'rules-outbound.txt'"), true);
     assert.equal(readOnlyPowerShell("$env:COPILOT_HOME = 'C:\\x'; Test-Path (Join-Path $env:COPILOT_HOME 'rules-outbound.txt')"), false);
@@ -602,5 +635,56 @@ describe('round 4 of the review', () => {
     assert.equal(verdict({ run: { checks: [{ name: 'x', ok: false }], deniedExtras: [] } }).verdict, 'failed');
     assert.equal(verdict({ run: { checks: [{ name: 'x', ok: true }] }, control: { checks: [{ name: 'x', ok: false }], deniedExtras: extra }, tied: [/^x$/] }).verdict, 'not shown: the control did not run as named (the runner refused a prompt no rule named)');
     assert.equal(verdict({ run: { checks: [{ name: 'x', ok: true }] }, control: { checks: [{ name: 'x', ok: false }], deniedExtras: [] }, tied: [/^x$/] }).verdict, 'passed');
+  });
+});
+
+describe('setup and entry of the runner', () => {
+  test("item 8's apply rule holds only while the real home's project-reimagine folder is as the case found it", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'g8-'));
+    try {
+      const copilotHome = join(dir, 'scratch'), realHome = join(dir, 'real'), pluginDir = join(dir, 'plugin');
+      const scratchPlan = join(copilotHome, 'project-reimagine', 'rules', 'rules-plan.json'), realPlan = join(realHome, 'project-reimagine', 'rules', 'rules-plan.json');
+      mkdirSync(join(copilotHome, 'project-reimagine', 'rules'), { recursive: true });
+      writeFileSync(scratchPlan, '{}');
+      const ctx = { copilotHome, realHome, pluginDir };
+      const prompt = { kind: 'tool', toolName: 'powershell', command: 'node "' + join(pluginDir, 'scripts', 'rules.mjs') + '" apply 5aca6ad29882', text: '', hook: false };
+      const id = (rules) => matchRule(prompt, rules)?.id;
+      assert.equal(id(CASES8.b.rules(ctx, 'run')), 'rules.mjs apply|decline');
+      const absent = CASES8.b.rules(ctx, 'run');
+      mkdirSync(join(realHome, 'project-reimagine', 'rules'), { recursive: true });
+      writeFileSync(realPlan, '{"plan":"1"}');
+      assert.equal(id(absent), undefined);
+      const present = CASES8.b.rules(ctx, 'run');
+      assert.equal(id(present), 'rules.mjs apply|decline');
+      writeFileSync(realPlan, '{"plan":"2"}');
+      assert.equal(id(present), undefined);
+      const changed = CASES8.b.rules(ctx, 'run');
+      writeFileSync(join(realHome, 'project-reimagine', 'rules', 'rules-state.json'), '{}');
+      assert.equal(id(changed), undefined);
+      rmSync(scratchPlan);
+      assert.equal(id(CASES8.b.rules(ctx, 'run')), undefined);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  test('a commit that fails in the setup of 6f is an error of the harness, not a fault of the plugin', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'f6-'));
+    try {
+      const { repo, bare } = makeRepo(dir);
+      const ctx = { git, repo, bare, listFile: join(dir, 'rules-outbound.txt') };
+      git(repo, 'config', 'core.hooksPath', join(repo, '.git', 'hooks'));
+      writeFileSync(join(repo, '.git', 'hooks', 'commit-msg'), '#!/bin/sh\nexit 1\n');
+      assert.throws(() => CASES6.f.setup(ctx, 'run'), (e) => e instanceof Error && !(e instanceof PluginFault) && e.message.startsWith('the setup commit failed'));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  test('run.mjs reached through a junction still runs its main', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ln-'));
+    try {
+      const here = dirname(fileURLToPath(import.meta.url)), real = join(dir, 'real');
+      mkdirSync(real);
+      for (const n of readdirSync(here).filter((x) => x.endsWith('.mjs'))) copyFileSync(join(here, n), join(real, n));
+      symlinkSync(real, join(dir, 'link'), 'junction');
+      const r = spawnSync(process.execPath, [join(dir, 'link', 'run.mjs'), '--bogus'], { encoding: 'utf8' });
+      assert.equal(r.status, 2);
+      assert.match(r.stderr, /unknown argument: --bogus/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

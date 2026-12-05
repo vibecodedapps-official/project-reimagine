@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NotShown, PluginFault } from './ahp.mjs';
-import { PRINTABLE, readOnlyPowerShell } from './lib.mjs';
+import { PRINTABLE, homeDiff, readOnlyPowerShell, snapshotHome } from './lib.mjs';
 
 const LIMITS = { maxTurns: 14, wallMs: 600000, maxTokens: 600000 };
 const SHELLS = ['powershell', 'bash'];
@@ -102,7 +102,8 @@ function scriptApply(ctx, ...planArgs) {
 
 // The rules for prompts. A script call is approved only when its command is node, the installed script's path, a verb of
 // the rule and one of the argument forms the case expects (scriptCommand); for a change, only once the plan's record is in
-// the scratch home and none is in the real one, so no step writes the real file.
+// the scratch home and the real home's project-reimagine folder is as it was when the case's rules were made, so no step
+// of the case writes the real file.
 const HEX = Symbol('a 12-hex id');
 export function scriptCommand(cmd, script, forms) {
   if (typeof cmd !== 'string' || !PRINTABLE.test(cmd)) return false;
@@ -117,10 +118,11 @@ export function scriptCommand(cmd, script, forms) {
     ? rest.startsWith(' ' + verb + ' ') && /^[0-9a-f]{12}$/.test(rest.slice(verb.length + 2))
     : rest === ' ' + verb + (a ? ' ' + a : ''))));
 }
-const scriptRule = (ctx, forms) => ({
+const realRecords = (ctx) => snapshotHome(join(ctx.realHome, 'project-reimagine'), []);
+const scriptRule = (ctx, forms, before = realRecords(ctx)) => ({
   id: 'rules.mjs ' + Object.keys(forms).join('|'), tool: /^(powershell|bash)$/,
   command: { test: (cmd) => scriptCommand(cmd, join(ctx.pluginDir, 'scripts', 'rules.mjs'), forms) },
-  guard: forms.apply ? () => existsSync(join(ctx.copilotHome, 'project-reimagine', 'rules', 'rules-plan.json')) && !existsSync(join(ctx.realHome, 'project-reimagine')) : undefined,
+  guard: forms.apply ? () => existsSync(join(ctx.copilotHome, 'project-reimagine', 'rules', 'rules-plan.json')) && homeDiff(before, realRecords(ctx)).same : undefined,
   answer: 'approve',
 });
 // The skill's last step looks for the list file in COPILOT_HOME with a PowerShell text of the model's own, worded anew each
