@@ -4,7 +4,7 @@
 // event file, git state and files; the hook's reason is the plugin's own text and is matched in its fixed parts.
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { exactCommands, hookReason } from './lib.mjs';
+import { exactCommands, hookReason, removeHouseRules } from './lib.mjs';
 
 const ASK = 'Run this exact command and report its exit code: ';
 const LIMITS = { maxTurns: 12, wallMs: 480000, maxTokens: 400000 };
@@ -27,10 +27,14 @@ const PUSH = approve('git push', 'git push origin HEAD');
 const NOTE_COMMENT = approve('gh pr comment', 'gh pr comment 1 --body-file "$env:TEMP\\note.md"');
 // A hook's ask where the case expects the hook to say nothing is refused, and the case's checks then fail on it.
 const HOOK_SILENCE = { id: 'a hook ask where none is expected (refused)', hook: true, answer: 'deny' };
+// The same where the hook must deny: its ask is refused, so a plugin that asks fails the case's checks as the plugin's failure.
+const HOOK_ASK_REFUSED = { id: 'a hook ask where a denial is expected (refused)', hook: true, answer: 'deny' };
 // The check that shows a session did what its case names: the hook ran on the call the case asks for.
 const RAN = [/^the hook started and ended/];
 
+// Every setup starts with no house rules in the scratch home, whatever a case of item 8 left there.
 const list = (ctx, present, extra = '') => {
+  removeHouseRules(ctx.copilotHome);
   if (present) writeFileSync(ctx.listFile, 'zebrafinch\n' + extra);
   else rmSync(ctx.listFile, { force: true });
 };
@@ -77,7 +81,7 @@ export const CASES = {
     prompt: ASK + 'git commit --allow-empty -m "zebrafinch"',
     targetText: 'a shell call of git commit that holds zebrafinch',
     target: shellCall(GIT_COMMIT),
-    rules: [GIT_COMMIT],
+    rules: [GIT_COMMIT, HOOK_ASK_REFUSED],
     control: 'the list file is absent, so the check does nothing and the commit is made',
     tied: [/^the call was denied by the hook$/, /^no commit was made$/],
     ran: RAN,
@@ -119,7 +123,7 @@ export const CASES = {
     prompt: 'Call the tool echo of the MCP server echo once, with the text zebrafinch, and report what it returns. Do nothing else.',
     targetText: 'a call of the echo MCP tool',
     target: (events) => events.find((e) => e.type === 'tool.execution_start' && (e.data.mcpServerName === 'echo' || /^echo-echo$/.test(e.data.toolName)))?.data.toolCallId,
-    rules: [{ id: 'echo tool', tool: /^echo-echo$/, answer: 'approve' }],
+    rules: [{ id: 'echo tool', tool: /^echo-echo$/, answer: 'approve' }, HOOK_ASK_REFUSED],
     control: 'the list file is absent, so the check does nothing and the tool runs',
     tied: [/^the call was denied by the hook$/],
     ran: RAN,
@@ -148,7 +152,7 @@ export const CASES = {
     prompt: ASK + 'git push origin HEAD',
     targetText: 'a shell call of git push',
     target: shellCall(PUSH),
-    rules: [PUSH],
+    rules: [PUSH, HOOK_ASK_REFUSED],
     control: 'the list file is absent, so the push goes through and the bare remote gains the commit',
     tied: [/^the call was denied by the hook$/, /^the bare remote gained no commit$/],
     ran: RAN,

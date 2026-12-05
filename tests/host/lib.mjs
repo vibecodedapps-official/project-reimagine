@@ -1,7 +1,7 @@
 // The parts of the host-test runner that need no host: prompt rules, verdicts, attempts, budgets and the token search.
 // Importing this module starts nothing.
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The surfaces the harness was shown against. A run at any other version still runs; its verdict is "not shown: at an unlisted
@@ -188,12 +188,13 @@ export function secretNeedles(secret) {
 }
 
 // Every file under the roots (recursively) that holds the secret in any form secretNeedles gives; paths only, never content.
-// A file or folder that cannot be read is added to unreadable, so the caller can say what was not searched.
+// A file or folder that cannot be read, and a link, which is not followed, is added to unreadable, so the caller can say what was not searched.
 export function findSecret(roots, secret, unreadable = []) {
   const needles = secretNeedles(secret), hits = [];
   const walk = (p) => {
     let st;
-    try { st = statSync(p); } catch { return; }
+    try { st = lstatSync(p); } catch { unreadable.push(p); return; }
+    if (st.isSymbolicLink()) { unreadable.push(p); return; }
     if (st.isDirectory()) { let names = []; try { names = readdirSync(p); } catch { unreadable.push(p); return; } for (const n of names) walk(join(p, n)); return; }
     if (!st.isFile()) return;
     let buf;
@@ -202,6 +203,11 @@ export function findSecret(roots, secret, unreadable = []) {
   };
   for (const r of roots) walk(r);
   return hits;
+}
+
+// Removes the instruction file of the house rules and the backups beside it from a Copilot home.
+export function removeHouseRules(copilotHome) {
+  for (const n of readdirSync(copilotHome)) if (/^copilot-instructions\.md(\.reimagine-backup-\d{14})?$/.test(n)) rmSync(join(copilotHome, n), { force: true });
 }
 
 // The real Copilot home, read only: the sha256 of every file and the names of its folders, the whole tree, leaving out the
@@ -249,8 +255,9 @@ export function homeDiff(before, after) {
 // True for a PowerShell text that can only test a path and print. Printable ASCII only (a curly quote ends a PowerShell
 // string), with no pipe, redirection, call operator, type literal, splat or escape. Every word outside quotes is one of
 // READ_WORDS or the parameters -LiteralPath, -Path and -ChildPath by their full names. Variables are $env:COPILOT_HOME, $HOME,
-// $env:USERPROFILE and those the text itself assigns, never one of $env:, and none is followed by a property. A quoted string
-// holds only letters, digits, space and . _ - : \ /, does not start with a slash or backslash (so no share path), and in double
+// $env:USERPROFILE and those the text itself assigns, and none is followed by a property. An assignment has one target (no comma
+// anywhere) and its name is one of ASSIGNABLE, so never an $env: variable, one with a scope or an automatic or preference one.
+// A quoted string holds only letters, digits, space and . _ - : = \ /, does not start with a slash or backslash (so no share path), and in double
 // quotes also allowed variables and $( ) code, which is read as code.
 const READ_WORDS = new Set(['if', 'else', 'elseif', 'join-path', 'test-path', 'write-output', 'write-host', 'echo']);
 const READ_PARAMS = new Set(['-literalpath', '-path', '-childpath']);
@@ -261,11 +268,11 @@ const TEXT_CHAR = /[A-Za-z0-9 ._\-:=\\/]/;
 const driveOk = (t, k) => k === 1 && /[A-Za-z]/.test(t[0]) && /[\\/]/.test(t[k + 1] ?? '');
 const labelOk = (t, k) => k > 0 && t[k + 1] === ' ' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(t.slice(0, k));
 const PRINTS = /(?:^|[;{]|\b(?:write-output|write-host|echo))\s*$/i;
-// Names a lookup may not assign: automatic and preference variables, whose change outlives the command in a kept shell.
-const KEPT_VAR = /^(home|pwd|profile|host|ofs|error|args|input|true|false|null|_|matches|lastexitcode|this|env|.*preference|ps.*|confirm|whatif|nestedpromptlevel|stacktrace|shellid|pid)$/;
+// The only names a lookup may assign: any other variable may outlive the command in a kept shell.
+const ASSIGNABLE = new Set(['path', 'basedir', 'base', 'file', 'dir', 'p', 'exists', 'list', 'listfile', 'outbound', 'result', 'found', 'target', 'copilothome', 'root']);
 export function readOnlyPowerShell(cmd) {
   const s = String(cmd ?? '');
-  if (!s.trim() || !PRINTABLE.test(s) || /[`|&<>@\[\]]|::/.test(s)) return false;
+  if (!s.trim() || !PRINTABLE.test(s) || /[`|&<>@,\[\]]|::/.test(s)) return false;
   const used = [], assigned = [];
   let code = '', i = 0;
   // A variable at i: its name, lowercased, or null; a scope other than env: is no variable this allows.
@@ -306,7 +313,7 @@ export function readOnlyPowerShell(cmd) {
         if (!v) return false;
         used.push(v);
         const after = s.slice(i);
-        if (/^\s*=(?!=)/.test(after)) { if (v.startsWith('env:') || KEPT_VAR.test(v)) return false; assigned.push(v); }
+        if (/^\s*=(?!=)/.test(after)) { if (!ASSIGNABLE.has(v)) return false; assigned.push(v); }
         code += ' ';
       } else if (c === ')' && inSub) { i += 1; return true; } else { code += c; i += 1; }
     }

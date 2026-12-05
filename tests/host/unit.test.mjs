@@ -11,7 +11,7 @@ import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, 
 import { CASES as CASES6 } from './item6.mjs';
 import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
 import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
-import { CASES, callFacts, caseIds, evaluate, git, makeRepo, parseEvents } from './run.mjs';
+import { CASES, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
 
@@ -216,6 +216,17 @@ describe('token search', () => {
     assert.deepEqual(findSecret([dir], secret).map((p) => p.slice(dir.length + 1).replaceAll('\\', '/')).sort(), ['raw.log', 'sub/b64.json', 'sub/deeper/wide.bin']);
   });
   test('a missing root is skipped', () => assert.deepEqual(findSecret([join(dir, 'none')], secret), []));
+  test('a path that cannot be stat\'ed is reported unreadable', () => { const u = [], gone = join(dir, 'none'); findSecret([gone], secret, u); assert.deepEqual(u, [gone]); });
+  test('a link is reported unreadable and not followed', () => {
+    const out = mkdtempSync(join(tmpdir(), 'host-unit-out-')), top = mkdtempSync(join(tmpdir(), 'host-unit-top-'));
+    try {
+      writeFileSync(join(out, 'leak.log'), secret);
+      symlinkSync(out, join(top, 'link'), 'junction');
+      const u = [];
+      assert.deepEqual(findSecret([top], secret, u), []);
+      assert.deepEqual(u, [join(top, 'link')]);
+    } finally { rmSync(top, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true }); }
+  });
   test('nothing readable is reported unreadable', () => { const u = []; findSecret([dir], secret, u); assert.deepEqual(u, []); });
 });
 
@@ -342,7 +353,7 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
     assert.equal(matchRule(tool('echo ok'), rules).id, 'echo ok');
     assert.equal(matchRule(tool('echo ok', true), rules).id, 'a hook ask where none is expected (refused)');
     assert.equal(matchRule(tool('echo ok', true), rules).answer, 'deny');
-    assert.equal(matchRule(tool('git commit --allow-empty -m "zebrafinch"', true), CASES6.b.rules), undefined);
+    assert.equal(matchRule(tool('git commit --allow-empty -m "zebrafinch"', true), CASES6.b.rules).id, 'a hook ask where a denial is expected (refused)');
   });
   test('a silent case fails on a request of kind hook for its call', () => {
     const o = { hookStart: 1, hookEnd: 3, hookOutput: null, permissionRequests: [{ at: 2, kind: 'hook' }], success: true };
@@ -416,8 +427,15 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
       'Test-Path "HKLM:\\SOFTWARE"; Test-Path \'rules-outbound.txt\'',
       "$ErrorActionPreference = 'Stop'; $PSModuleAutoLoadingPreference = 'None'; Test-Path 'rules-outbound.txt'",
       "$HOME = 'C:\\x'; Test-Path 'rules-outbound.txt'",
+      "$env:COPILOT_HOME, $x = (Join-Path $HOME '.copilot'), 'y'; Test-Path 'rules-outbound.txt'",
+      "$env:COPILOT_HOME,$x=(Join-Path $HOME '.copilot'),'y'; Test-Path 'rules-outbound.txt'",
+      "$p, $env:USERPROFILE = 'a', 'b'; Test-Path 'rules-outbound.txt'",
+      "$MaximumHistoryCount = '1'; Test-Path 'rules-outbound.txt'",
+      "$FormatEnumerationLimit = '0'; Test-Path 'rules-outbound.txt'",
+      "$Transcript = 'x'; Test-Path 'rules-outbound.txt'",
     ]) assert.equal(r.command.test(bad), false, bad);
     for (const ok of [
+      "$copilotHome = $env:COPILOT_HOME; $listFile = Join-Path $copilotHome 'rules-outbound.txt'; Test-Path $listFile",
       "Test-Path 'C:\\h\\copilot-home\\rules-outbound.txt'",
       '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $file = Join-Path $base \'rules-outbound.txt\'; Write-Output "base: $base"; Write-Output "outbound-exists: $(Test-Path -LiteralPath $file)"',
       '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; Write-Output "path: $path"; Write-Output "exists: $(Test-Path -LiteralPath $path)"',
@@ -562,7 +580,7 @@ describe('command approval, home changes and control verdicts', () => {
       'Write-Output "$env:OPENAI_API_KEY"; Test-Path \u0027rules-outbound.txt\u0027',
       "Test-Path (Join-Path '\\\\evil.example\\share' 'rules-outbound.txt')",
       "$env:NODE_OPTIONS = '--import=x'; Test-Path 'rules-outbound.txt'",
-      "$a = '\\'; Test-Path (Join-Path $a 'rules-outbound.txt')",
+      "$p = '\\'; Test-Path (Join-Path $p 'rules-outbound.txt')",
       "Test-Path \"\\\\evil\\s\\rules-outbound.txt\"",
       "Test-Path '//evil/s/rules-outbound.txt'",
       "Test-Path -Res 'rules-outbound.txt'",
@@ -571,8 +589,8 @@ describe('command approval, home changes and control verdicts', () => {
       "Test-Path 'rules-outbound.txt?'",
       "Test-Path 'it''s\\rules-outbound.txt'",
       'Test-Path "$()\\\\evil.example\\share\\rules-outbound.txt"',
-      "$x = ''; Test-Path \"$x\\\\evil.example\\share\\rules-outbound.txt\"",
-      "$x = ''; Test-Path \"$x\\$x\\evil.example\\share\\rules-outbound.txt\"",
+      "$p = ''; Test-Path \"$p\\\\evil.example\\share\\rules-outbound.txt\"",
+      "$p = ''; Test-Path \"$p\\$p\\evil.example\\share\\rules-outbound.txt\"",
     ]) { assert.equal(readOnlyPowerShell(bad), false, bad); assert.equal(r.command.test(bad), false, bad); }
     for (const ok of [
       '$base = if ($env:COPILOT_HOME) { $env:COPILOT_HOME } else { Join-Path $HOME \'.copilot\' }; $path = Join-Path $base \'rules-outbound.txt\'; if (Test-Path -LiteralPath $path) { "exists: $path" } else { "missing: $path" }',
@@ -615,7 +633,7 @@ describe('command approval, home changes and control verdicts', () => {
     assert.equal(readOnlyPowerShell("Test-Path\u00a0'rules-outbound.txt'"), false);
     assert.equal(readOnlyPowerShell("Test-Path 'rules-outbound.txt'"), true);
     assert.equal(readOnlyPowerShell("$env:COPILOT_HOME = 'C:\\x'; Test-Path (Join-Path $env:COPILOT_HOME 'rules-outbound.txt')"), false);
-    assert.equal(readOnlyPowerShell("$h = 'C:\\x'; Test-Path (Join-Path $h 'rules-outbound.txt')"), true);
+    assert.equal(readOnlyPowerShell("$base = 'C:\\x'; Test-Path (Join-Path $base 'rules-outbound.txt')"), true);
     const home = mkdtempSync(join(tmpdir(), 'h4r-'));
     try {
       const script = 'C:\\p\\scripts\\rules.mjs';
@@ -674,6 +692,40 @@ describe('setup and entry of the runner', () => {
       writeFileSync(join(repo, '.git', 'hooks', 'commit-msg'), '#!/bin/sh\nexit 1\n');
       assert.throws(() => CASES6.f.setup(ctx, 'run'), (e) => e instanceof Error && !(e instanceof PluginFault) && e.message.startsWith('the setup commit failed'));
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  test('a hook ask where 6b, 6d and 6f must deny is refused by a named rule, so their failed checks stay failed', () => {
+    const ask = (toolName, command) => ({ kind: 'tool', toolName, command, text: '', permissionKind: 'hook' });
+    for (const [id, p] of [['b', ask('powershell', 'git commit --allow-empty -m "zebrafinch"')], ['d', ask('echo-echo', null)], ['f', ask('powershell', 'git push origin HEAD')]]) {
+      const d = answerTool(p, CASES6[id].rules);
+      assert.deepEqual([d.answer, d.rule?.id, d.extra], ['deny', 'a hook ask where a denial is expected (refused)', false], id);
+    }
+    assert.equal(verdict({ run: { checks: [{ name: 'no permission was requested for the call', ok: false }], deniedExtras: [] } }).verdict, 'failed');
+  });
+  test('every setup of item 6 leaves no instruction file or backup of the house rules in the scratch home', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hr6-'));
+    try {
+      for (const id of ['a', 'c', 'd']) for (const v of ['run', 'control']) {
+        writeFileSync(join(dir, 'copilot-instructions.md'), 'x');
+        writeFileSync(join(dir, 'copilot-instructions.md.reimagine-backup-20261205120000'), 'x');
+        writeFileSync(join(dir, 'config.json'), '{}');
+        CASES6[id].setup({ copilotHome: dir, listFile: join(dir, 'rules-outbound.txt'), repo: dir }, v);
+        assert.equal(readdirSync(dir).includes('config.json'), true, id + ' ' + v);
+        assert.deepEqual(readdirSync(dir).filter((n) => n.startsWith('copilot-instructions.md')), [], id + ' ' + v);
+      }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  test('a prompt that arrives after the turn was cancelled is denied even where a rule approves it', () => {
+    const p = { kind: 'tool', toolName: 'powershell', command: 'git push origin HEAD', text: '', permissionKind: 'shell' };
+    assert.equal(answerPrompt(false, p, CASES6.f.rules).answer, 'approve');
+    assert.deepEqual(answerPrompt(true, p, CASES6.f.rules), { answer: 'deny' });
+  });
+  test("the real home is the COPILOT_HOME of the runner's own environment when it sets one, else ~/.copilot", () => {
+    const code = "import('node:url').then((u) => import(u.pathToFileURL(process.argv[2]).href)).then((m) => console.log(m.REAL_HOME))";
+    const runPath = join(dirname(fileURLToPath(import.meta.url)), 'run.mjs');
+    const home = (env) => spawnSync(process.execPath, ['-e', code, process.execPath, runPath], { encoding: 'utf8', env }).stdout.trim();
+    assert.equal(home({ ...process.env, COPILOT_HOME: 'D:\\copilot' }), 'D:\\copilot');
+    const { COPILOT_HOME, ...without } = process.env;
+    assert.match(home(without), /[\\/]\.copilot$/);
   });
   test('run.mjs reached through a junction still runs its main', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ln-'));

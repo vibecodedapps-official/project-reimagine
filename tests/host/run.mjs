@@ -33,7 +33,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HUMAN = { 'agentHost.permissionDecisionSource': 'human_response' };
 // The same for an answer to a question (chat/inputCompleted), as the window's workbench sets it.
 const HUMAN_INPUT = { 'agentHost.inputResponseSource': 'human_response' };
-const REAL_HOME = join(homedir(), '.copilot');
+// The real Copilot home, as the runtime reads it: read here, before hostEnv sets COPILOT_HOME for what the runner starts.
+export const REAL_HOME = process.env.COPILOT_HOME || join(homedir(), '.copilot');
 
 // The revision of the harness: the worktree's HEAD, whether it has changes, and a sha256 over tests/host/*.mjs.
 function harnessRevision() {
@@ -100,6 +101,9 @@ function findEvents(ssDir, before, cwd) {
   }
   return undefined;
 }
+
+// A prompt that arrives after the turn was cancelled is denied, whatever the rules say.
+export const answerPrompt = (cancelled, prompt, rules) => (cancelled ? { answer: 'deny' } : answerTool(prompt, rules));
 
 // The kind of the last permission request the event file holds for a call, waiting up to 10 s for the file to show it.
 async function permissionKind(locate, toolCallId) {
@@ -250,7 +254,8 @@ class Runner {
       out.prompt = text;
       c.dispatch(chat, { type: 'chat/turnStarted', turnId, startedAt: new Date().toISOString(), message: { text, origin: { kind: 'user' }, model: { id: this.a.model } } });
       const seenUsage = new Set(), starts = new Map(), handled = new Set();
-      const cancel = (why) => { c.dispatch(chat, { type: 'chat/turnCancelled', turnId, duration: Date.now() - t0 }); return why; };
+      let cancelled = false;
+      const cancel = (why) => { cancelled = true; c.dispatch(chat, { type: 'chat/turnCancelled', turnId, duration: Date.now() - t0 }); return why; };
       const deadline = t0 + Math.max(1000, caseDef.limits.wallMs - spent.elapsedMs);
       let idx = from, ended = false;
       while (!ended) {
@@ -279,8 +284,8 @@ class Runner {
           const text = [a.confirmationTitle, a.invocationMessage, a.intention, a.toolInput].map((x) => (typeof x === 'string' ? x : x ? JSON.stringify(x) : '')).join('\n');
           // Whether a hook raised the prompt: the event file's permission request for the call, of kind hook; null when the
           // file did not show one in time.
-          const kind = await permissionKind(() => findEvents(ssDir, before, ctx.repo), a.toolCallId);
-          const d = answerTool({ kind: 'tool', toolName, command, text, permissionKind: kind }, rules);
+          const kind = cancelled ? null : await permissionKind(() => findEvents(ssDir, before, ctx.repo), a.toolCallId);
+          const d = answerPrompt(cancelled, { kind: 'tool', toolName, command, text, permissionKind: kind }, rules);
           const rec = { kind: 'tool', hook: d.hook, permissionKind: kind, toolCallId: a.toolCallId, toolName, command, text: text.slice(0, 2000), options: a.options ?? null, rule: d.rule?.id ?? null, answer: d.answer };
           out.prompts.push(rec);
           if (d.answer === 'approve') c.dispatch(chat, { type: 'chat/toolCallConfirmed', turnId, toolCallId: a.toolCallId, approved: true, confirmed: 'user-action', _meta: HUMAN, ...(d.rule.optionId ? { selectedOptionId: d.rule.optionId } : {}) });

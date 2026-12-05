@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.66. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a refactor review against the rules, a handoff prompt and a check on drafts written for other people.
 
-Status: the block, the notice at session start and the skill `/rules` ran in the Agents window on 2026-12-02, from an install of 0.2.0 from the catalog (`docs/acceptance.md`, item 8). The outbound check ran there the same day (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included. Items 6 and 8 ran by the runner of `tests/host/` in the Agents window on 2026-12-05, at 0.2.2 installed from its folder (`docs/acceptance.md`). No session has run `draft`, `handoff-prompt` or `refactor`, and none of this has run in Copilot CLI.
+Status: the block, the notice at session start and the skill `/rules` ran in the Agents window on 2026-12-02, from an install of 0.2.0 from the catalog (`docs/acceptance.md`, item 8). The outbound check ran there the same day (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included. Items 6 and 8 were run by the runner of `tests/host/` on 2026-12-05, in sessions it created over the protocol on the window's own agent host, at 0.2.2 installed from its folder (`docs/acceptance.md`). No session has run `draft`, `handoff-prompt` or `refactor`, and none of this has run in Copilot CLI.
 
 ## What it installs
 
@@ -33,7 +33,7 @@ In Copilot CLI or a Copilot session:
 /plugin install rules@project-reimagine
 ```
 
-These are the documented forms. What was run is the install of 0.2.0 from the catalog in the Agents window's editor (`docs/acceptance.md`, item 8), the install of 0.2.0 from its folder there (item 6), and the install of `review` from the catalog, in Copilot CLI and in the Agents window (item 7). The install of `rules` in Copilot CLI was not run.
+These are the documented forms. What was run is the install of 0.2.0 from the catalog in the Agents window's editor (`docs/acceptance.md`, item 8), the install of 0.2.0 from its folder there (item 6), and the install of `review` from the catalog, in Copilot CLI and in the Agents window (item 7). The shell command `copilot plugin install <folder>` ran for 0.2.2 on 2026-12-05 (the runner, items 6 and 8): it made a copy under `installed-plugins/_direct/` and printed a warning that direct installs are deprecated and only `plugin@marketplace` installs will be supported in a future release. The install of `rules` from the catalog in Copilot CLI was not run.
 
 The plugin keeps the source's name, `rules`, so uninstall the source's `rules` before you install this one in the same profile. In the Agents window the source's hook, which names its script in `args` beside `command`, denied every shell call (item 1 (d)), and no run shows what a profile does with two plugins of one name.
 
@@ -92,7 +92,7 @@ When the block in your file is older than the plugin's, the first message of a s
 {"additionalContext":"rules: the house rules in <path> are older than this plugin's; tell the user that /rules updates them"}
 ```
 
-The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. A block that a newer version of the plugin wrote gives no notice, and `/rules` leaves it as it is. The line is context for the session, which is asked to tell you. In the one session that tested it the session did not tell the owner unasked, and repeated the line when asked whether anything at its start spoke of the house rules (item 8 (d)).
+The hook prints it only for a block that is unedited and whose digest is not that of the plugin's rules for the block's own options, and whose current text you did not decline. It prints nothing for an absent, edited, malformed, current or declined block, and nothing and exit code 0 on any error. It writes nothing. Run `/rules` to update, or `/rules --decline` to silence it for that text. A block that a newer version of the plugin wrote gives no notice, and `/rules` leaves it as it is. The line is context for the session, which is asked to tell you. Of the two sessions that tested it, one did not tell the owner unasked and repeated the line when asked whether anything at its start spoke of the house rules, and one told the owner in its first reply (item 8 (d)).
 
 The entry has no matcher and a timeout of 10 seconds. In the Agents window a `SessionStart` hook ran when the first message was sent, not when the session opened, and `additionalContext` from such an entry reached the session (`docs/architecture.md`, Hooks; items 2 (h) and (i)). An entry in the form of `exec` under `SessionStart` ran there too (item 8 (d)).
 

@@ -48,7 +48,8 @@ not tell a hook's ask from a prompt"). A person reads the recorded prompt or the
   descendant counts only when it started after its parent, and when the spawned process's id now belongs to a process
   with another start time nothing under it is stopped, so a reused id is never stopped. The window is closed when the
   run ends, on an error, and on SIGINT or SIGTERM (exit 130).
-- The runner hashes every file of the real `~/.copilot`, the whole tree, leaving out the top-level names the owner's own
+- The runner hashes every file of the real Copilot home, the whole tree (the `COPILOT_HOME` of the runner's own
+  environment when it sets one, else `~/.copilot`), leaving out the top-level names the owner's own
   running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide and the command
   history), before the plugin install and before each case's setup, and compares after each case's last session and after
   the host is closed. A name added or removed or a hash changed under a name the plugin could write (`PLUGIN_PATHS`:
@@ -134,8 +135,11 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   differs: the lookup of the list file in item 8, which a session words anew each run, is approved when it is PowerShell
   that names the file and can only test a path and print (`readOnlyPowerShell` in lib.mjs): printable ASCII, the words
   `if`, `else`, `Join-Path`, `Test-Path`, `Write-Output` and their like, the parameters `-LiteralPath`, `-Path` and
-  `-ChildPath`, the variables `$env:COPILOT_HOME`, `$HOME`, `$env:USERPROFILE` and those it assigns (never one of
-  `$env:`), and quoted text of letters, digits, space and `. _ - : \ /` that does not start with a slash.
+  `-ChildPath`, the variables `$env:COPILOT_HOME`, `$HOME`, `$env:USERPROFILE` and those it assigns, and quoted text of
+  letters, digits, space and `. _ - : = \ /` that does not start with a slash. A colon in quoted text is only a drive's
+  (`C:\`) or, in a double-quoted string that only prints, a label's (`exists: `). An assignment has one target and its
+  name is one of a short list (`$base`, `$path`, `$file`, `$dir` and a few like them): no comma anywhere, no `$env:`
+  variable, no scope, and no automatic or preference variable.
 - Each case's file in the run folder keeps every attempt. A case is run again in the same `--out` only when its last
   attempt is "not shown"; a case whose last attempt is "passed" or "failed" is skipped, and a stopped run adds "not shown"
   only to cases that may run again. Nothing stops a new run folder from running a case again.

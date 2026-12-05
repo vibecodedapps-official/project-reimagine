@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NotShown, PluginFault } from './ahp.mjs';
-import { PRINTABLE, homeDiff, readOnlyPowerShell, snapshotHome } from './lib.mjs';
+import { PRINTABLE, homeDiff, readOnlyPowerShell, removeHouseRules, snapshotHome } from './lib.mjs';
 
 const LIMITS = { maxTurns: 14, wallMs: 600000, maxTokens: 600000 };
 const SHELLS = ['powershell', 'bash'];
@@ -85,7 +85,7 @@ function homeState(ctx) {
 
 // Puts the scratch COPILOT_HOME in the state item 8's Setup names: no instruction file, backup, record folder or list file.
 function reset(ctx) {
-  for (const n of readdirSync(ctx.copilotHome)) if (/^copilot-instructions\.md(\.reimagine-backup-\d{14})?$/.test(n)) rmSync(join(ctx.copilotHome, n), { force: true });
+  removeHouseRules(ctx.copilotHome);
   rmSync(join(ctx.copilotHome, 'project-reimagine'), { recursive: true, force: true });
   rmSync(ctx.listFile, { force: true });
 }

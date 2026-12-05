@@ -39,7 +39,7 @@ In Copilot CLI or a Copilot session:
 /plugin install review@project-reimagine
 ```
 
-These are the documented forms. What was run (`docs/acceptance.md`, items 7, 8, 10 and 11): in the Agents window, the add of the marketplace and the install in the editor, for all five plugins; and from a shell, for `review` alone, `copilot plugin marketplace add vibecodedapps-official/project-reimagine` and `copilot plugin install review@project-reimagine`, which copy the plugin, and the same from a local folder, which loads it from that folder. The `/plugin` forms inside a session were not run.
+These are the documented forms. What was run (`docs/acceptance.md`, items 7, 8, 10 and 11): in the Agents window, the add of the marketplace and the install in the editor, for all five plugins; and from a shell, for `review`, `copilot plugin marketplace add vibecodedapps-official/project-reimagine` and `copilot plugin install review@project-reimagine`, which copy the plugin, and the same from a local folder, which loads it from that folder; and, for `rules`, `copilot plugin install <folder>`, which the runner ran on 2026-12-05 and which made a copy under `installed-plugins/_direct/` and printed a warning that direct installs are deprecated and only `plugin@marketplace` installs will be supported in a future release. The `/plugin` forms inside a session were not run.
 
 After installing `rules`, run `/rules`. It shows the change to your instruction file as a diff and writes nothing until you answer yes.
 
@@ -57,7 +57,7 @@ There are no flags on `loop`, `gate` and `audit:run`: each prints how it read yo
 
 ## Update and uninstall
 
-From a shell, `copilot plugin update` and `copilot plugin uninstall <name>`; in a session, `/plugin uninstall <name>`; in the Agents window, the Uninstall of the Agent Customizations editor. These are the documented forms, and none was run on the port. When the house rules changed, a notice at session start tells the session that `/rules` updates them; in the one session that tested it, the session passed that on when asked and not before (`docs/acceptance.md`, item 8 (d)).
+From a shell, `copilot plugin update` and `copilot plugin uninstall <name>`; in a session, `/plugin uninstall <name>`; in the Agents window, the Uninstall of the Agent Customizations editor. These are the documented forms, and none was run on the port. When the house rules changed, a notice at session start tells the session that `/rules` updates them; of the two sessions that tested it, one passed that on when asked and not before and one in its first reply (`docs/acceptance.md`, item 8 (d)).
 
 Run `/rules --remove` before you uninstall `rules` if you want the block out of your instruction file. Each plugin's README says what an uninstall leaves behind, such as the records under `.reimagine/` in your repositories.
 
