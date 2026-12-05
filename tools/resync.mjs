@@ -1,11 +1,12 @@
 // Sorts the files the source changed between two of its commits by what the port holds, and with --apply takes the copies.
 // copy: the port's file is the source's bytes at the old commit, so it takes the new bytes and its sha256 pins move.
 // edited: the port's file differs, so the change is written into it by hand. absent: the port has no such file.
+// --apply also deletes a copy the source removed, and names each test file that still holds the sha256 of its old bytes.
 // Usage: node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOTS = ['plugins', 'tests'];
@@ -20,21 +21,20 @@ function git(repo, args, encoding) {
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} failed in ${repo}: ${String(r.stderr).trim()}`);
   return r.stdout;
 }
-// A file of the source at a commit, as bytes; null where the commit has none.
-function show(source, rev, path) {
-  const r = spawnSync('git', ['-C', source, 'cat-file', 'blob', `${rev}:${path}`], { maxBuffer: 1 << 28 });
-  return r.status === 0 ? r.stdout : null;
-}
+// A file of the source at a commit, as bytes.
+const show = (source, rev, path) => git(source, ['cat-file', 'blob', `${rev}:${path}`]);
 // The port's file as git would store it: line ends as LF, which .gitattributes sets for every text file.
 const stored = (path) => { const b = readFileSync(path); return b.includes(0) ? b : Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1'); };
 
 // The changed paths, each with its kind and, for a copy, the old and new bytes.
 export function classify(source, oldRev, newRev, port) {
-  const names = git(source, ['diff', '--name-only', '--no-renames', '-z', oldRev, newRev, '--', ...ROOTS], 'utf8').split('\0').filter(Boolean);
-  return names.map((path) => {
+  const fields = git(source, ['diff', '--name-status', '--no-renames', '-z', oldRev, newRev, '--', ...ROOTS], 'utf8').split('\0').filter(Boolean);
+  const changes = [];
+  for (let i = 0; i < fields.length; i += 2) changes.push({ status: fields[i], path: fields[i + 1] });
+  return changes.map(({ status, path }) => {
     const at = MOVED[path] ?? path, file = join(port, at);
     if (!existsSync(file)) return { path, at, kind: 'absent' };
-    const before = show(source, oldRev, path), after = show(source, newRev, path);
+    const before = status === 'A' ? null : show(source, oldRev, path), after = status === 'D' ? null : show(source, newRev, path);
     if (MOVED[path] || before === null || blobId(stored(file)) !== blobId(before)) return { path, at, kind: 'edited' };
     return { path, at, kind: 'copy', before, after };
   });
@@ -77,8 +77,8 @@ export function movePins(text, copies) {
 const walk = (dir) => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 
 export function main(argv, port = fileURLToPath(new URL('..', import.meta.url))) {
-  const apply = argv.includes('--apply'), [source, oldRev, newRev] = argv.filter((a) => a !== '--apply');
-  if (!newRev) { console.error('usage: node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]'); return 2; }
+  const apply = argv.includes('--apply'), args = argv.filter((a) => a !== '--apply'), [source, oldRev, newRev] = args;
+  if (args.length !== 3 || args.some((a) => a.startsWith('-'))) { console.error('usage: node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]'); return 2; }
   const list = classify(source, oldRev, newRev, port), copies = list.filter((e) => e.kind === 'copy');
   const read = (rel) => { const c = copies.find((e) => e.at === rel); if (c) return c.after?.toString('utf8') ?? null; const f = join(port, rel); return existsSync(f) ? readFileSync(f, 'utf8') : null; };
   const missing = missingExports(copies, read);
@@ -90,13 +90,14 @@ export function main(argv, port = fileURLToPath(new URL('..', import.meta.url)))
     const file = join(port, c.at);
     if (c.after === null) rmSync(file); else { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, c.after); }
   }
-  const pinned = new Set();
+  const pinned = new Set(), removed = copies.filter((c) => c.after === null);
   for (const file of walk(join(port, 'tests')).filter((f) => f.endsWith('.test.mjs'))) {
     const before = readFileSync(file, 'utf8'), { text, moved } = movePins(before, copies);
     if (text !== before) { writeFileSync(file, text); for (const m of moved) pinned.add(m); }
+    for (const c of removed) if (before.includes(sha256(c.before))) console.log(`stale pin\t${c.at}\t${relative(port, file).replaceAll('\\', '/')}`);
   }
   for (const c of copies) if (c.after !== null && !pinned.has(c.at)) console.log(`no pin\t${c.at}`);
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) process.exitCode = main(process.argv.slice(2));
