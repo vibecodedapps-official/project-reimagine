@@ -17,7 +17,7 @@
 # each remote.<name>.partialclonefilter, whatever the promisor value. Exit 0 a partial
 # clone, a promisor value git cannot read as a boolean included (git's message on
 # stderr); 1 none; git's code for any other failure. flagged prints the number of paths
-# that git ls-files -v tags S, h or s, read whole from a temporary file; git's code when
+# that git ls-files -v, run with core.fsmonitor off, tags S, h or s, read whole from a temporary file; git's code when
 # ls-files fails. gh-hosts prints the
 # number of hosts gh is logged in to for <host>, with CR stripped. pr-field prints one
 # field of a `gh pr view` JSON file, with CR stripped: <field> is headRefOid, headRefName,
@@ -132,7 +132,7 @@ EOF
 }
 p_flagged() {
 	tmpf=$(mktemp) || cannot "make a temporary file" "${TMPDIR:-/tmp}"
-	git -C "$a1" ls-files -v > "$tmpf" || return $?
+	git -c core.fsmonitor=false -C "$a1" ls-files -v > "$tmpf" || return $?
 	fc=$(grep -c '^[Shs] ' < "$tmpf")
 	[ $? -le 1 ] || cannot "read" "$tmpf"
 	printf '%s\n' "$fc"

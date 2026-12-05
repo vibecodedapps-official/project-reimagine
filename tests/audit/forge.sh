@@ -3,7 +3,7 @@
 #
 # Usage: sh tests/audit/forge.sh
 #
-# Runs each of the eight subcommands against files in a temp directory and a stub gh
+# Runs each of the nine subcommands against files in a temp directory and a stub gh
 # that is first on PATH, and compares exit status, stdout, stderr and the files written
 # with literals: a normal call, each exit code of the script's own (120 and 121), the
 # status and stderr of the wrapped program, each sink word, a path given with backslashes
@@ -199,6 +199,11 @@ git -C "$fr" update-index --skip-worktree --assume-unchanged c.txt
 run "flagged of the three tags" 0 3 "" flagged "$fr"
 run "flagged with backslashes" 0 3 "" flagged "$(bs "$fr")"
 run "flagged of a folder that is not there" 128 "" ANY flagged "$tmp/no such repo"
+printf '%s\n' "touch '$tmp/fsmonitor-ran'" 'exit 1' > "$tmp/fsmonitor.sh"
+git -C "$fr" config core.fsmonitor "sh '$tmp/fsmonitor.sh'"
+run "flagged with a configured fsmonitor hook" 0 3 "" flagged "$fr"
+[ ! -e "$tmp/fsmonitor-ran" ] || fail "flagged: the fsmonitor hook ran"
+git -C "$fr" config --unset core.fsmonitor
 
 # ---------------------------------------------------------------------------
 # gh-hosts: gh's number with the CR stripped, gh's status and stderr otherwise.

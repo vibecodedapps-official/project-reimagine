@@ -66,7 +66,7 @@ branch to it in the manifest."
         `sh "<scripts>/forge.sh" partial-clone "<repo>"`
         exits 0 (`extensions.partialclone` or a `remote.<name>.partialclonefilter` key is
         set, or a `remote.<name>.promisor` key is true or holds a value git cannot read as
-        true or false) or from 2 to 119 (git could not read the configuration), stop with one line
+        true or false) or above 1 (git could not read the configuration), stop with one line
         per repository,
         `<repo>: partial clones are not supported`: an agent's `git show` or `git diff`
         would fetch missing objects over the network. The reads name no file, so they

@@ -1,4 +1,4 @@
-// The thirty files of the source's audit plugin that are copies, at revision 3127dcb412354bb0d3b3928462dc430981bde647 of
+// The thirty files of the source's audit plugin that are copies, at revision 80769c25abeaa3b6b144fad306c2063c64bf56d0 of
 // the source, pinned by sha256, and the folders that hold them and the port's own files and nothing else. The port's own
 // are the scripts export.sh, forge.sh, forms.sh and stage.sh, their suites of the same names, and skill.test.mjs;
 // copies.test.mjs and sh.test.mjs are the source's, edited for the port; every other file of the two lists is a copy.
