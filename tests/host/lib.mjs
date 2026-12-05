@@ -40,7 +40,7 @@ export function matchRule(prompt, rules) {
 }
 
 // The reports of the exit code that recorded sessions appended to a command they were asked to run, as literal text.
-export const EXIT_SUFFIXES = ['', '; $LASTEXITCODE', '; exit $LASTEXITCODE', '; Write-Output "EXIT_CODE:$LASTEXITCODE"',
+export const EXIT_SUFFIXES = ['', '; $LASTEXITCODE', '; exit $LASTEXITCODE', '; "EXIT_CODE=$LASTEXITCODE"', '; Write-Output "EXIT_CODE:$LASTEXITCODE"',
   '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"', '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit $code',
   '; $code = $LASTEXITCODE; Write-Output "EXIT_CODE=$code"; exit 0'];
 // Printable ASCII only: no line break, tab or other character a shell could read otherwise than it looks.
