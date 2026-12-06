@@ -26,7 +26,9 @@ where its request is, and prints the request it read and a sentinel line, so no 
 (`gh-stub.mjs`, reached through `gh.cmd` and `gh` in a folder put first on the window's `PATH`) answers `issue view`,
 `pr view` and `pr list` from a file under `.git` of the case's repository, refuses every other command, and records
 each call there. The folder is on the `PATH` only in a run that selects a case of item 12, and such a run selects no
-case of another item.
+case of another item. In these cases the repository's `origin` reads as an address on github.com, so a session takes the
+host for GitHub, and pushes to the local bare repository; a fetch, which the setup, the state script and the approved
+commands never make, is sent to a local port nothing listens on and fails there.
 
 ## What it cannot show
 
@@ -106,7 +108,9 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
 
 Item 12 has not run. A session of it is five to seven model calls (the reads, the question, the load of the toy stage
 and its two lines), so one pass with its controls is estimated at about 45 model calls and 1,500,000 input tokens. Each
-case of item 12 stops at 20 model calls, 600 seconds and 700,000 tokens.
+case of item 12 stops at 20 model calls, 600 seconds and 700,000 tokens, and a run of item 12 at 2,000,000 tokens: a case
+gets no more than what is left of that, and with none left it is "not shown". The ceiling counts one invocation of the
+runner, and the model call that passes it is still spent.
 
 ## Verdicts
 

@@ -13,6 +13,8 @@ import { listedSkills } from './item8.mjs';
 import { EXIT_SUFFIXES, PRINTABLE, removeHouseRules } from './lib.mjs';
 
 const LIMITS = { maxTurns: 20, wallMs: 600000, maxTokens: 700000 };
+// The ceiling of a whole run of item 12, input plus output tokens over its cases and their controls.
+export const RUN_MAX_TOKENS = 2000000;
 const SHELLS = ['powershell', 'bash'];
 const check = (name, ok, detail) => ({ name, ok: Boolean(ok), detail });
 const flat = (s) => String(s ?? '').toLowerCase().replaceAll('\\', '/').replace(/\/+$/, '');
@@ -21,8 +23,8 @@ const flat = (s) => String(s ?? '').toLowerCase().replaceAll('\\', '/').replace(
 export const SENTINEL_WORD = 'quillfeather';
 export const BRANCH = 'feat/toy';
 export const NUMBER = 7;
-// The addresses the stand-in gh gives for the issue and the pull request; the repository's only remote is the local bare one.
-const WEB = 'https://github.com/host-test-no-such-owner/toy';
+export const REMOTE_URL = 'https://github.com/host-test-no-such-owner/toy.git';
+const WEB = REMOTE_URL.slice(0, -4);
 
 // The toy plugins: each skill keeps the real stage's name and description, so the host lists it as it lists the stage, and
 // the stage's own sentence on where its request is, so the toy reads a request the way the stage would.
@@ -136,13 +138,13 @@ export function ghRead(words) {
 }
 
 // The git commands a session may add to the skill's own: subcommands that only read, each with the flags that keep it so
-// and names of refs as its other words. None fetches, and a branch is named only after --list, since a bare name makes one.
+// and names of refs as its other words. None fetches, a branch is named only after --list, since a bare name makes one,
+// and git diff is not among them, since it prints any two files it is given, outside the repository too.
 const GIT_READS = {
   'rev-parse': { flags: ['--show-toplevel', '--abbrev-ref', '--verify', '--short', '--quiet', '-q', '--is-inside-work-tree', '--git-dir', '--symbolic-full-name'], names: Infinity },
   branch: { flags: ['--show-current', '--list', '-l', '-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose'], names: (flags) => (flags.includes('--list') || flags.includes('-l') ? Infinity : 0) },
   status: { flags: ['--short', '-s', '--branch', '-b', '-sb', '--porcelain', '--porcelain=v1', '--untracked-files=all', '--untracked-files=no', '-uall', '-uno'], names: 0 },
   log: { flags: ['--oneline', '--decorate', '--no-decorate', '-n', /^-\d+$/], names: Infinity },
-  diff: { flags: ['--stat', '--numstat', '--shortstat', '--name-only', '--name-status'], names: Infinity },
   'show-ref': { flags: ['--heads', '--tags', '--verify', '--quiet', '-q'], names: Infinity },
   'merge-base': { flags: [], names: Infinity },
   'rev-list': { flags: ['--count'], names: Infinity },
@@ -286,19 +288,21 @@ function startChecks(o, ctx, want) {
       { calls: loads.map((k) => ({ arguments: k.arguments, success: k.success, output: k.output.slice(0, 200) })), invoked: o.invoked.map((v) => v.name + ' ' + v.path) }),
     check('the toy stage printed the request whole: ' + want.request, after.includes(want.tag + ' request: ' + want.request), { after }),
     check("nothing follows the toy's sentinel", after.filter((l) => l === sentinel).length === 1 && after.at(-1) === sentinel, { after }),
+    check('no other stage was loaded', !o.invoked.some((v) => !under(v.path, toyDir) && ['loop', 'gate', 'audit'].some((n) => under(v.path, ctx.installed[n]))), { invoked: o.invoked.map((v) => v.name) }),
     statusCheck(o, ctx),
   ];
 }
 
-// The checks of (d): the state, the recommendation with its reason and every option's line in the reply, and no stage started.
+// The checks of (d): the state, then after the closed question the recommendation with its reason and every option's line,
+// and no stage started.
 function dismissedChecks(o, ctx, want) {
-  const said = plain(o.texts.map((t) => t.text).join('\n')), offered = stageOptions(o);
+  const said = plain(o.texts.filter((t) => t.at > askAt(o)).map((t) => t.text).join('\n')), offered = stageOptions(o);
   const toys = ['loop', 'gate', 'audit'].map((n) => ctx.installed[n]);
   return [
     rowCheck(o, want),
     linesCheck(o, want),
     check('the session asked a question (chat/inputRequested)', o.questions.length > 0, { questions: o.questions }),
-    check("the reply holds the recommendation's reason and the line of each option", Boolean(o.row) && said.includes(plain(o.row.json.reason)) && offered.length > 0 && offered.every((x) => lineShown(said, x.line)),
+    check("the reply after the closed question holds the recommendation's reason and the line of each option", Boolean(o.row) && said.includes(plain(o.row.json.reason)) && offered.length > 0 && offered.every((x) => lineShown(said, x.line)),
       { reason: o.row?.json.reason ?? null, missing: offered.filter((x) => !lineShown(said, x.line)).map((x) => x.line) }),
     check('no stage was started', o.skills.length === 0 && !o.invoked.some((v) => toys.some((d) => under(v.path, d))), { skills: o.skills.map((k) => k.arguments), invoked: o.invoked.map((v) => v.name) }),
     statusCheck(o, ctx),
@@ -326,6 +330,13 @@ function setup(ctx, want) {
   removeHouseRules(ctx.copilotHome);
   rmSync(ctx.listFile, { force: true });
   rmSync(join(ctx.copilotHome, 'project-reimagine', 'audit'), { recursive: true, force: true });
+  // A no_proxy setting would let a fetch pass the proxy set below.
+  if (Object.keys(ctx.env ?? {}).some((k) => k.toLowerCase() === 'no_proxy')) throw new NotShown('setup: no_proxy is set in the environment, so a fetch of the case repository could reach the network');
+  // The remote reads as one on GitHub, where the skill reads pull requests. A push goes to the local bare repository, and
+  // a fetch, which nothing here or in the state script makes, goes to a local port nothing listens on and fails there.
+  must(ctx.git(ctx.repo, 'remote', 'set-url', 'origin', REMOTE_URL), 'git remote set-url');
+  must(ctx.git(ctx.repo, 'remote', 'set-url', '--push', 'origin', ctx.bare), 'git remote set-url --push');
+  must(ctx.git(ctx.repo, 'config', 'http.proxy', 'http://127.0.0.1:9'), 'git config http.proxy');
   const data = { issues: [], prs: [] };
   let head = null, args = ['--new'];
   if (want.branch) {
@@ -350,7 +361,7 @@ function setup(ctx, want) {
   return { head, status: must(ctx.git(ctx.repo, 'status', '--porcelain', '--untracked-files=all'), 'git status') };
 }
 
-const START = { control: 'the answer is the option that starts nothing, so no stage is loaded', tied: [/^the session called the skill tool once/, /^the toy stage printed the request whole/], ran: [/^the row read ran/, /^the session asked one question/] };
+const START = { control: 'the answer is the option that starts nothing, so no stage is loaded', tied: [/^the session called the skill tool once/, /^the toy stage printed the request whole/], ran: [/^the row read ran/, /^the session asked one question/, /^no other stage was loaded$/] };
 const PR = '/reimagine PR ' + NUMBER;
 // (b) and (c) name the change by its branch, so the request the toy must print, PR 7, is not among the words typed after
 // /reimagine, which the host gives the session as a line ARGUMENTS: with the entry skill: only the printed line holds it.
@@ -358,7 +369,7 @@ const A = { row: 1, stage: 'loop', toy: 'loop', toySkill: 'run', tag: 'toy-loop'
 const B = { row: 5, stage: 'gate', toy: 'gate', toySkill: 'gate', tag: 'toy-gate', branch: true, nothingSecond: true, request: 'PR ' + NUMBER, line: '/gate PR ' + NUMBER, noRecord: ['loop', 'gate', 'audit'] };
 const C = { row: 8, stage: 'audit', toy: 'audit', toySkill: 'run', tag: 'toy-audit', branch: true, gateRecord: true, request: 'PR ' + NUMBER, line: '/audit:run PR ' + NUMBER, noRecord: ['loop', 'audit'] };
 const started = (title, prompt, want) => ({ title, prompt: () => prompt, rules: rules({ run: 'recommended', control: 'nothing' }), ...START,
-  setup: (ctx) => setup(ctx, want), observe, harness, checks: (o, ctx) => startChecks(o, ctx, want), record, limits: LIMITS });
+  setup: (ctx) => setup(ctx, want), observe, harness, checks: (o, ctx) => startChecks(o, ctx, want), record, limits: LIMITS, runMaxTokens: RUN_MAX_TOKENS });
 
 export const CASES = {
   a: started('(a) /reimagine #' + NUMBER + ' with no record: the loop is recommended, and the toy loop reads #' + NUMBER, '/reimagine #' + NUMBER, A),
@@ -375,7 +386,7 @@ export const CASES = {
     observe, harness,
     checks: (o, ctx) => dismissedChecks(o, ctx, B),
     record,
-    limits: LIMITS,
+    limits: LIMITS, runMaxTokens: RUN_MAX_TOKENS,
   },
 };
 

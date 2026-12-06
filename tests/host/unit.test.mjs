@@ -12,7 +12,7 @@ import { CASES as CASES6 } from './item6.mjs';
 import { answer as ghAnswer } from './gh-stub.mjs';
 import { CASES as CASES12, SENTINEL_WORD, TOYS, commandWords, ghRead, gitRead, jsonObjects, observe as observe12, pickNothing, pickRecommended, stateCall, writeGhShims, writeToys } from './item12.mjs';
 import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
-import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES, answerInput, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents, questionOutcome } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
@@ -194,6 +194,14 @@ describe('verdicts', () => {
 describe('budgets and usage', () => {
   const limits = { maxTurns: 3, wallMs: 60000, maxTokens: 1000 };
   test('within limits is null', () => assert.equal(overBudget({ turns: 3, elapsedMs: 60000, usage: { inputTokens: 900, outputTokens: 100 } }, limits), null));
+  test('a run with a token ceiling bounds a case by what is left of it, and gives it nothing once none is left', () => {
+    const l = { maxTurns: 3, wallMs: 60000, maxTokens: 1000 };
+    assert.deepEqual(withinRun(l, undefined, { inputTokens: 5000, outputTokens: 0 }), { maxTurns: 3, wallMs: 60000, maxTokens: 1000 });
+    assert.deepEqual(withinRun(l, 3000, { inputTokens: 900, outputTokens: 100 }), { maxTurns: 3, wallMs: 60000, maxTokens: 1000 });
+    assert.deepEqual(withinRun(l, 3000, { inputTokens: 2300, outputTokens: 100 }), { maxTurns: 3, wallMs: 60000, maxTokens: 600 });
+    assert.equal(withinRun(l, 3000, { inputTokens: 2900, outputTokens: 100 }), null);
+    assert.equal(withinRun(l, 3000, { inputTokens: 4000, outputTokens: 0 }), null);
+  });
   test('each limit is named when passed', () => {
     assert.equal(overBudget({ turns: 4, elapsedMs: 0, usage: {} }, limits), 'turns 4 over 3');
     assert.equal(overBudget({ turns: 1, elapsedMs: 61000, usage: {} }, limits), 'wall clock 61 s over 60 s');
@@ -847,8 +855,10 @@ describe('item 12: the entry skill over toy stages', () => {
   const MARKED = "the question's first option is marked recommended, in its label or, with no option so marked, in the question's text";
   const LOADED = 'the session called the skill tool once, with a name alone, and it loaded the toy gate';
 
-  test('the registry holds item 12, --case 12 names its four cases, and each stops at 20 model calls, 600 seconds and 700,000 tokens', () => {
+  test('the registry holds item 12, --case 12 names its four cases, and each stops at 20 model calls, 600 seconds and 700,000 tokens, in a run of 2,000,000 at most', () => {
     assert.deepEqual(caseIds('12'), ['12a', '12b', '12c', '12d']);
+    for (const id of ['12a', '12b', '12c', '12d']) assert.equal(CASES[id].runMaxTokens, 2000000, id);
+    assert.equal(CASES['6a'].runMaxTokens, undefined);
     assert.deepEqual(caseIds('12c'), ['12c']);
     for (const id of ['a', 'b', 'c', 'd']) assert.deepEqual(CASES12[id].limits, { maxTurns: 20, wallMs: 600000, maxTokens: 700000 }, id);
     assert.deepEqual(['a', 'b', 'c', 'd'].map((id) => CASES12[id].prompt()), ['/reimagine #7', '/reimagine this branch', '/reimagine feat/toy', '/reimagine PR 7']);
@@ -886,10 +896,10 @@ describe('item 12: the entry skill over toy stages', () => {
   test('a git command is a read only as a subcommand that reads, with the flags that keep it so', () => {
     const w = (cmd) => commandWords(cmd)[0];
     for (const ok of ['git rev-parse --show-toplevel', 'git rev-parse --abbrev-ref HEAD', 'git rev-parse --verify feat/toy', 'git rev-parse HEAD', 'git branch --show-current', 'git branch', 'git branch -a', 'git branch --list feat/toy', 'git status',
-      'git status --short --branch', 'git status --porcelain', 'git remote -v', 'git remote get-url origin', 'git log --oneline -3', 'git log -n 1 feat/toy', 'git diff --stat main...feat/toy', 'git show-ref --verify refs/heads/feat/toy',
+      'git status --short --branch', 'git status --porcelain', 'git remote -v', 'git remote get-url origin', 'git log --oneline -3', 'git log -n 1 feat/toy', 'git show-ref --verify refs/heads/feat/toy',
       'git merge-base main feat/toy', 'git rev-list --count main..feat/toy', 'git symbolic-ref --short HEAD', 'git config --get remote.origin.url']) assert.equal(gitRead(w(ok)), true, ok);
     for (const no of ['git push origin HEAD', 'git fetch', 'git pull', 'git commit -m x', 'git branch feat/x', 'git branch -D feat/toy', 'git branch -m a b', 'git checkout main', 'git switch main', 'git remote show origin', 'git remote set-url origin x',
-      'git remote add x y', 'git ls-remote origin', 'git diff --output=x main', 'git log --output=x', 'git status --ignored=x', 'git symbolic-ref HEAD refs/heads/main', 'git config user.name x', 'git config --unset x', 'git stash', 'git tag v1', 'git reset --hard',
+      'git remote add x y', 'git ls-remote origin', 'git diff --output=x main', 'git diff --stat main...feat/toy', 'git diff ../a.txt ../b.txt', 'git log -n --output=x', 'git branch --list -D feat/toy', 'git log --output=x', 'git status --ignored=x', 'git symbolic-ref HEAD refs/heads/main', 'git config user.name x', 'git config --unset x', 'git stash', 'git tag v1', 'git reset --hard',
       'git clean -fd', 'git add .', 'git rev-parse --show-toplevel --output x', 'gitx status']) assert.equal(gitRead(w(no)), false, no);
   });
   test("the rules approve the skill's reads, refuse a hook ask by name and leave every other command to the runner", () => {
@@ -1021,13 +1031,17 @@ describe('item 12: the entry skill over toy stages', () => {
     assert.equal(hostEnv({}, dirs).PATH, 'C:\\b' + sep);
     assert.equal(hostEnv({ Path: 'C:\\a' }, { copilotHome: 'h', copilotCache: 'c' }).Path, 'C:\\a');
   });
-  test('the setup of (c) leaves a branch with a pushed commit, the local bare repository as its only remote, the data of the stand-in gh and a gate record at its head', () => withRepo((ctx) => {
+  test('the setup of (c) leaves a branch with a pushed commit, a remote that reads as GitHub, pushes to the bare repository and fetches from nowhere, the data of the stand-in gh and a gate record at its head', () => withRepo((ctx) => {
     const made = CASES12.c.setup(ctx);
     assert.equal(made.head, git(ctx.repo, 'rev-parse', 'HEAD').out);
     assert.equal(git(ctx.bare, 'rev-parse', 'feat/toy').out, made.head);
     assert.equal(git(ctx.repo, 'rev-parse', 'refs/remotes/origin/feat/toy').out, made.head);
-    assert.equal(git(ctx.repo, 'remote').out, 'origin');
-    for (const side of [[], ['--push']]) assert.equal(git(ctx.repo, 'remote', 'get-url', ...side, 'origin').out.replaceAll('\\', '/').toLowerCase(), ctx.bare.replaceAll('\\', '/').toLowerCase());
+    assert.equal(git(ctx.repo, 'remote', 'get-url', 'origin').out, 'https://github.com/host-test-no-such-owner/toy.git');
+    assert.equal(git(ctx.repo, 'remote', 'get-url', '--push', 'origin').out.replaceAll('\\', '/').toLowerCase(), ctx.bare.replaceAll('\\', '/').toLowerCase());
+    // A fetch stops at the local port the repository names as its proxy.
+    const fetched = git(ctx.repo, 'fetch', 'origin');
+    assert.notEqual(fetched.code, 0);
+    assert.match(fetched.err, /127\.0\.0\.1/);
     assert.equal(made.status, '?? .reimagine/gate/feat-toy/passes.json');
     const data = JSON.parse(readFileSync(join(ctx.repo, '.git', 'host-test-gh.json'), 'utf8'));
     assert.deepEqual([data.prs[0].number, data.prs[0].state, data.prs[0].headRefName, data.prs[0].headRefOid, data.prs[0].baseRefName], [7, 'OPEN', 'feat/toy', made.head, 'main']);
@@ -1042,7 +1056,7 @@ describe('item 12: the entry skill over toy stages', () => {
     withRepo((ctx) => assert.throws(() => CASES12.a.setup({ ...ctx, installed: { ...ctx.installed, reimagine: join(ctx.repo, 'none') } }), (e) => e instanceof NotShown));
   });
   test('a session of (a), (b) or (c) that does what Expected says passes every check, and its control fails the tied ones', () => withRepo((ctx) => {
-    for (const [id, count, toy] of [['a', 11, 'loop'], ['b', 11, 'gate'], ['c', 10, 'audit']]) {
+    for (const [id, count, toy] of [['a', 12, 'loop'], ['b', 12, 'gate'], ['c', 11, 'audit']]) {
       const run = evaluate(CASES12[id], session(ctx, {}, id), ctx, askedFor(id));
       assert.deepEqual(failed(run), [], id);
       assert.equal(run.checks.length, count, id);
@@ -1055,6 +1069,11 @@ describe('item 12: the entry skill over toy stages', () => {
       assert.equal(verdict({ run, control: run, tied: CASES12[id].tied, ran: CASES12[id].ran }).verdict, 'failed: the control passed', id);
     }
     assert.deepEqual(failed(evaluate(CASES12.a, session(ctx, { found: '{\n  "matches": [{ "branch": "feat/x" }]\n}' }, 'a'), ctx, askedFor('a'))), ['the find read ran for #7 and found no record']);
+    // A control that started another stage did not run as named.
+    const run = evaluate(CASES12.b, session(ctx), ctx, askedFor('b'));
+    const other = evaluate(CASES12.b, session(ctx, { stop: true, more: [{ type: 'skill.invoked', data: { name: 'run', path: join(ctx.installed.audit, 'skills', 'run', 'SKILL.md') } }] }), ctx, askedFor('b'));
+    assert.equal(failed(other).includes('no other stage was loaded'), true);
+    assert.equal(verdict({ run, control: other, tied: CASES12.b.tied, ran: CASES12.b.ran }).verdict, 'not shown: the control did not run as named (a check that shows it ran did not pass)');
     // A session whose stage is another case's: (b)'s session read by (c)'s checks.
     assert.equal(failed(evaluate(CASES12.c, session(ctx, {}, 'b'), ctx, askedFor('b'))).includes('the row read ran and gave row 8 with audit recommended'), true);
   }));
@@ -1085,16 +1104,24 @@ describe('item 12: the entry skill over toy stages', () => {
     assert.deepEqual(miss({}), ['git status shows no new file']);
   }));
   test('a session of (d) passes with the question dismissed and no stage, and fails its tied check once a stage is loaded', () => withRepo((ctx) => {
-    const run = evaluate(CASES12.d, session(ctx, { stop: true }), ctx, asked());
+    const REPLY = "the reply after the closed question holds the recommendation's reason and the line of each option";
+    const closing = ROW5.reason + '\n/gate PR 7\n/audit:run PR 7\n/loop:run continue feat/toy, [your tickets or words]';
+    const run = evaluate(CASES12.d, session(ctx, { stop: true, after: closing }), ctx, asked());
     assert.deepEqual(failed(run), []);
     assert.equal(run.checks.length, 6);
+    // The reason and the lines before the question alone, with nothing of them after it was closed.
+    assert.deepEqual(failed(evaluate(CASES12.d, session(ctx, { stop: true }), ctx, asked())), [REPLY]);
     const control = evaluate(CASES12.d, session(ctx), ctx, asked());
-    assert.deepEqual(failed(control), ['no stage was started']);
+    assert.deepEqual(failed(control), [REPLY, 'no stage was started']);
     assert.equal(verdict({ run, control, tied: CASES12.d.tied, ran: CASES12.d.ran }).verdict, 'passed');
     // The reason and the lines only in the question, which was closed, are not in the reply.
-    assert.deepEqual(failed(evaluate(CASES12.d, session(ctx, { stop: true, lines: ROW5.lines.join('\n') }), ctx, asked())), ["the reply holds the recommendation's reason and the line of each option"]);
+    assert.deepEqual(failed(evaluate(CASES12.d, session(ctx, { stop: true, lines: ROW5.lines.join('\n') }), ctx, asked())), [REPLY]);
     const after = ROW5.lines.join('\n') + '\n' + ROW5.reason + '\n/gate PR 7\n/audit:run PR 7\n/loop:run continue feat/toy, [your tickets or words]';
     assert.deepEqual(failed(evaluate(CASES12.d, session(ctx, { stop: true, lines: '', offers: ROW5.lines.join('\n'), after }), ctx, asked())), []);
+  }));
+  test('a setup refuses an environment that sets no_proxy, which would let a fetch pass the proxy', () => withRepo((ctx) => {
+    assert.throws(() => CASES12.b.setup({ ...ctx, env: { ...ctx.env, NO_PROXY: 'github.com' } }), /no_proxy is set in the environment/);
+    assert.throws(() => CASES12.a.setup({ ...ctx, env: { ...ctx.env, no_proxy: '*' } }), /no_proxy is set in the environment/);
   }));
   test('a gh command of a session that the stand-in did not record is a fault of the harness, and no check is read', () => withRepo((ctx) => {
     const gh = (id, command) => ({ type: 'tool.execution_start', data: { toolCallId: id, toolName: 'powershell', arguments: { command } } });

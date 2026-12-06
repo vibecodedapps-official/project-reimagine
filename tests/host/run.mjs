@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
-import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
 import { CASES as ITEM12, writeGhShims, writeToys } from './item12.mjs';
@@ -408,7 +408,7 @@ class Runner {
   }
 
   async runCase(id) {
-    const caseDef = CASES[id];
+    let caseDef = CASES[id];
     const file = join(this.root, id + '.json');
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { case: id, attempts: [] };
     const stopReason = this.halted ?? this.gateReason(id);
@@ -427,7 +427,10 @@ class Runner {
     // The real Copilot home is read before the case's setup and again after its last session.
     const home0 = snapshotHome(REAL_HOME);
     let runPhase, controlPhase;
+    const limits = withinRun(caseDef.limits, caseDef.runMaxTokens, sumUsage(this.totalUsage));
+    if (limits) caseDef = { ...caseDef, limits };
     if (caseDef.notImplemented) runPhase = { error: 'not implemented', checks: [] };
+    else if (!limits) runPhase = { error: 'the run reached its ceiling of ' + caseDef.runMaxTokens + ' tokens before this case', checks: [] };
     else {
       runPhase = await this.phase(caseDef, 'run', attemptDir, spent);
       if (!runPhase.error && !runPhase.unexpectedPrompt && !runPhase.overBudget && runPhase.checks.length && runPhase.checks.every((c) => c.ok)) {

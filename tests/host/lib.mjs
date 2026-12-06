@@ -165,6 +165,13 @@ export function sumUsage(usages) {
   return t;
 }
 
+// The limits of a case in a run with a token ceiling: what is left of the ceiling bounds the case, and null when none is left.
+export function withinRun(limits, runMaxTokens, used) {
+  if (!runMaxTokens) return limits;
+  const left = runMaxTokens - (used.inputTokens + used.outputTokens);
+  return left > 0 ? { ...limits, maxTokens: Math.min(limits.maxTokens, left) } : null;
+}
+
 // What is over the case's limits, or null. limits: { maxTurns, wallMs, maxTokens } where maxTokens bounds input plus output.
 export function overBudget({ turns, elapsedMs, usage }, limits) {
   if (turns > limits.maxTurns) return 'turns ' + turns + ' over ' + limits.maxTurns;
