@@ -111,7 +111,9 @@ and its two lines), so one pass with its controls is estimated at about 45 model
 case of item 12 stops at 20 model calls, 600 seconds and 700,000 tokens, and a run of item 12 at 2,000,000 tokens: a case
 gets no more than what is left of that, and with none left it is "not shown". The ceiling counts one invocation of the
 runner, and the model call that passes it is still spent. The run of 2026-12-06, in which no case passed and so no control
-of (a) to (c) ran, took 22 model calls, 640,712 input tokens, 567,615 of them read from cache, and 7,035 output tokens.
+of (a) to (c) ran, took 22 model calls, 640,712 input tokens, 567,615 of them read from cache, and 7,035 output tokens. The second run of that
+day, in which two cases passed and their two controls ran, took 29 model calls, 846,612 input tokens, 760,768 of them
+read from cache, and 9,344 output tokens.
 
 ## Verdicts
 
