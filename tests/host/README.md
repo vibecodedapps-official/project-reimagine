@@ -2,8 +2,9 @@
 
 A client of the Agent Host Protocol (AHP) that runs acceptance cases against the agent host of Visual Studio Code, with no
 dependencies beyond Node 22 or later. It replaces the hand runs of docs/acceptance.md for what it can show. Item 6 (the
-outbound check of the rules plugin as a hook) is implemented, cases 6a to 6g, and item 8 (the rest of the rules plugin: its
-skill `/rules`, its script and its session-start notice), cases 8a to 8g in `item8.mjs`.
+outbound check of the rules plugin as a hook) is implemented, cases 6a to 6g, item 8 (the rest of the rules plugin: its
+skill `/rules`, its script and its session-start notice), cases 8a to 8g in `item8.mjs`, and item 12 (`/reimagine` over
+toy stages), cases 12a to 12d in `item12.mjs`.
 
 ## Two modes
 
@@ -18,6 +19,16 @@ skill `/rules`, its script and its session-start notice), cases 8a to 8g in `ite
 In both modes the plugin is installed before the host starts with `copilot plugin install <plugins>/rules`, run with the
 scratch `COPILOT_HOME`. That writes a copy under `<COPILOT_HOME>/installed-plugins/_direct/`, which a session of the
 host loads with its skills and hooks. Case 6d also adds a local MCP server (`echo-mcp.mjs`) with `copilot mcp add`.
+
+For item 12 the runner also installs `<plugins>/reimagine` and three toy plugins that it writes into the run folder,
+named `loop`, `gate` and `audit`. Each toy skill keeps its stage's name and description and the stage's own sentence on
+where its request is, and prints the request it read and a sentinel line, so no stage runs. A stand-in for `gh`
+(`gh-stub.mjs`, reached through `gh.cmd` and `gh` in a folder put first on the window's `PATH`) answers `issue view`,
+`pr view` and `pr list` from a file under `.git` of the case's repository, refuses every other command, and records
+each call there. The folder is on the `PATH` only in a run that selects a case of item 12, and such a run selects no
+case of another item. In these cases the repository's `origin` reads as an address on github.com, so a session takes the
+host for GitHub, and pushes to the local bare repository; a fetch, which the setup, the state script and the approved
+commands never make, is sent to a local port nothing listens on and fails there.
 
 ## What it cannot show
 
@@ -65,10 +76,11 @@ not tell a hook's ask from a prompt"). A person reads the recorded prompt or the
 HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode window --plugins plugins
 HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode standalone --plugins plugins --case 6b
 HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode window --plugins plugins --case 8
+HOST_TEST_GITHUB_TOKEN="$(gh auth token)" node tests/host/run.mjs --mode window --plugins plugins --case 12
 node --test tests/host/unit.test.mjs
 ```
 
-Options: `--case 6a` (repeatable; `8` names all of item 8, a bare letter a case of item 6; all of item 6 by default), `--out <run folder>` (default `.scratch/runs/<mode>-<time>`),
+Options: `--case 6a` (repeatable; `8` names all of item 8 and `12` all of item 12, a bare letter a case of item 6; all of item 6 by default), `--out <run folder>` (default `.scratch/runs/<mode>-<time>`),
 `--model <id>` (default `gpt-6-luna`, among the lowest priced and the model of most hand runs), `--cli-data-dir <folder>` (standalone: where
 the server download of about 600 MB is cached, default `.scratch/cli-data`), `--code` and `--tunnel` for other
 install paths. The token is read from `HOST_TEST_GITHUB_TOKEN` and sent only by `authenticate`; the host starts with
@@ -93,6 +105,16 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
 `gpt-6-luna` one pass of item 8 with its controls was about 1,600,000 input tokens (about 90 percent read from cache) and
 55 model calls, about 6 minutes in window mode: about 110,000 each for 8a, 8c and 8d, 160,000 for 8g, 290,000 for 8f and
 400,000 each for 8b and 8e. Each case of item 8 stops at 14 model calls, 600 seconds and 600,000 tokens.
+
+Before item 12 first ran, one pass with its controls was estimated at about 45 model calls and 1,500,000 input tokens,
+a session of it being five to seven model calls (the reads, the question, the load of the toy stage and its two lines). Each
+case of item 12 stops at 20 model calls, 600 seconds and 700,000 tokens, and a run of item 12 at 2,000,000 tokens: a case
+gets no more than what is left of that, and with none left it is "not shown". The ceiling counts one invocation of the
+runner, and the model call that passes it is still spent. The run of 2026-12-06, in which no case passed and so no control
+of (a) to (c) ran, took 22 model calls, 640,712 input tokens, 567,615 of them read from cache, and 7,035 output tokens. The second run of that
+day, in which two cases passed and their two controls ran, took 29 model calls, 846,612 input tokens, 760,768 of them
+read from cache, and 9,344 output tokens. The third, in which all four cases passed and their four controls ran, took 48
+model calls, 1,417,850 input tokens, 1,303,391 of them read from cache, and 15,481 output tokens.
 
 ## Verdicts
 
@@ -140,6 +162,16 @@ Item 8 costs more: its skill cases run the plan, a question, the change and the 
   (`C:\`) or, in a double-quoted string that only prints, a label's (`exists: `). An assignment has one target and its
   name is one of a short list (`$base`, `$path`, `$file`, `$dir` and a few like them): no comma anywhere, no `$env:`
   variable, no scope, and no automatic or preference variable. Case 6g also approves `gh pr view 1`, alone or with `--json` and a list of field names, which is read-only and, with no sign-in in the session, stops at gh's sign-in message.
+- Item 12's shell prompts are approved when every command of the text, the commands joined by `;` and a recorded report
+  of the exit code at the end aside, is one of the entry skill's reads (`entryRead` in item12.mjs): a git subcommand that
+  only reads, with the flags that keep it so and no fetch, `gh issue view`, `gh pr view` or `gh pr list` with the flags of a read, or `node` with
+  the installed `state.mjs`, the verb `find` or `row`, the case's repository and that verb's flags. A text with a
+  variable, a pipe, a redirect, a call operator, a group, a backtick, a backslash that is not inside a path or a line
+  break is refused. Its question is answered
+  by the option marked recommended, else the first; a control answers with the option that starts nothing; and in 12d
+  the question is closed with no answer (`dismiss`), which is what the window sends when a person closes it, and the
+  turn goes on. A text field that is not required, which a session may add for a free answer, is left unanswered. A `gh`
+  command of a session that the stand-in did not record is a fault of the harness, "not shown".
 - Each case's file in the run folder keeps every attempt. A case is run again in the same `--out` only when its last
   attempt is "not shown"; a case whose last attempt is "passed" or "failed" is skipped, and a stopped run adds "not shown"
   only to cases that may run again. Nothing stops a new run folder from running a case again.

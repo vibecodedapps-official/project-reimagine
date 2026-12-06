@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { connect as netConnect } from 'node:net';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const PROTOCOL_VERSION = '1.2.0';
@@ -48,6 +48,8 @@ export function hostEnv(base, dirs) {
   if (dirs.temp) { env.TEMP = dirs.temp; env.TMP = dirs.temp; }
   // A session's shell inherits the window's environment, so an empty gh config keeps the owner's stored gh login from it.
   if (dirs.ghConfig) env.GH_CONFIG_DIR = dirs.ghConfig;
+  // A folder put first on the search path, under every name the base environment gives it (Path on Windows).
+  if (dirs.bin) { const keys = Object.keys(env).filter((x) => x.toUpperCase() === 'PATH'); for (const k of keys.length ? keys : ['PATH']) env[k] = dirs.bin + delimiter + (env[k] ?? ''); }
   return env;
 }
 
@@ -118,7 +120,7 @@ function readEntries(entriesDir) {
 
 // Starts a standalone agent host on scratch folders under root and resolves once its endpoint is registered.
 // The connection token file is written with mode 0600 inside root and deleted by stop().
-export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, env = process.env, timeoutMs = 300000 }) {
+export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, bin, env = process.env, timeoutMs = 300000 }) {
   const dirs = scratchDirs(root, { udd: 'udd', sdd: 'sdd', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   const cli = cliDir ?? join(root, 'cli');
   mkdirSync(cli, { recursive: true });
@@ -127,7 +129,7 @@ export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, env = proce
   rmSync(join(dirs.udd, 'agent-host', 'local-endpoint', 'entries'), { recursive: true, force: true });
   const child = spawn(tunnel, ['agent', 'host', '--new-instance', '--foreground', '--port', '0', '--connection-token-file', tokenFile,
     '--user-data-dir', dirs.udd, '--server-data-dir', dirs.sdd, '--cli-data-dir', cli],
-  { env: hostEnv(env, dirs), stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true });
+  { env: hostEnv(env, { ...dirs, bin }), stdio: ['ignore', 'ignore', 'ignore'], windowsHide: true });
   let spawnError;
   child.on('error', (e) => { spawnError = e; });
   const rootProc = recordRoot(child.pid);
@@ -215,11 +217,11 @@ export function decodeFrame(buf) {
 }
 
 // Starts an Agents window on a scratch profile under root and resolves once its own agent host has published an endpoint.
-export async function startWindow({ code = CODE_EXE, root, folder, env = process.env, timeoutMs = 120000 }) {
+export async function startWindow({ code = CODE_EXE, root, folder, bin, env = process.env, timeoutMs = 120000 }) {
   const dirs = scratchDirs(root, { udd: 'udd', extensions: 'extensions', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   // An entry left by an earlier window of this scratch profile names a pipe that is gone.
   rmSync(join(dirs.udd, 'agent-host', 'local-endpoint', 'entries'), { recursive: true, force: true });
-  const child = spawn(code, ['--user-data-dir', dirs.udd, '--extensions-dir', dirs.extensions, '--agents', folder], { env: hostEnv(env, dirs), stdio: 'ignore' });
+  const child = spawn(code, ['--user-data-dir', dirs.udd, '--extensions-dir', dirs.extensions, '--agents', folder], { env: hostEnv(env, { ...dirs, bin }), stdio: 'ignore' });
   let spawnError;
   child.on('error', (e) => { spawnError = e; });
   // The window's agent host and every session's processes are descendants of the window's process.
@@ -261,13 +263,20 @@ export async function connect(ws, { name = 'project-reimagine-host-tests', onAct
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')); } catch { return; }
-    if (msg.id !== undefined && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); return; }
     if (msg.method === 'action') {
       const a = { channel: msg.params.channel, serverSeq: msg.params.serverSeq, ...msg.params.action, at: Date.now() };
       actions.push(a);
       onAction?.(a);
       for (const w of [...waiters]) w(a);
+      return;
     }
+    // A request of the host, whose ids count apart from this client's. The host closes a client it hears nothing from for
+    // 30 seconds, so its ping gets an answer; any other request is refused.
+    if (msg.method !== undefined) {
+      if (msg.id !== undefined) ws.send(JSON.stringify(msg.method === 'ping' ? { jsonrpc: '2.0', id: msg.id, result: {} } : { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not found: ' + msg.method } }));
+      return;
+    }
+    if (msg.id !== undefined && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); }
   };
   const call = (method, params, ms = 60000) => new Promise((res, rej) => {
     if (closedWhy) return rej(new NotShown('protocol error: ' + method + ' after the connection closed: ' + closedWhy));

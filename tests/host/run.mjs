@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The host-test runner. Usage:
-//   HOST_TEST_GITHUB_TOKEN=... node tests/host/run.mjs --mode window|standalone --plugins <checkout>/plugins [--case 6b|8a|8 ...] [--out <run folder>]
-// A case is named by its item and letter (6a, 8b); a bare item number selects all its cases, a bare letter a case of item 6, and
+//   HOST_TEST_GITHUB_TOKEN=... node tests/host/run.mjs --mode window|standalone --plugins <checkout>/plugins [--case 6b|8a|8|12 ...] [--out <run folder>]
+// A case is named by its item and letter (6a, 8b, 12c); a bare item number selects all its cases, a bare letter a case of item 6, and
 // no --case all of item 6.
 // Optional: --model <id> (default gpt-6-luna), --cli-data-dir <folder> (standalone: where the server download is cached),
 // --code <Code.exe>, --tunnel <code-tunnel.exe>. It writes one JSON result per case into the run folder, prints one verdict
@@ -13,11 +13,12 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
-import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict } from './lib.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
+import { CASES as ITEM12, writeGhShims, writeToys } from './item12.mjs';
 
-export const CASES = Object.fromEntries([['6', ITEM6], ['8', ITEM8]].flatMap(([item, cases]) => Object.entries(cases).map(([k, v]) => [item + k, { ...v, item }])));
+export const CASES = Object.fromEntries([['6', ITEM6], ['8', ITEM8], ['12', ITEM12]].flatMap(([item, cases]) => Object.entries(cases).map(([k, v]) => [item + k, { ...v, item }])));
 
 // The case ids an argument of --case names.
 export function caseIds(arg, all = Object.keys(CASES)) {
@@ -62,6 +63,11 @@ function parseArgs(argv) {
   if (!a.plugins || !existsSync(join(a.plugins, 'rules'))) throw new Error('--plugins must name a folder that holds rules');
   if (!a.cases.length) a.cases = caseIds('6');
   for (const c of a.cases) if (!CASES[c]) throw new Error('no case ' + c + '; the cases are ' + Object.keys(CASES).join(', '));
+  if (a.cases.some((c) => CASES[c].item === '12')) {
+    if (!existsSync(join(a.plugins, 'reimagine'))) throw new Error('--plugins must name a folder that holds reimagine for a case of item 12');
+    // Their run puts a stand-in gh first on the window's PATH and installs four more plugins, which no other item's case expects.
+    if (a.cases.some((c) => CASES[c].item !== '12')) throw new Error('the cases of item 12 run alone, in a run that selects no case of another item');
+  }
   a.out ??= resolve(HERE, '..', '..', '.scratch', 'runs', a.mode + '-' + new Date().toISOString().replace(/[:.]/g, '-'));
   a.cliDir ??= resolve(HERE, '..', '..', '.scratch', 'cli-data');
   return a;
@@ -105,10 +111,21 @@ function findEvents(ssDir, before, cwd) {
 // A prompt that arrives after the turn was cancelled is denied, whatever the rules say.
 export const answerPrompt = (cancelled, prompt, rules) => (cancelled ? { answer: 'deny' } : answerTool(prompt, rules));
 // A question that arrives after the turn was cancelled gets no answers, whatever the rules say.
+// A rule with dismiss: true closes the question with no answer, as the window does when a person closes it, and the turn goes on.
 export const answerInput = (cancelled, prompt, request, rules) => {
   const rule = cancelled ? undefined : matchRule(prompt, rules);
+  if (rule?.dismiss) return { rule, answers: null, dismiss: true };
   return { rule, answers: rule ? inputAnswers(request, rule) : null };
 };
+// What the runner does with a question: the record it keeps, with the request whole, the action it sends, and whether the
+// question is an unexpected prompt, which stops the turn. A dismissal sends what the window sends when a person closes a question.
+export function questionOutcome(cancelled, request, rules) {
+  const prompt = { kind: 'input', toolName: null, command: null, text: JSON.stringify(request) };
+  const { rule, answers, dismiss } = answerInput(cancelled, prompt, request, rules);
+  const rec = { kind: 'input', requestId: request.id, purpose: request._meta?.purpose ?? null, text: prompt.text.slice(0, 2000), request, rule: answers || dismiss ? rule.id : null, answer: answers ?? (dismiss ? 'dismiss' : 'cancel') };
+  const action = answers ? { type: 'chat/inputCompleted', requestId: request.id, response: 'accept', answers, _meta: HUMAN_INPUT } : { type: 'chat/inputCompleted', requestId: request.id, response: 'cancel' };
+  return { rec, action, unexpected: !answers && !dismiss && !cancelled };
+}
 
 // The kind of the last permission request the event file holds for a call, waiting up to 10 s for the file to show it.
 async function permissionKind(locate, toolCallId) {
@@ -166,6 +183,9 @@ export function callFacts(events, toolCallId) {
 export function evaluate(caseDef, events, ctx, s) {
   if (caseDef.observe) {
     const observed = caseDef.observe(events, ctx, s);
+    // A case may name a fault of the harness it can see only in what was observed; its checks then say nothing.
+    const fault = caseDef.harness?.(observed, ctx, s);
+    if (fault) return { observed, error: fault, recorded: caseDef.record?.(observed, ctx, s) ?? null };
     return { observed, checks: caseDef.checks(observed, ctx, s), recorded: caseDef.record?.(observed, ctx, s) ?? null, gateOk: caseDef.gate ? caseDef.gate(observed, ctx) : true };
   }
   const target = caseDef.target(events);
@@ -183,7 +203,8 @@ class Runner {
     this.harness = harnessRevision();
   }
 
-  // Installs the plugin into the scratch Copilot home before the host starts, and the echo MCP server when case (d) runs.
+  // Installs the plugin into the scratch Copilot home before the host starts, the echo MCP server when case (d) runs, and for
+  // item 12 the entry plugin, the three toy stages and the stand-in gh.
   doInstall() {
     const dirs = { copilotHome: join(this.hostRoot, 'copilot-home'), copilotCache: join(this.hostRoot, 'copilot-cache'), temp: join(this.hostRoot, 'temp'), ghConfig: join(this.hostRoot, 'gh-config') };
     for (const d of Object.values(dirs)) mkdirSync(d, { recursive: true });
@@ -210,6 +231,25 @@ class Runner {
       const m = sh('copilot mcp add echo -- node "' + join(HERE, 'echo-mcp.mjs') + '"');
       this.installInfo.mcp = { method: 'copilot mcp add echo -- node tests/host/echo-mcp.mjs', exitCode: m.status, output: (String(m.stdout ?? '') + String(m.stderr ?? '')).trim().slice(0, 500) };
     }
+    if (this.a.cases.some((c) => CASES[c].item === '12')) {
+      const toys = writeToys(join(this.hostRoot, 'toys'));
+      this.installed = {};
+      this.installInfo.item12 = [];
+      for (const [name, folder] of [['reimagine', join(this.a.plugins, 'reimagine')], ...Object.entries(toys)]) {
+        const i = sh('copilot plugin install "' + folder + '"');
+        let now = {};
+        try { now = JSON.parse(readFileSync(join(dirs.copilotHome, 'config.json'), 'utf8').replace(/^\/\/.*$/gm, '')); } catch { /* none */ }
+        const e = now.installedPlugins?.find((p) => p.name === name);
+        const output = (String(i.stdout ?? '') + String(i.stderr ?? '')).trim();
+        this.installInfo.item12.push({ name, toy: name !== 'reimagine', exitCode: i.status, output: output.slice(0, 500), installedPath: e?.cache_path ?? null });
+        if (i.error) throw new NotShown('the install of ' + name + ' did not run: ' + i.error.message);
+        // The entry plugin is the plugin under test; a toy that does not install is a fault of the harness.
+        if (i.status !== 0 || !e?.cache_path) throw new (name === 'reimagine' ? PluginFault : NotShown)('the install of ' + name + ' failed: ' + output.slice(0, 300));
+        this.installed[name] = e.cache_path;
+      }
+      this.bin = join(this.hostRoot, 'bin');
+      writeGhShims(this.bin, join(HERE, 'gh-stub.mjs'));
+    }
     this.dirs = dirs;
     this.env = env;
     this.pluginDir = entry.cache_path ?? join(this.a.plugins, 'rules');
@@ -222,8 +262,8 @@ class Runner {
     const folder = join(this.root, 'window-folder');
     mkdirSync(folder, { recursive: true });
     this.host = this.a.mode === 'window'
-      ? await startWindow({ code: this.a.code, root: this.hostRoot, folder })
-      : await startHost({ tunnel: this.a.tunnel, root: this.hostRoot, cliDir: this.a.cliDir });
+      ? await startWindow({ code: this.a.code, root: this.hostRoot, folder, bin: this.bin })
+      : await startHost({ tunnel: this.a.tunnel, root: this.hostRoot, cliDir: this.a.cliDir, bin: this.bin });
     this.c = await connect(this.host.socket());
     const init = this.c.init;
     this.surface = { mode: this.a.mode, vscode: init.serverInfo?.version ?? null, ahp: init.protocolVersion, runtime: null, server: init.serverInfo ?? null };
@@ -300,15 +340,10 @@ class Runner {
             if (d.stop) { out.error = cancel(d.stop); }
           }
         } else if (a.type === 'chat/inputRequested') {
-          const prompt = { kind: 'input', toolName: null, command: null, text: JSON.stringify(a.request) };
-          const { rule, answers } = answerInput(cancelled, prompt, a.request, rules);
-          const rec = { kind: 'input', requestId: a.request.id, purpose: a.request._meta?.purpose ?? null, text: prompt.text.slice(0, 2000), rule: answers ? rule.id : null, answer: answers ?? 'cancel' };
-          out.prompts.push(rec);
-          if (answers) c.dispatch(chat, { type: 'chat/inputCompleted', requestId: a.request.id, response: 'accept', answers, _meta: HUMAN_INPUT });
-          else {
-            c.dispatch(chat, { type: 'chat/inputCompleted', requestId: a.request.id, response: 'cancel' });
-            if (!cancelled) { out.unexpectedPrompt = rec; cancel('unexpected prompt'); }
-          }
+          const q = questionOutcome(cancelled, a.request, rules);
+          out.prompts.push(q.rec);
+          c.dispatch(chat, q.action);
+          if (q.unexpected) { out.unexpectedPrompt = q.rec; cancel('unexpected prompt'); }
         } else if (['chat/turnComplete', 'chat/turnCancelled', 'chat/error'].includes(a.type)) {
           out.end = a.type + (a.part ? ': ' + JSON.stringify(a.part).slice(0, 300) : '');
           ended = true;
@@ -340,7 +375,7 @@ class Runner {
     try {
       mkdirSync(dir, { recursive: true });
       ctx = { ...makeRepo(dir), copilotHome: this.dirs.copilotHome, temp: this.dirs.temp, listFile: join(this.dirs.copilotHome, 'rules-outbound.txt'), git,
-        realHome: REAL_HOME, pluginDir: this.pluginDir, pluginVersion: this.pluginVersion, rules: scriptRunner(this.pluginDir, this.env, this.dirs.temp) };
+        realHome: REAL_HOME, pluginDir: this.pluginDir, pluginVersion: this.pluginVersion, rules: scriptRunner(this.pluginDir, this.env, this.dirs.temp), installed: this.installed ?? {}, env: this.env };
       try { ctx.coreText = readFileSync(join(this.pluginDir, 'rules', 'core.md'), 'utf8').replace(/\r\n/g, '\n'); } catch { ctx.coreText = null; }
       ctx.setup = caseDef.setup(ctx, variant) ?? {};
     } catch (e) {
@@ -373,7 +408,7 @@ class Runner {
   }
 
   async runCase(id) {
-    const caseDef = CASES[id];
+    let caseDef = CASES[id];
     const file = join(this.root, id + '.json');
     const prev = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { case: id, attempts: [] };
     const stopReason = this.halted ?? this.gateReason(id);
@@ -392,7 +427,10 @@ class Runner {
     // The real Copilot home is read before the case's setup and again after its last session.
     const home0 = snapshotHome(REAL_HOME);
     let runPhase, controlPhase;
+    const limits = withinRun(caseDef.limits, caseDef.runMaxTokens, sumUsage(this.totalUsage));
+    if (limits) caseDef = { ...caseDef, limits };
     if (caseDef.notImplemented) runPhase = { error: 'not implemented', checks: [] };
+    else if (!limits) runPhase = { error: 'the run reached its ceiling of ' + caseDef.runMaxTokens + ' tokens before this case', checks: [] };
     else {
       runPhase = await this.phase(caseDef, 'run', attemptDir, spent);
       if (!runPhase.error && !runPhase.unexpectedPrompt && !runPhase.overBudget && runPhase.checks.length && runPhase.checks.every((c) => c.ok)) {
