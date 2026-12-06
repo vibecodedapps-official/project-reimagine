@@ -2,7 +2,7 @@
 
 The port of reimagine-engine's `reimagine` plugin 0.1.0 to the Copilot harness. One typed command over the loop, the gate and the audit. `/reimagine` reads what the three recorded on this machine for a change, recommends the next stage, asks, and starts that one stage.
 
-Status: the port's 0.1.0 has not run on the host. No session has typed `/reimagine` there, and no run shows the host's skill tool loading a stage from this skill. On 2026-12-06 the script read copies of records that the port's `loop`, `gate` and `audit` wrote in the Agents window on 2026-12-03 (`docs/acceptance.md` in the port's repository, item 12).
+Status: the port's 0.1.0 ran on the host once, on 2026-12-06, in the sessions of acceptance item 12 that the runner of `tests/host/` drove, over toy stages and a stand-in for `gh`, and no case of the item passed. The sessions showed the host's skill tool loading `loop:run`, `gate` and `audit:run` by name alone, and each toy stage reading the printed line as its request. They also showed three faults, changed in the skill's text since and not run again: no pull request was looked up for the current branch, one option's approval was reworded, and one option's cost was cut to its ceiling. No session has run it over the real stages, and no person has typed `/reimagine` in the window. On the same day the script read copies of records that the port's `loop`, `gate` and `audit` wrote in the Agents window on 2026-12-03 (`docs/acceptance.md` in the port's repository, item 12).
 
 ## Requirements
 
@@ -21,7 +21,7 @@ In Copilot CLI or a Copilot session:
 /plugin install reimagine@project-reimagine
 ```
 
-These are the documented forms, and no install of `reimagine` was run.
+These are the documented forms, and neither was run for `reimagine`; the runner installed it from its folder with `copilot plugin install <folder>` on 2026-12-06.
 
 ## Use
 
@@ -65,7 +65,7 @@ Each option gives the stage's cap: the loop's run budget, the gate's budget and 
 ## What differs from the source
 
 - The skill has no `allowed-tools` key, and nothing is pre-approved. Under a permission level that asks, each of its reads, `git rev-parse`, a `gh` read and the script, is its own prompt.
-- The start of a stage. The host's skill tool takes a skill's name and no words, from a read of the installed runtime and no run. So the skill prints the stage's command with its request as one line, then loads the stage by the name the session's list of skills gives it, which may leave out the plugin's name, and the stage reads that line as its request. Where a session has no such tool, or the tool does not load the stage, the printed line is yours to type.
+- The start of a stage. The host's skill tool takes a skill's name and no words, from a read of the installed runtime and from the calls of the run of 2026-12-06. So the skill prints the stage's command with its request as one line, then loads the stage by the name the session's list of skills gives it, which may leave out the plugin's name, and the stage reads that line as its request. Where a session has no such tool, or the tool does not load the stage, the printed line is yours to type.
 - The script finds the audit's registry at `runs.json` in `project-reimagine/audit` under the folder `COPILOT_HOME` names, else under `.copilot` in your home folder.
 - The gate's skill is named `gate`, the name the Agents window lists, where the source has `gate:gate`.
 - The gate's cost line gives dollars only for a run whose record holds them. The port's gate reviews with its stand-in and records none, so a run of the port's gate shows its minutes and passes alone.
@@ -73,6 +73,7 @@ Each option gives the stage's cap: the loop's run budget, the gate's budget and 
 - A manifest typed after `/reimagine` goes to the gate as `the manifest "<path>"`, the form the gate reads; the source hands the gate the bare path, which the gate does not read as a target.
 - The install line it gives for a missing stage names the marketplace `project-reimagine`.
 - The words that name the change, such as `PR 73` or "this branch", are not handed to the stage beside its request, which already names the change.
+- The current branch goes through the pull request read under its name, and each option's approval and cost are given whole and unchanged. The run of 2026-12-06 showed a session that skipped the read for "this branch" and one that cut a cost to its ceiling.
 - A question that is closed without an answer is treated as one no one can answer: the skill prints the state, the recommendation and each option's line, and starts nothing. The source names only a session where no one can answer or that has no question tool.
 
 The plugin keeps the source's name, `reimagine`, so the source's `reimagine` is uninstalled before this one is installed in the same profile. `docs/decisions.md`, decision 20, gives the reason for each.
