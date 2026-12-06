@@ -22,7 +22,7 @@ Read the request as the first of these that fits. Keep its other words unchanged
 - Words that describe new work.
 - Nothing: the current branch.
 
-Tickets and words that describe work are the request's work words; a pull request, a branch name and a manifest path are not.
+Tickets and words that describe work are the request's work words; a pull request, a branch name and a manifest path are not. The words that name the change, such as `PR 73`, a branch name or "this branch", are not among the other words kept for the stage, since the option's `request` names the change for it.
 
 ## 2. The change
 
@@ -60,7 +60,7 @@ Each option that starts a stage gives its `line`, then `approves` and `cost` in 
 
 An own answer that names a stage starts that stage with the words given. Any other own answer is a new request, read from section 1.
 
-Where no one can answer, or the session has no question tool, print the lines, the recommendation with its reason, and the `line` of every option, and start nothing.
+Where no one can answer, where the question is closed without an answer, or where the session has no question tool, print the lines, the recommendation with its reason, and the `line` of every option, and start nothing.
 
 ## 5. The start
 

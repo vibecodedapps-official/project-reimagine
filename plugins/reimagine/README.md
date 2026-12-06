@@ -72,6 +72,8 @@ Each option gives the stage's cap: the loop's run budget, the gate's budget and 
 - No command holds `&&`, a pipe or a redirect, a ticket goes to the script in double quotes, since a shell reads a bare `#12` as a comment, and a `gh` read for a manifest's bundle in another repository runs after a change of folder in a form that runs nothing when the change fails.
 - A manifest typed after `/reimagine` goes to the gate as `the manifest "<path>"`, the form the gate reads; the source hands the gate the bare path, which the gate does not read as a target.
 - The install line it gives for a missing stage names the marketplace `project-reimagine`.
+- The words that name the change, such as `PR 73` or "this branch", are not handed to the stage beside its request, which already names the change.
+- A question that is closed without an answer is treated as one no one can answer: the skill prints the state, the recommendation and each option's line, and starts nothing. The source names only a session where no one can answer or that has no question tool.
 
 The plugin keeps the source's name, `reimagine`, so the source's `reimagine` is uninstalled before this one is installed in the same profile. `docs/decisions.md`, decision 20, gives the reason for each.
 
