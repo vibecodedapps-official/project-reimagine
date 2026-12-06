@@ -263,13 +263,20 @@ export async function connect(ws, { name = 'project-reimagine-host-tests', onAct
   ws.onmessage = (ev) => {
     let msg;
     try { msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString('utf8')); } catch { return; }
-    if (msg.id !== undefined && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); return; }
     if (msg.method === 'action') {
       const a = { channel: msg.params.channel, serverSeq: msg.params.serverSeq, ...msg.params.action, at: Date.now() };
       actions.push(a);
       onAction?.(a);
       for (const w of [...waiters]) w(a);
+      return;
     }
+    // A request of the host, whose ids count apart from this client's. The host closes a client it hears nothing from for
+    // 30 seconds, so its ping gets an answer; any other request is refused.
+    if (msg.method !== undefined) {
+      if (msg.id !== undefined) ws.send(JSON.stringify(msg.method === 'ping' ? { jsonrpc: '2.0', id: msg.id, result: {} } : { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not found: ' + msg.method } }));
+      return;
+    }
+    if (msg.id !== undefined && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); }
   };
   const call = (method, params, ms = 60000) => new Promise((res, rej) => {
     if (closedWhy) return rej(new NotShown('protocol error: ' + method + ' after the connection closed: ' + closedWhy));

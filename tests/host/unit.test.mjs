@@ -120,6 +120,14 @@ describe('WebSocket framing', () => {
     assert.equal(a.channel, 'ahp-chat:/1');
     const call = c.call('subscribe', { channel: 'ahp-root://' }, 5000);
     await new Promise((r) => setTimeout(r, 100));
+    // A ping of the host is answered, also when its id is the id of a call still waiting, which it does not settle.
+    const sent = JSON.parse(srv.got.frames.at(-1).payload.toString());
+    assert.equal(sent.method, 'subscribe');
+    s.write(serverFrame(1, Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: sent.id, method: 'ping' }))));
+    s.write(serverFrame(1, Buffer.from(JSON.stringify({ jsonrpc: '2.0', id: 77, method: 'other' }))));
+    const settled = await Promise.race([call.then(() => 'settled', () => 'settled'), new Promise((r) => setTimeout(() => r('waiting'), 200))]);
+    assert.equal(settled, 'waiting');
+    assert.deepEqual(srv.got.frames.slice(-2).map((f) => JSON.parse(f.payload.toString())), [{ jsonrpc: '2.0', id: sent.id, result: {} }, { jsonrpc: '2.0', id: 77, error: { code: -32601, message: 'method not found: other' } }]);
     s.destroy();
     await assert.rejects(call, (e) => e instanceof NotShown && /^protocol error: subscribe: the connection closed/.test(e.reason));
   });
