@@ -40,17 +40,23 @@ const norm = (path) => {
   const p = local(path).replace(/\/+$/, '');
   return process.platform === 'win32' ? p.toLowerCase() : p;
 };
-const json = (path) => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
+const json = (path) => { try { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
+// A record is another tool's file and may hold any JSON: a list counts as the objects in it, an object only when it
+// is no list, and a list of ids as its strings.
+const list = (value) => (Array.isArray(value) ? value.filter((v) => v && typeof v === 'object') : []);
+const object = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null);
+const strings = (value) => (Array.isArray(value) ? value.filter((v) => typeof v === 'string') : []);
+const text = (value) => (typeof value === 'string' && value ? value : null);
 const dirs = (path) => { try { return readdirSync(path, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return []; } };
 const slug = (branch) => branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60).replace(/-+$/, '');
-const last = (list) => (Array.isArray(list) && list.length ? list[list.length - 1] : null);
+const last = (value) => list(value).at(-1) ?? null;
 const minutes = (run) => (run && run.started && run.ended ? Math.round((Date.parse(run.ended) - Date.parse(run.started)) / 60000) : null);
-const finished = (runs) => last((runs ?? []).filter((r) => r.ended && r.state !== 'running'));
-const short = (sha) => (sha ? sha.slice(0, 7) : 'none');
+const finished = (runs) => last(list(runs).filter((r) => r.ended && r.state !== 'running'));
+const short = (sha) => text(sha)?.slice(0, 7) ?? 'none';
 const count = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
 const records = (stage, file) => roots.flatMap((r) => dirs(join(r, '.reimagine', stage))
-  .map((d) => ({ dir: join(r, '.reimagine', stage, d), data: json(join(r, '.reimagine', stage, d, file)) })))
+  .map((d) => ({ dir: join(r, '.reimagine', stage, d), data: object(json(join(r, '.reimagine', stage, d, file))) })))
   .filter((rec) => rec.data);
 
 if (verb === 'find') {
@@ -67,8 +73,8 @@ if (verb === 'find') {
   };
   const holds = (ids, t) => ids.some(test(t));
   const matches = records('loop', 'steps.json')
-    .filter((rec) => rest.some((t) => holds(rec.data.tickets ?? [], t)))
-    .map((rec) => ({ branch: rec.data.branch, record: rec.dir, state: last(rec.data.runs)?.state ?? null, tickets: rec.data.tickets ?? [] }));
+    .filter((rec) => rest.some((t) => holds(strings(rec.data.tickets), t)))
+    .map((rec) => ({ branch: text(rec.data.branch), record: rec.dir, state: text(last(rec.data.runs)?.state), tickets: strings(rec.data.tickets) }));
   console.log(JSON.stringify({ matches }, null, 2));
   process.exit(0);
 }
@@ -86,13 +92,22 @@ const current = git('rev-parse', '--abbrev-ref', 'HEAD');
 const branch = opt.new ? null : opt.branch ?? (current === 'HEAD' ? null : current);
 const remote = (branch && git('config', '--get', 'branch.' + branch + '.remote')) || 'origin';
 const rev = (ref) => (ref ? git('rev-parse', '--verify', '-q', ref + '^{commit}') : null);
-const config = json(join(top, '.reimagine.json')) ?? {};
+const config = object(json(join(top, '.reimagine.json'))) ?? {};
 // The base as the loop and the gate find it: the request, the configuration, the remote's default branch; then main,
 // where a branch of that name exists.
 const remoteHead = git('symbolic-ref', '--short', 'refs/remotes/' + remote + '/HEAD');
 const base = opt.base ?? (typeof config.base === 'string' && config.base ? config.base : null)
   ?? (remoteHead ? remoteHead.slice(remote.length + 1) : null)
   ?? (rev('refs/remotes/' + remote + '/main') || rev('refs/heads/main') ? 'main' : null);
+// The base a stage finds with no word of the request: the configuration's, else the remote's default branch. One the
+// request gave that differs goes on to the stage in its form, base <branch>; a base given as <remote>/<branch> goes on
+// as the branch.
+const ownBase = (typeof config.base === 'string' && config.base ? config.base : null) ?? (remoteHead ? remoteHead.slice(remote.length + 1) : null);
+const remotes = [...new Set([remote, ...(git('config', '--get-regexp', '^remote\\..*\\.url$') ?? '').split('\n').filter(Boolean).map((line) => line.split(' ')[0].slice(7, -4))])];
+const named = opt.base && !rev('refs/heads/' + opt.base) ? remotes.find((r) => opt.base.startsWith(r + '/')) : null;
+const bareBase = named ? opt.base.slice(named.length + 1) : opt.base;
+const baseOnly = bareBase && bareBase !== ownBase ? 'base ' + bareBase : null;
+const withBase = (request) => (baseOnly ? request + ', ' + baseOnly : request);
 const localTip = branch ? rev('refs/heads/' + branch) : null;
 const tracking = branch ? rev('refs/remotes/' + remote + '/' + branch) : null;
 const head = opt.head ?? tracking ?? localTip;
@@ -112,17 +127,17 @@ const changed = (from, to) => {
 const commits = baseRef && tip ? Number(git('rev-list', '--count', baseRef + '..' + tip)) : null;
 const size = changed(baseRef, tip);
 
-const state = (runs) => last(runs)?.state ?? null;
+const state = (runs) => text(last(runs)?.state);
 const own = (stage, file) => (branch ? records(stage, file).find((rec) => rec.data.branch === branch && basename(rec.dir) === slug(branch)) : null);
 
 const loopRec = own('loop', 'steps.json');
 const loop = loopRec ? {
-  record: loopRec.dir, state: state(loopRec.data.runs), tickets: loopRec.data.tickets ?? [],
+  record: loopRec.dir, state: state(loopRec.data.runs), tickets: strings(loopRec.data.tickets),
   manifest: existsSync(join(loopRec.dir, 'audit-manifest.json')) ? join(loopRec.dir, 'audit-manifest.json') : null,
 } : null;
 
 const gateRec = own('gate', 'passes.json');
-const gateHead = (data) => { const p = last(data.passes); return p ? (p.head ?? p.reviewed ?? null) : null; };
+const gateHead = (data) => { const p = last(data.passes); return p ? (text(p.head) ?? text(p.reviewed)) : null; };
 const newestManifest = (dir) => {
   const n = (name) => Number(/-run(\d+)\.json$/.exec(name)?.[1] ?? 1);
   let names = [];
@@ -139,16 +154,16 @@ for (const r of roots) for (const s of ['scratch', 'tmp', '.scratch', '.reimagin
 // The audit's registry on this host: runs.json in project-reimagine/audit under the folder COPILOT_HOME names, else
 // under .copilot in the home folder.
 const registry = join(process.env.COPILOT_HOME || join(homedir(), '.copilot'), 'project-reimagine', 'audit', 'runs.json');
-for (const entry of json(registry) ?? []) {
-  if (!entry || !entry.path || !roots.some((r) => norm(r) === norm(entry.primary_repo ?? ''))) continue;
+for (const entry of list(json(registry))) {
+  if (!entry.path || !roots.some((r) => norm(r) === norm(entry.primary_repo ?? ''))) continue;
   // A run id names one run, so an entry stands for the scanned folder of its name, however its path is spelled.
   const dir = [...auditDirs.keys()].find((k) => norm(k) === norm(entry.path) || basename(k) === basename(local(entry.path))) ?? local(entry.path);
-  auditDirs.set(dir, entry.state ?? null);
+  auditDirs.set(dir, text(entry.state));
   listedDirs.add(dir);
 }
 const allAudits = [];
 for (const [dir, listed] of auditDirs) {
-  const stages = json(join(dir, 'stages.json'))?.stages;
+  const stages = object(json(join(dir, 'stages.json'))?.stages);
   if (!stages) continue;
   const report = existsSync(join(dir, 'report.md')) ? join(dir, 'report.md') : null;
   // The audit's own rule: reported when the report is written and every stage 1 to 7 is complete or not applicable,
@@ -156,19 +171,19 @@ for (const [dir, listed] of auditDirs) {
   const early = ['1', '2', '3', '4', '5', '6', '7'].map((k) => stages[k]?.status);
   const derived = report ? (early.every((v) => v === 'complete' || v === 'not_applicable') ? 'reported' : 'partial')
     : Object.values(stages).some((v) => v?.status === 'running') ? 'running' : 'unfinished';
-  const times = Object.values(stages).flatMap((v) => v?.agents ?? []).flatMap((a) => [Date.parse(a.started), Date.parse(a.ended)]).filter(Number.isFinite);
+  const times = Object.values(stages).flatMap((v) => list(v?.agents)).flatMap((a) => [Date.parse(a.started), Date.parse(a.ended)]).filter(Number.isFinite);
   let verdict = null;
   if (report) try { verdict = /^verdict: ([^|\r\n]+)/m.exec(readFileSync(report, 'utf8'))?.[1].trim() ?? null; } catch { /* unreadable report */ }
   allAudits.push({
     run: basename(dir), path: dir, state: listed ?? derived, listed: listedDirs.has(dir), report, verdict,
     minutes: times.length ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : null,
-    prs: dirs(join(dir, 'forge')).map((b) => json(join(dir, 'forge', b, 'pr.json'))).filter(Boolean),
+    prs: dirs(join(dir, 'forge')).map((b) => object(json(join(dir, 'forge', b, 'pr.json')))).filter(Boolean),
   });
 }
 allAudits.sort((a, b) => (a.run < b.run ? 1 : -1));
 const audits = opt.pr === undefined ? [] : allAudits.flatMap((a) => {
   const mine = a.prs.find((p) => String(p.number) === opt.pr);
-  return mine ? [{ run: a.run, path: a.path, state: a.state, listed: a.listed, head: mine.headRefOid ?? null, report: a.report, verdict: a.verdict }] : [];
+  return mine ? [{ run: a.run, path: a.path, state: a.state, listed: a.listed, head: text(mine.headRefOid), report: a.report, verdict: a.verdict }] : [];
 });
 // The run for the current head, a finished one first; else the newest run of the pull request, shown and never counted.
 const atHead = audits.filter((a) => a.head === head);
@@ -190,10 +205,12 @@ else row = 8;
 
 // What starting each stage approves with no further question, in the stage's own terms.
 const APPROVES = {
-  loop: 'a branch, commits, a push of that branch, one pull request per repository, comments on that pull request and on the source tickets',
+  loop: 'a branch, commits, a push of that branch, one pull request per repository, edits of that pull request\'s body, one comment a run on it, comments on the source tickets, and for each open item a ticket opened or commented on, with a record attached',
   gate: 'fix commits on the branch and pushes of it',
-  audit: 'nothing outside its run directory',
-  plan: 'nothing outside the loop\'s record: a plan-only run stops after the plan review with the checkout unchanged',
+  // A manifest gives the gate every bundle's branch.
+  manifest: 'fix commits on the branch of each bundle of the manifest and pushes of them',
+  audit: 'nothing outside its run directory and its registry of runs; it asks before each fetch',
+  plan: 'no branch, no commit, no comment and nothing published: a plan-only run stops after the plan review; it fetches the base, writes the loop\'s record and its exclude lines, and may add a worktree beside the checkout',
 };
 const lastRun = (stage, file, mine) => {
   // This branch's record first, then the other records, the latest finished run first.
@@ -217,34 +234,41 @@ const cost = (stage) => {
     const cap = 'ceiling: ' + (config.gate?.budget ?? 120) + ' minutes and ' + (config.gate?.['max-passes'] ?? 4) + ' passes';
     const found = lastRun('gate', 'passes.json', gateRec);
     if (!found) return cap + '; no finished gate run on this machine to compare';
-    const passes = (found.rec.data.passes ?? []).filter((p) => p.run === found.run.n);
+    const passes = list(found.rec.data.passes).filter((p) => p.run === found.run.n);
     // A review by the gate's stand-in records no cost; the dollars are given where the run's reviews hold them.
-    const usd = passes.flatMap((p) => p.reviews ?? []).map((r) => r.total_cost_usd).filter((v) => typeof v === 'number');
+    const usd = passes.flatMap((p) => list(p.reviews)).map((r) => r.total_cost_usd).filter((v) => typeof v === 'number');
     const lines = changed(rev(found.rec.data.merge_base), rev(gateHead(found.rec.data)));
     return cap + '; the last finished gate run here, on ' + found.rec.data.branch + (lines ? ', ' + count(lines, 'changed line') : '') + ', took '
       + count(minutes(found.run), 'minute') + ' and ' + count(passes.length, 'pass').replace(/passs$/, 'passes')
       + (usd.length ? ', ' + usd.reduce((sum, v) => sum + v, 0).toFixed(2) + ' dollars of reviews' : '');
   }
   const tickets = loop ? loop.tickets.length : 1;
-  const bundles = auditManifest ? (json(auditManifest)?.bundles?.length ?? 1) : 1;
+  const bundles = auditManifest ? list(json(auditManifest)?.bundles).length : 1;
   const tier = size === null ? 'set by the changed lines' : size < 500 && tickets <= 1 && bundles <= 1 ? 'low' : size < 5000 && tickets <= 5 && bundles <= 3 ? 'medium' : 'high';
   const done = allAudits.find((a) => a.minutes !== null && ['reported', 'partial'].includes(a.state));
   return 'ceiling: the audit tier, ' + tier + (size === null ? '' : ' at ' + count(size, 'changed line'))
     + (done ? '; the last finished audit run here, ' + done.run + ', took ' + count(done.minutes, 'minute') + ' from its first agent to its last' : '; no finished audit run on this machine to compare');
 };
 const quoted = (path) => '"' + path + '"';
-const gateRequest = loop?.manifest ? 'the manifest ' + quoted(loop.manifest) : pr ? 'PR ' + pr.number : branch && branch === current ? 'this branch' : null;
-// The audit matches a run to a change by its pull request, so with a pull request a manifest is taken only when one
-// of its bundles names that pull request.
-const namesPr = (path) => !pr || (json(path)?.bundles ?? []).some((b) => String(b?.pr ?? '').endsWith('#' + pr.number));
-const auditManifest = [loop?.manifest, gate?.manifest].find((m) => m && namesPr(m)) ?? null;
-const auditRequest = auditManifest ? quoted(auditManifest) : pr ? 'PR ' + pr.number : branch && base ? 'branch ' + branch + ' against ' + base : null;
+// A manifest counts for a change when one of its bundles names it: the pull request, or with none known the branch.
+// The audit matches a run to a change by its pull request, and the gate commits to and pushes every bundle's branch.
+const names = (path) => list(json(path)?.bundles).some((b) => (pr ? String(b.pr ?? '').endsWith('#' + pr.number) : b.branch === branch));
+const gateRequest = loop?.manifest && names(loop.manifest) ? 'the manifest ' + quoted(loop.manifest) : pr ? 'PR ' + pr.number : branch && branch === current ? withBase('this branch') : null;
+const auditManifest = [loop?.manifest, gate?.manifest].find((m) => m && names(m)) ?? null;
+// The audit reads a name that resolves locally as it is given, so a local branch of the base's name that is behind the
+// remote would stand for the base the row was judged on: the request names the remote's ref where the row used it. The
+// branch keeps its own name, the one the audit's act step later finds checked out.
+const baseName = base && rev('refs/remotes/' + remote + '/' + base) ? remote + '/' + base : base;
+const auditRequest = auditManifest ? quoted(auditManifest) : pr ? 'PR ' + pr.number : branch && base ? 'branch ' + branch + ' against ' + baseName : null;
 // /audit:resume finds a run in the registry alone.
 const resumable = audit && audit.listed && audit.head === head && ['partial', 'blocked', 'running'].includes(audit.state);
+// The loop continues a branch by its record, also one that exists nowhere yet, as after a plan-only run. With no
+// record it takes a branch only where the remote holds it, which a pull request shows too.
+const continues = Boolean(branch && (loop || tracking || pr));
 const make = {
   // words: the loop needs tickets or words for the work, since no record of the branch holds any.
-  loop: () => ({ stage: 'loop', skill: 'loop:run', request: branch && tip && row > 2 ? 'continue ' + branch : null, words: !loop || row <= 2 }),
-  plan: () => ({ stage: 'loop', skill: 'loop:run', request: null, words: true, add: 'plan only' }),
+  loop: () => ({ stage: 'loop', skill: 'loop:run', request: continues && row > 2 ? withBase('continue ' + branch) : row === 2 ? null : baseOnly, words: !loop || row <= 2 }),
+  plan: () => ({ stage: 'loop', skill: 'loop:run', request: baseOnly, words: true, add: 'plan only' }),
   gate: () => ({ stage: 'gate', skill: 'gate', request: gateRequest }),
   audit: () => (resumable ? { stage: 'audit', skill: 'audit:resume', request: audit.run } : { stage: 'audit', skill: 'audit:run', request: auditRequest }),
   stop: () => ({ stage: null }),
@@ -266,7 +290,7 @@ const option = (name) => {
   if (!o.stage) return o;
   const typed = { 'loop:run': '/loop:run', gate: '/gate', 'audit:run': '/audit:run', 'audit:resume': '/audit:resume' }[o.skill];
   const words = [o.request, o.words ? '[your tickets or words]' : null, o.add].filter(Boolean).join(', ');
-  return { ...o, line: words ? typed + ' ' + words : null, approves: APPROVES[name === 'plan' ? 'plan' : o.stage], cost: cost(o.stage) };
+  return { ...o, line: words ? typed + ' ' + words : null, approves: APPROVES[name === 'plan' ? 'plan' : o.stage === 'gate' && String(o.request).startsWith('the manifest ') ? 'manifest' : o.stage], cost: cost(o.stage) };
 };
 const [recommended, next] = PLAN[row];
 const REASON = {
@@ -290,10 +314,11 @@ if (headSource === 'remote-tracking ref') notes.push('the head is the remote-tra
 if (row === 5 && small) notes.push('under 500 changed lines the loop suggests no gate');
 if (row === 5 && gate) notes.push('the gate record holds a state this version does not know: ' + gate.state);
 if (!pr && branch && row >= 5) notes.push('no pull request was given; an audit record is matched by pull request alone');
+if ((recommended === 'loop' || next.includes('loop')) && branch && tip && row > 2 && !continues) notes.push('the branch has no loop record and is not on the remote, so the loop cannot continue it');
 if ((recommended === 'gate' || next.includes('gate')) && !gateRequest) notes.push('the gate needs a pull request, or ' + (branch ?? 'the branch') + ' checked out here');
 
 console.log(JSON.stringify({
-  root: top, branch, base, current, on_base: !opt.new && !pr && (!branch || branch === base),
+  root: top, branch, base, current, on_base: !opt.new && !pr && (!branch || branch === base || branch === ownBase),
   head, head_source: headSource, local_tip: localTip, commits, changed_lines: size, pull_request: pr,
   loop, gate, audit, row, reason: REASON[row], recommended: recommended ? option(recommended) : null, next: next.map(option),
   lines: [

@@ -81,9 +81,9 @@ test('R427 row 1: a branch with no commit and no record recommends the loop, the
   assert.equal(o.row, 1);
   assert.deepEqual(stages(o), ['loop', 'loop', null]);
   assert.equal(o.recommended.skill, 'loop:run');
-  assert.equal(o.recommended.request, null);
+  assert.equal(o.recommended.request, 'base main');
   assert.equal(o.next[0].add, 'plan only');
-  assert.equal(o.next[0].approves, "nothing outside the loop's record: a plan-only run stops after the plan review with the checkout unchanged");
+  assert.equal(o.next[0].approves, "no branch, no commit, no comment and nothing published: a plan-only run stops after the plan review; it fetches the base, writes the loop's record and its exclude lines, and may add a worktree beside the checkout");
 });
 
 test('R427 row 2: a merged pull request recommends nothing and offers the audit and a new loop run', () => {
@@ -100,8 +100,8 @@ test('R427 row 3: a record still running recommends nothing and offers that stag
   const o = row(dir, ...open(tip));
   assert.equal(o.row, 3);
   assert.deepEqual(stages(o), [null, 'loop']);
-  assert.equal(o.next[0].request, 'continue feat/x');
-  assert.equal(o.next[0].line, '/loop:run continue feat/x');
+  assert.equal(o.next[0].request, 'continue feat/x, base main');
+  assert.equal(o.next[0].line, '/loop:run continue feat/x, base main');
 });
 
 test('R427 row 4: a loop that ended blocked recommends the loop on the same branch', () => {
@@ -110,7 +110,7 @@ test('R427 row 4: a loop that ended blocked recommends the loop on the same bran
   const o = row(dir, ...open(tip));
   assert.equal(o.row, 4);
   assert.deepEqual(stages(o), ['loop', 'gate', null]);
-  assert.equal(o.recommended.request, 'continue feat/x');
+  assert.equal(o.recommended.request, 'continue feat/x, base main');
 });
 
 test('R427 row 5: commits and no gate record recommend the gate, and a small change puts the stop first', () => {
@@ -219,13 +219,14 @@ test('R427, R430: the loop option continues the branch, and asks for tickets or 
   let o = row(dir, ...open(tip));
   assert.equal(o.row, 5);
   const loop = o.next.find((n) => n.stage === 'loop');
-  assert.equal(loop.request, 'continue feat/x');
+  assert.equal(loop.request, 'continue feat/x, base main');
   assert.equal(loop.words, true);
-  assert.equal(loop.line, '/loop:run continue feat/x, [your tickets or words]');
+  assert.equal(loop.line, '/loop:run continue feat/x, base main, [your tickets or words]');
   loopRecord(dir, 'done');
   o = row(dir, ...open(tip));
   assert.equal(o.next.find((n) => n.stage === 'loop').words, false);
   o = row(dir, '--branch', 'feat/x', '--pr', '5', '--pr-state', 'MERGED', '--head', tip);
+  // A new loop run after a merged pull request does not take that pull request's base.
   assert.equal(o.next[1].request, null);
   assert.equal(o.next[1].words, true);
 });
@@ -335,8 +336,12 @@ test('R423: on the base branch with no pull request nothing names a change, and 
   assert.equal(o.on_base, false);
   assert.equal(o.row, 1);
   assert.equal(o.branch, null);
-  assert.equal(o.recommended.line, '/loop:run [your tickets or words]');
-  assert.equal(o.next[0].line, '/loop:run [your tickets or words], plan only');
+  assert.equal(o.recommended.line, '/loop:run base main, [your tickets or words]');
+  assert.equal(o.next[0].line, '/loop:run base main, [your tickets or words], plan only');
+  // Another base in the request does not make the branch a stage finds as its base a change.
+  git(dir, 'branch', 'develop', 'main');
+  put(dir, '.reimagine.json', { base: 'main' });
+  assert.equal(run(dir, 'row', dir, '--base', 'develop').out.on_base, true);
 });
 
 test('R427: with no pull request the head is the remote-tracking ref, the base comes from the remote, and a local branch ahead is said', () => {
@@ -426,4 +431,144 @@ test('R425: the fields the script reads are fields the three plugins write', () 
   assert.ok(readFileSync(join(root, 'plugins/loop/skills/run/record.md'), 'utf8').includes('`interrupted`'));
   for (const state of ['pass', 'pass-with-deferred', 'unconverged', 'blocked', 'stopped']) assert.ok(readFileSync(join(root, 'plugins/gate/skills/gate/SKILL.md'), 'utf8').includes('`' + state + '`'), state);
   assert.ok(source.includes("'pass-with-deferred'"));
+});
+
+test('R430: a base the request gave goes to the loop and to a gate run on the branch as base <branch>, and is left out where the stage finds the same base or takes a pull request', () => {
+  const { dir, tip } = repo();
+  git(dir, 'branch', 'develop', 'main');
+  loopRecord(dir, 'blocked');
+  let o = run(dir, 'row', dir, '--base', 'develop').out;
+  assert.equal(o.row, 4);
+  assert.equal(o.recommended.request, 'continue feat/x, base develop');
+  assert.equal(o.recommended.line, '/loop:run continue feat/x, base develop');
+  rmSync(join(dir, '.reimagine/loop'), { recursive: true });
+  o = run(dir, 'row', dir, '--base', 'develop').out;
+  assert.equal(o.row, 5);
+  assert.equal(o.recommended.request, 'this branch, base develop');
+  assert.equal(o.recommended.line, '/gate this branch, base develop');
+  // A loop start that continues nothing carries the base alone: new work, and its plan-only run.
+  o = run(dir, 'row', dir, '--new', '--base', 'develop').out;
+  assert.equal(o.recommended.request, 'base develop');
+  assert.equal(o.recommended.line, '/loop:run base develop, [your tickets or words]');
+  assert.equal(o.next[0].line, '/loop:run base develop, [your tickets or words], plan only');
+  // A pull request keeps its own base, which the gate reads from it.
+  assert.equal(run(dir, 'row', dir, '--base', 'develop', ...open(tip)).out.recommended.request, 'PR 5');
+  // The base a stage finds by itself is not repeated: the configuration's, else the remote's default branch.
+  put(dir, '.reimagine.json', { base: 'develop' });
+  assert.equal(run(dir, 'row', dir, '--base', 'develop').out.recommended.request, 'this branch');
+  rmSync(join(dir, '.reimagine.json'));
+  git(dir, 'update-ref', 'refs/remotes/origin/main', git(dir, 'rev-parse', 'main'));
+  git(dir, 'update-ref', 'refs/remotes/origin/develop', git(dir, 'rev-parse', 'develop'));
+  git(dir, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/develop');
+  assert.equal(run(dir, 'row', dir, '--base', 'develop').out.recommended.request, 'this branch');
+  // A base given as <remote>/<branch> goes on as the branch.
+  assert.equal(run(dir, 'row', dir, '--base', 'origin/main').out.recommended.request, 'this branch, base main');
+  // Also when the remote it names is not the branch's own.
+  git(dir, 'remote', 'add', 'upstream', dir);
+  git(dir, 'update-ref', 'refs/remotes/upstream/main', git(dir, 'rev-parse', 'main'));
+  assert.equal(run(dir, 'row', dir, '--base', 'upstream/main').out.recommended.request, 'this branch, base main');
+  // A local branch whose name starts like a remote's is a branch.
+  git(dir, 'branch', 'upstream/next', 'main');
+  assert.equal(run(dir, 'row', dir, '--base', 'upstream/next').out.recommended.request, 'this branch, base upstream/next');
+});
+
+test('R430: the gate and the audit take a manifest only when one of its bundles names the change: the pull request, or with none the branch', () => {
+  const { dir, tip } = repo();
+  loopRecord(dir, 'done');
+  put(dir, '.reimagine/loop/feat-x/audit-manifest.json', { bundles: [{ repo: dir, pr: 'github:owner/app#9' }] });
+  let o = row(dir, ...open(tip));
+  assert.equal(o.row, 5);
+  assert.equal(o.recommended.request, 'PR 5');
+  assert.equal(o.next.find((n) => n.stage === 'audit').request, 'PR 5');
+  // With no pull request known, a manifest that names another change by its pull request is not taken either.
+  o = row(dir);
+  assert.equal(o.recommended.request, 'this branch, base main');
+  assert.equal(o.next.find((n) => n.stage === 'audit').request, 'branch feat/x against main');
+  put(dir, '.reimagine/loop/feat-x/audit-manifest.json', { bundles: [{ repo: dir, branch: 'feat/x', base: 'origin/main' }] });
+  o = row(dir);
+  assert.match(o.recommended.request, /^the manifest "[^"\\]+\/\.reimagine\/loop\/feat-x\/audit-manifest\.json"$/);
+  assert.match(o.next.find((n) => n.stage === 'audit').request, /^"[^"\\]+\/\.reimagine\/loop\/feat-x\/audit-manifest\.json"$/);
+});
+
+test('R430: the audit\'s branch request names the remote\'s ref for the base where the row was judged on it, and the branch by its own name', () => {
+  const { dir, tip } = repo();
+  const audit = (...args) => run(dir, 'row', dir, ...args).out.next.find((n) => n.stage === 'audit').request;
+  assert.equal(audit('--base', 'main'), 'branch feat/x against main');
+  git(dir, 'update-ref', 'refs/remotes/origin/main', git(dir, 'rev-parse', 'main'));
+  git(dir, 'update-ref', 'refs/remotes/origin/feat/x', tip);
+  assert.equal(audit('--base', 'main'), 'branch feat/x against origin/main');
+  // A base given as <remote>/<branch> is not prefixed again.
+  assert.equal(audit('--base', 'origin/main'), 'branch feat/x against origin/main');
+});
+
+test('R430: a loop record whose branch exists nowhere, as after a plan-only run, continues by its record', () => {
+  const { dir } = repo(true);
+  git(dir, 'switch', '-q', 'main');
+  git(dir, 'branch', '-q', '-D', 'feat/x');
+  loopRecord(dir, 'plan-only');
+  const o = row(dir, '--branch', 'feat/x');
+  assert.equal(o.row, 4);
+  assert.equal(o.recommended.request, 'continue feat/x, base main');
+  assert.equal(o.recommended.words, false);
+  assert.equal(o.recommended.line, '/loop:run continue feat/x, base main');
+});
+
+test('R430: a branch with no loop record and no copy on the remote is not offered to the loop to continue', () => {
+  const { dir, tip } = repo();
+  const NOTE = 'the branch has no loop record and is not on the remote, so the loop cannot continue it';
+  let o = row(dir);
+  assert.equal(o.row, 5);
+  let loop = o.next.find((n) => n.stage === 'loop');
+  assert.equal(loop.request, 'base main');
+  assert.equal(loop.line, '/loop:run base main, [your tickets or words]');
+  assert.ok(o.notes.includes(NOTE), o.notes.join('; '));
+  // On the remote, or with a pull request, which only a pushed branch has, it continues.
+  assert.equal(row(dir, ...open(tip)).next.find((n) => n.stage === 'loop').request, 'continue feat/x, base main');
+  git(dir, 'update-ref', 'refs/remotes/origin/feat/x', tip);
+  o = row(dir);
+  assert.equal(o.next.find((n) => n.stage === 'loop').request, 'continue feat/x, base main');
+  assert.equal(o.notes.includes(NOTE), false);
+});
+
+test('R428: what a start approves is the stage\'s own statement: the loop\'s edits and tickets, the gate\'s every bundle, the audit\'s registry, and what a plan-only run still does', () => {
+  const { dir, tip } = repo();
+  let o = row(dir, ...open(tip));
+  assert.equal(o.recommended.approves, 'fix commits on the branch and pushes of it');
+  assert.equal(o.next.find((n) => n.stage === 'audit').approves, 'nothing outside its run directory and its registry of runs; it asks before each fetch');
+  assert.equal(o.next.find((n) => n.stage === 'loop').approves, 'a branch, commits, a push of that branch, one pull request per repository, edits of that pull request\'s body, one comment a run on it, comments on the source tickets, and for each open item a ticket opened or commented on, with a record attached');
+  loopRecord(dir, 'done');
+  put(dir, '.reimagine/loop/feat-x/audit-manifest.json', { bundles: [{ repo: dir, pr: 'github:owner/app#5' }, { repo: dir + '-api', pr: 'github:owner/api#8' }] });
+  o = row(dir, ...open(tip));
+  assert.ok(o.recommended.request.startsWith('the manifest "'), o.recommended.request);
+  assert.equal(o.recommended.approves, 'fix commits on the branch of each bundle of the manifest and pushes of them');
+  const fresh = repo(true);
+  assert.equal(row(fresh.dir).next[0].approves, 'no branch, no commit, no comment and nothing published: a plan-only run stops after the plan review; it fetches the base, writes the loop\'s record and its exclude lines, and may add a worktree beside the checkout');
+});
+
+test('R425: a record file of any JSON shape is read without a stack trace, and one that starts with a byte order mark is read as it is written', () => {
+  const { dir, tip } = repo();
+  const files = ['.reimagine/loop/feat-x/steps.json', '.reimagine/gate/feat-x/passes.json', '.reimagine/loop/feat-x/audit-manifest.json', '.reimagine/gate/feat-x/audit-manifest.json',
+    RUN + '/stages.json', RUN + '/forge/app/pr.json', 'no-config/project-reimagine/audit/runs.json', '.reimagine.json'];
+  const run1 = '"runs":[{"n":1,"started":"2026-10-25T09:00:00Z","ended":"2026-10-25T09:30:00Z","state":"pass"}]';
+  const shapes = ['null', '5', '"text"', '{}', '[null]', '[5]', '[{}]',
+    '{"branch":"feat/x","runs":5,"passes":{},"tickets":5,"bundles":{},"stages":[null],"steps":"x","gate":5,"timeouts":"x"}',
+    '{"branch":"feat/x","runs":[null],"passes":[null],"tickets":[null],"bundles":[null],"stages":{"4":{"agents":[null]},"5":"x"}}',
+    '{"branch":"feat/x",' + run1 + ',"passes":[{"n":1,"run":1,"head":"' + tip + '","reviews":[null,5,{"total_cost_usd":"x"}]}],"tickets":[5],"bundles":[5,"x"],"stages":{"4":{"status":"complete","agents":[5]}},"number":5,"headRefOid":"' + tip + '"}'];
+  shapes.push('{"branch":"feat/x","runs":[{"n":1,"started":5,"ended":5,"state":5}],"passes":[{"n":1,"run":1,"head":5,"reviewed":5,"reviews":5}],"tickets":"x","bundles":[{"pr":5,"branch":5}],"stages":{"4":{"status":5,"agents":[{"started":5,"ended":{}}]}},"number":5,"headRefOid":5,"merge_base":5,"base":5,"timeouts":{"run":{}},"gate":{"budget":[]}}',
+    '[{"path":5,"primary_repo":5,"state":5},{"path":{},"primary_repo":[]}]', '{"branch":5,"runs":[{"state":"pass","ended":"x","started":"y"}],"passes":[{"head":{}}],"steps":{"0":{"inputs":{"base":5}}}}');
+  for (const shape of shapes) {
+    for (const f of files) put(dir, f, shape);
+    for (const args of [['row', dir, '--base', 'main', ...open(tip)], ['row', dir, '--base', 'main'], ['row', dir, '--new'], ['find', dir, '#12']]) {
+      const r = run(dir, ...args);
+      assert.equal(r.status, 0, args[0] + ' with ' + shape + '\n' + r.stderr);
+    }
+  }
+  for (const f of files) rmSync(join(dir, f));
+  put(dir, '.reimagine/loop/feat-x/steps.json', '\uFEFF' + JSON.stringify({ branch: 'feat/x', tickets: ['github:owner/app#12'], runs: [{ n: 1, started: '2026-10-14T18:00:00Z', ended: '2026-10-14T18:49:00Z', state: 'done' }] }));
+  put(dir, '.reimagine/gate/feat-x/passes.json', '\uFEFF' + JSON.stringify({ branch: 'feat/x', runs: [{ n: 1, started: '2026-10-25T09:00:00Z', ended: '2026-10-25T09:30:00Z', state: 'pass' }], passes: [{ n: 1, run: 1, head: tip, reviews: [] }] }));
+  const o = row(dir, ...open(tip));
+  assert.equal(o.loop.state, 'done');
+  assert.equal(o.gate.state, 'pass');
+  assert.equal(o.row, 8);
+  assert.deepEqual(run(dir, 'find', dir, '#12').out.matches.map((m) => m.branch), ['feat/x']);
 });
