@@ -65,18 +65,20 @@ export function answerTool(prompt, rules) {
 }
 
 // The answers to a chat/inputRequested request by a rule { choose: RegExp, freeform?: string }: for each question the option whose
-// id or label matches choose, else the freeform text where the question takes one. Null when a question cannot be answered so,
+// id or label matches choose, or the one the rule's pick returns for the options, else the freeform text where the question takes one.
+// A text question that is not required is skipped by a rule with no freeform text. Null when a question cannot be answered so,
 // which the runner treats as an unexpected prompt rather than guess.
 export function inputAnswers(request, rule) {
   const answers = {};
   for (const q of request?.questions ?? []) {
-    const pick = (q.options ?? []).find((o) => rule.choose?.test(o.id) || rule.choose?.test(o.label));
+    const pick = rule.pick ? rule.pick(q.options ?? []) : (q.options ?? []).find((o) => rule.choose?.test(o.id) || rule.choose?.test(o.label));
     let value;
     if (q.kind === 'single-select') value = pick ? { kind: 'selected', value: pick.id } : q.allowFreeformInput && rule.freeform ? { kind: 'selected', value: '', freeformValues: [rule.freeform] } : null;
     else if (q.kind === 'multi-select') value = pick ? { kind: 'selected-many', value: [pick.id] } : null;
     else if (q.kind === 'text') value = rule.freeform ? { kind: 'text', value: rule.freeform } : null;
     else if (q.kind === 'boolean') value = rule.choose?.test('true') ? { kind: 'boolean', value: true } : rule.choose?.test('false') ? { kind: 'boolean', value: false } : null;
     else value = null;
+    if (!value && q.kind === 'text' && q.required === false && !rule.freeform) { answers[q.id] = { state: 'skipped' }; continue; }
     if (!value) return null;
     answers[q.id] = { state: 'submitted', value };
   }
