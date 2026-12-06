@@ -22,6 +22,7 @@ Recognized phrases:
 
 - "plan only": stop after the plan review, with the checkout's tree unchanged.
 - "do not publish": build and check, then end `prepared`.
+- "not a draft": open the pull request ready for review, in place of a draft.
 - "confirm the plan": pause once after the plan review for a clear yes.
 - "continue <branch>": resume that branch and its record.
 - "on branch <name>": name the branch to create.
@@ -60,7 +61,7 @@ Scope: primary C:/src/app; also edit C:/src/app-infra
 Effort: thorough (reviewers at high; risk floor not yet judged)
 ```
 
-Each ticket names how it resolved: `gh`, `az boards`, `mcp:<tool>`, `file`, `text`. Mode is one of `build and publish`, `plan only`, `build without publishing`, plus `; continue branch <b>`, `; base <branch>` when the request or `.reimagine.json` names a base branch, and `; confirm the plan` when they apply. A pull request reference, "continue <branch>", or an existing record (Step 0 finds it by ticket id or by the predicted branch) makes the run a continuation. The Scope line names the primary checkout in use, the session's or the path "primary <path>" names, then each "also edit" path. The Effort line names the word you read, or `default` when there is none. The block has no length cap.
+Each ticket names how it resolved: `gh`, `az boards`, `mcp:<tool>`, `file`, `text`. Mode is one of `build and publish`, `plan only`, `build without publishing`, plus `; continue branch <b>`, `; base <branch>` when the request or `.reimagine.json` names a base branch, `; not a draft` when either says so, and `; confirm the plan` when they apply. A pull request reference, "continue <branch>", or an existing record (Step 0 finds it by ticket id or by the predicted branch) makes the run a continuation. The Scope line names the primary checkout in use, the session's or the path "primary <path>" names, then each "also edit" path. The Effort line names the word you read, or `default` when there is none. The block has no length cap.
 
 ## Approval scope
 
@@ -128,7 +129,7 @@ Every run ends in exactly one state.
 
 - `done`: the pull request is open, CI is green or not applicable, and the report is written. A run on an existing record with no new work whose work is already published ends `done` after Step 6 as `record.md`, An existing record, item 8, says.
 - `plan-only`: the plan was reviewed and nothing in the checkout's tree changed, or a plan confirmation was not answered with a clear yes.
-- `prepared`: every step through 6 is complete and publication is withheld before any push. Print first each draft ticket with the command or tool that files it and the instruction to add each filed ticket to the body's Follow-ups before publishing (`tickets.md`), then the exact commands: `git -C "<checkout>" add <paths>` and `git -C "<checkout>" commit -F <record>/commit-<k>.txt` for the slices with no `commit` in `steps.json` and the fix paths of `steps/7-publish.md`, 7.1, then `git -C "<checkout>" push -u <remote> <branch>` and `gh pr create --title "<title>" --body-file <absolute path> --base <base>`, with `--head <branch>` on a continued branch. Each commit message is written to `<record>/commit-<k>.txt` with the file tool first (`record.md`, Files), and each `gh` command runs in the checkout. For a continued branch with one open pull request, print `gh pr comment <pr> --body-file <absolute path>` in place of the last, preceded by `gh pr edit <pr> --body-file <absolute path>` when this loop opened that pull request. On a non-GitHub host, in place of the `gh` command, give the title, the source and the target branch, and name the body file to paste as the pull request's description, the `comment-<n>.md` file to post as its first comment when there is one, and a note that the pull request is opened, and its work items linked, with the host's own tooling. With several repositories, give the set per repository, each with its own checkout.
+- `prepared`: every step through 6 is complete and publication is withheld before any push. Print first each draft ticket with the command or tool that files it and the instruction to add each filed ticket to the body's Follow-ups before publishing (`tickets.md`), then the exact commands: `git -C "<checkout>" add <paths>` and `git -C "<checkout>" commit -F <record>/commit-<k>.txt` for the slices with no `commit` in `steps.json` and the fix paths of `steps/7-publish.md`, 7.1, then `git -C "<checkout>" push -u <remote> <branch>` and `gh pr create --title "<title>" --body-file <absolute path> --base <base> --draft`, with `--head <branch>` on a continued branch and without `--draft` where `steps/7-publish.md`, 7.2, leaves it out. Each commit message is written to `<record>/commit-<k>.txt` with the file tool first (`record.md`, Files), and each `gh` command runs in the checkout. For a continued branch with one open pull request, print `gh pr comment <pr> --body-file <absolute path>` in place of the last, preceded by `gh pr edit <pr> --body-file <absolute path>` when this loop opened that pull request. On a non-GitHub host, in place of the `gh` command, give the title, the source and the target branch, and name the body file to paste as the pull request's description, the `comment-<n>.md` file to post as its first comment when there is one, and a note that the pull request is opened, and its work items linked, with the host's own tooling. With several repositories, give the set per repository, each with its own checkout.
 - `blocked`: a blocking defect, a denied permission other than a Step 7 denial before any push (Approval scope, rule 3), a budget exceeded, or a preflight failure. After `blocked` nothing more is published; pushed work stays and is linked.
 - `stopped`: a question the run cannot decide, before any branch is created.
 
@@ -161,7 +162,8 @@ One mechanic serves every question the run asks: credentials, repository adoptio
   "commit": false,
   "checks": ["npm test", "npm run lint"],
   "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
-  "base": "main"
+  "base": "main",
+  "draft": true
 }
 ```
 
@@ -170,6 +172,7 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 - `timeouts`: per-call budgets in minutes (`subagent`, `review`, `check`, `ci`) and the run budget (`run`).
 - `models`: `implementer`, `reviewer` and `reader`, each a model id as the host lists it; a role with no key is launched with no model named, and there is no default name. `reviewer` serves the plan reviewer and the final reviewer. A value that is one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed: the role runs with no model named, and the report says so. `fallback-reviewer` is the source's key and is skipped without a report.
 - `base`: the base branch Step 0.2 fetches, which the review's merge-base and the pull request use; without it, the remote's default branch. "base <branch>" in the request wins over the key.
+- `draft`: with `false`, Step 7.2 opens the pull request ready for review, as "not a draft" in the request does.
 
 The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored. A file that does not parse ends preflight `blocked`.
 

@@ -62,3 +62,11 @@ test('no file of the skill names a plugin variable, which this host fills in for
     assert.ok(!text.includes('${'), `${rel} holds a dollar sign and an opening brace`);
   }
 });
+
+test('each gh pr create with a title, in the publish step, SKILL.md and report.md, ends --base <base> --draft', () => {
+  for (const rel of ['steps/7-publish.md', 'SKILL.md', 'report.md']) {
+    const creates = [...read(rel).matchAll(/`(gh pr create --title [^`]+)`/g)].map((m) => m[1]);
+    assert.ok(creates.length > 0, `${rel} shows no gh pr create`);
+    for (const create of creates) assert.ok(create.endsWith('--base <base> --draft'), `${rel} shows ${create} without --base <base> --draft`);
+  }
+});

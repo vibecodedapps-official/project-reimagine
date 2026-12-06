@@ -381,6 +381,7 @@ cat > "$d/stages.json.tmp" << 'EOF'
 EOF
 mkdir -p "$d/tmp"
 printf '%s\n' 'app-F2' 'app-F"4' 'app\F5' '' > "$d/tmp/missing.txt"
+put "$d/ledger/mandatory.txt" 'app-F1\napp-F2\n'
 run "missing-positions" 0 "" "" missing-positions "$d"
 holds "missing-positions" "$d/stages.json.tmp" '{
   "6": {
@@ -416,7 +417,8 @@ clean "missing-positions, refused" "$d"
 run "missing-positions, two arguments" 120 "" "stage: usage: missing-positions <run dir>" missing-positions "$d" x
 run "missing-positions, no stages.json.tmp" 121 "" "stage: cannot read: $tmp/none/stages.json.tmp" missing-positions "$tmp/none"
 # With no tmp/missing.txt, as after a stage 6 that failed before its step 4, the file is
-# first written from ledger/mandatory.txt, or empty when that file is missing too.
+# first written from ledger/mandatory.txt. With no ledger/mandatory.txt no set was built: the
+# line is set to null, whatever tmp/missing.txt holds, and no tmp/missing.txt is made.
 newrun
 put "$d/stages.json.tmp" '{"6": {\n  "missing_positions": [],\n  "batched": false\n}}\n'
 put "$d/ledger/mandatory.txt" 'app-F1\napp-F3\n'
@@ -427,8 +429,17 @@ clean "missing-positions, no missing.txt" "$d"
 rm -f "$d/tmp/missing.txt" "$d/ledger/mandatory.txt"
 put "$d/stages.json.tmp" '{"6": {\n  "missing_positions": ["x"],\n  "batched": false\n}}\n'
 run "missing-positions, no missing.txt and no mandatory.txt" 0 "" "" missing-positions "$d"
-is "missing-positions, no id" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": [],\n  "batched": false\n}}\n'
-is "missing-positions, missing.txt empty" "$d/tmp/missing.txt" ''
+is "missing-positions, no set" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": null,\n  "batched": false\n}}\n'
+absent "missing-positions, no set makes no missing.txt" "$d/tmp/missing.txt"
+put "$d/tmp/missing.txt" 'app-F1\n'
+put "$d/stages.json.tmp" '{"6": {\n  "missing_positions": [],\n  "batched": false\n}}\n'
+run "missing-positions, a missing.txt and no mandatory.txt" 0 "" "" missing-positions "$d"
+is "missing-positions, no set whatever missing.txt holds" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": null,\n  "batched": false\n}}\n'
+is "missing-positions, no set leaves missing.txt" "$d/tmp/missing.txt" 'app-F1\n'
+put "$d/ledger/mandatory.txt" 'app-F1\napp-F3\n'
+run "missing-positions, again on a null line" 0 "" "" missing-positions "$d"
+is "missing-positions, a null line takes the list" "$d/stages.json.tmp" '{"6": {\n  "missing_positions": ["app-F1"],\n  "batched": false\n}}\n'
+clean "missing-positions, no set" "$d"
 
 # ---------------------------------------------------------------------------
 # slice-add: the sections of an id start and end only at a line outside a code fence.

@@ -2,7 +2,7 @@
 
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.38 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1 and 0.1.2 have not run on the host.
+The port of reimagine-engine's `audit` plugin 0.1.39 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1, 0.1.2 and 0.1.3 have not run on the host.
 
 ## Install
 
@@ -225,7 +225,7 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
 - The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
 - A question is asked in the reply with its answer forms, and silence ends the turn. In the Agents window the questions of the hand run went out through the host's question tool, as a form, in the sessions whose model the host chose, and as text in the one session at a fixed model; either way the run went on at the answer. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
-- The version is 0.1.2, the port's, where the source's is 0.1.38.
+- The version is 0.1.3, the port's, where the source's is 0.1.39.
 
 No run has shown these on the host: a script call with its folder written with forward slashes; a launch of the mapper or the digester; an agent batch of more than one launch in one message; a model id the host refuses; a command that outlasts more than one read of a foreground call, and the stop at 72 minutes; a live check; and Copilot CLI.
 

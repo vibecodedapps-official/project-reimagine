@@ -84,10 +84,14 @@ branch to it in the manifest."
         `groups: <name> is a reserved scope name` when it is `tests`, `hygiene`,
         `tests-hygiene`, `interactions`, `combined`, `unticketed`, `converged`, `late`,
         `ungrouped` or `second-opinion`, or starts `second-opinion-`; with
-        `groups: <a> and <b> share the slug <s>` when two entries share one; and with
+        `groups: <a> and <b> share the slug <s>` when two entries share one; with
         `groups: <name> collides with the top-up files of <scope>` when it equals
         `<scope>-topup` or `<scope>-maptopup` for another entry's slug or a reserved
-        name. A name is never changed to make it pass. `cross-cutting` is not reserved.
+        name; and with `groups: <name> collides with the relaunch folders of <scope>`
+        when it equals `<scope>-<digits>`, `<digits>` one or more digits alone, for
+        another entry's slug or a reserved name, the name a later launch of that scope
+        gives its scratch folder (SKILL.md, Agent launch rules, 3). A name is
+        never changed to make it pass. `cross-cutting` is not reserved.
       - Ticket and pull request ids: `github:owner/repo#n`, `ado:<org>/<project>#<n>`,
         `sf:<case number>` or `file:<absolute path>`, the forms a handoff writes; an id
         in another form stays as the user wrote it. How a ticket resolved (SKILL.md, Reading the request) is recorded
@@ -309,7 +313,7 @@ branch to it in the manifest."
    n. **Completion record.** Write `stages.json` through `stages.json.tmp`, written with the file
       tool, and
       `sh "<scripts>/forms.sh" move "<run dir>/stages.json.tmp" "<run dir>/stages.json"`,
-      with `plugin_version` `0.1.2`, empty `approvals`, and a stage 1 entry
+      with `plugin_version` `0.1.3`, empty `approvals`, and a stage 1 entry
       with status `running` whose inputs are the `git -C "<run dir>" hash-object --no-filters "<file>"` hashes
       of `manifest.json`, each claims file, the questions file and each `file:` export,
       and `plugin_version`. Record the stage's start time for the budget.
@@ -766,7 +770,7 @@ branch to it in the manifest."
        - Read paths: name, path, sha and mode, and the ref mapping lines of step 1a.
        - Export notes: symlinks with targets, submodules, LFS pointers, paths not
          written, declined exports, and that each tree was written by
-         `export.sh export-tree` of plugin version 0.1.2.
+         `export.sh export-tree` of plugin version 0.1.3.
        - Forge: queried or not per bundle, each ticket's resolution, the "not in export"
          keys, the gaps, the `forge_exports` record.
        - Questions.

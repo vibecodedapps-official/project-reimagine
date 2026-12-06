@@ -39,9 +39,11 @@
 # missing-positions
 #               sets the one "missing_positions" line of <run dir>/stages.json.tmp to the
 #               non-empty lines of tmp/missing.txt as a JSON array of strings. With no
-#               tmp/missing.txt, as after a stage 6 that failed before its step 4, that file is
-#               first written from ledger/mandatory.txt, or empty when there is none. Exit 1,
-#               nothing moved, when stages.json.tmp holds no such line or more than one.
+#               ledger/mandatory.txt, as after a stage 6 whose step 2.3 built no set, the line
+#               is set to null, whatever tmp/missing.txt holds, and that file is not made.
+#               Else, with no tmp/missing.txt, as after a stage 6 that failed before its step 4,
+#               that file is first written from ledger/mandatory.txt. Exit 1, nothing moved,
+#               when stages.json.tmp holds no such line, with a list or null, or more than one.
 # slice-add     appends to the slice file every section of <id> in ledger/5.md, 6.md, 7.md,
 #               live/findings.md, the whole of live/carried/<id>.md and the lines of gate.md
 #               that start "<id>: ", each section behind a "source:" line; what is absent is
@@ -299,35 +301,35 @@ cmd_missing_positions() {
 	dir=$1
 	f=$dir/stages.json.tmp
 	[ -f "$f" ] || io "read" "$f"
-	if [ ! -f "$dir/tmp/missing.txt" ]; then
-		mkdirp "$dir/tmp"
-		tmpf=$dir/tmp/missing.txt.tmp.$$
-		if [ -f "$dir/ledger/mandatory.txt" ]; then
+	if [ ! -f "$dir/ledger/mandatory.txt" ]; then
+		arr=null
+	else
+		if [ ! -f "$dir/tmp/missing.txt" ]; then
+			mkdirp "$dir/tmp"
+			tmpf=$dir/tmp/missing.txt.tmp.$$
 			cp "$dir/ledger/mandatory.txt" "$tmpf" 2> /dev/null || io "write" "$dir/tmp/missing.txt"
-		else
-			: > "$tmpf" 2> /dev/null || io "write" "$dir/tmp/missing.txt"
+			settle "$tmpf" "$dir/tmp/missing.txt"
 		fi
-		settle "$tmpf" "$dir/tmp/missing.txt"
-	fi
-	arr=$(awk '
-		function esc(s,   o, i, c) {
-			o = ""
-			for (i = 1; i <= length(s); i++) {
-				c = substr(s, i, 1)
-				if (c == "\\") o = o "\\\\"
-				else if (c == "\"") o = o "\\\""
-				else o = o c
+		arr=$(awk '
+			function esc(s,   o, i, c) {
+				o = ""
+				for (i = 1; i <= length(s); i++) {
+					c = substr(s, i, 1)
+					if (c == "\\") o = o "\\\\"
+					else if (c == "\"") o = o "\\\""
+					else o = o c
+				}
+				return o
 			}
-			return o
-		}
-		$0 != "" { j = j (n++ ? ", " : "") "\"" esc($0) "\"" }
-		END { print "[" j "]" }
-	' < "$dir/tmp/missing.txt") || io "read" "$dir/tmp/missing.txt"
+			$0 != "" { j = j (n++ ? ", " : "") "\"" esc($0) "\"" }
+			END { print "[" j "]" }
+		' < "$dir/tmp/missing.txt") || io "read" "$dir/tmp/missing.txt"
+	fi
 	tmpf=$f.tmp.$$
 	ARR=$arr awk '
 		{
 			l = $0
-			if (l ~ /^[ \t]*"missing_positions"[ \t]*:[ \t]*\[.*\][ \t]*,?[ \t]*\r?$/) {
+			if (l ~ /^[ \t]*"missing_positions"[ \t]*:[ \t]*(\[.*\]|null)[ \t]*,?[ \t]*\r?$/) {
 				n++
 				match(l, /^[ \t]*/)
 				ind = substr(l, 1, RLENGTH)

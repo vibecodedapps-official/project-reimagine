@@ -58,9 +58,9 @@ Every body file is written with the file tool first, in its own call. The publis
 
 **No open pull request on the branch.** Read `pr-body.md`. Write the body from its `## Pull request body` template to the run's body file: `<record>/pr-body.md`, or `<record>/pr-body-run<n>.md` from run 2 on (`record.md`, Files). Open the pull request against the base branch:
 
-`gh pr create --title "<title>" --body-file <absolute path to the body file> --base <base>`
+`gh pr create --title "<title>" --body-file <absolute path to the body file> --base <base> --draft`
 
-Add `--head <branch>` on a continued branch. The title is the single ticket's title, or the plan's one-line summary when there are several inputs, at most 70 characters, scanned as `record.md`, Redaction, says. A title typed in a command holds no backtick, `$` or double quote, since PowerShell reads those inside double quotes; one that would is reworded. Add the pull request to this run's `runs[].prs` in steps.json, in the form `github:<owner>/<repo>#<n>`, from the url `gh pr create` prints, before any other call.
+The pull request opens as a draft. Leave `--draft` out only when the request says "not a draft" or `.reimagine.json` holds `"draft": false`. Never mark a pull request ready for review: that is the user's, with `gh pr ready <n>`. Add `--head <branch>` on a continued branch. The title is the single ticket's title, or the plan's one-line summary when there are several inputs, at most 70 characters, scanned as `record.md`, Redaction, says. A title typed in a command holds no backtick, `$` or double quote, since PowerShell reads those inside double quotes; one that would is reworded. Add the pull request to this run's `runs[].prs` in steps.json, in the form `github:<owner>/<repo>#<n>`, from the url `gh pr create` prints, before any other call.
 
 A pull request opened on a continued branch lists, under "Before merging", the commits that were on the branch before the run (the Branch state list in this run's section of `inputs.md`, own and foreign) and says the branch carries them from before this change and they were reviewed with it. One made after the record's last Step 5 pass is named as not reviewed, as item 1 below says.
 

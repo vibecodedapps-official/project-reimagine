@@ -298,8 +298,10 @@ A run record.
   (an allowed write).
 - Stage 6: whether the mandatory ids went out in batches (`batched`), each sentinel
   acknowledgment that failed (`sentinels`), every mandatory id left without a position
-  (`missing_positions`), each batch relaunched, with its model, or failed, and,
-  when no model was named for it, that the second opinion was not on another model.
+  (`missing_positions`) or, when that key is `null`, that the mandatory set was never
+  built, so which ids lack a position is unknown, each batch relaunched, with its model,
+  or failed, and, when no model was named for it, that the second opinion was not on
+  another model.
 - Corpus files stage 2 split by byte range: source, path, size, each range, and the
   chunk id (`digest-N`) that covered it, with that chunk's status.
 - Unanswered questions, and questions marked "not run".
