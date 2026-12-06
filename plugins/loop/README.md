@@ -1,8 +1,8 @@
 # loop
 
-The port of reimagine-engine's `loop` plugin 0.1.41 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+The port of reimagine-engine's `loop` plugin 0.1.42 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1 and 0.1.2 have not run on the host.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2 and 0.1.3 have not run on the host.
 
 ## Requirements
 
@@ -38,6 +38,7 @@ Phrases the loop recognizes:
 
 - `plan only`: write and review the plan, change nothing in your checkout, stop.
 - `do not publish`: build and check, then print the commands that push and open the pull request.
+- `not a draft`: open the pull request ready for review. Without it the pull request opens as a draft, and the report gives `gh pr ready <n>`, the command that marks it ready; the loop never runs it.
 - `confirm the plan`: pause after the plan review and wait for a clear yes. A change you describe gets another review round and the question again; any other reply ends the run `plan-only`.
 - `continue <branch>`: resume that branch and its record. Without a ticket, a file or a description, the run takes up the record's own.
 - `on branch <name>`: use that branch name.
@@ -109,7 +110,8 @@ An optional `.reimagine.json` at the repository root. Every key is optional; the
   "commit": false,
   "checks": ["npm test", "npm run lint"],
   "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
-  "base": "main"
+  "base": "main",
+  "draft": true
 }
 ```
 
@@ -117,6 +119,7 @@ An optional `.reimagine.json` at the repository root. Every key is optional; the
 - `checks`: the commands to run as checks. Without it the loop finds the repository's test, lint, typecheck and build commands. With a `checks` key those commands are the ones run, and the loop still reads the manifests and the CI jobs and names each CI job no configured check covers as deferred to CI, in its log and the report.
 - `timeouts`: minutes for each implementer call (`subagent`), each review pass (`review`), each check (`check`) and the CI wait (`ci`), and the whole run (`run`). `subagent` and `review` stop no call, so an agent that does not return holds the run; an overrun is named in the report. `check` is the limit of each check: a check waits the lesser of that budget and the longest wait the shell tool takes, and is read again until it ends or the budget is spent. `run` counts the waits at the host's prompts, which a session cannot time, so under Manual permissions a run can reach it sooner than its minutes suggest; the wait for an answer to a question the run asks is left out.
 - `base`: the branch the review and the pull request are based on; without it, the repository's default branch. `base <branch>` in the request wins over the key.
+- `draft`: with `false`, the pull request opens ready for review instead of as a draft, as `not a draft` in the request does.
 
 `models` holds `implementer`, `reviewer` and `reader`, each a model id as the host lists it; a role with no key is launched with no model named, and there is no default name. `reviewer` serves the plan reviewer and the final reviewer. A value that is one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed: the role runs with no model named, and the report says so. `fallback-reviewer` is the source's key and is skipped without a report. So a `.reimagine.json` written for the source's loop serves the port, and one that holds a host's id is reported as a bad value by the source's loop. The key never changes the risk floor or the final review's effort. The port's gate calls the root `models` key the loop's and takes the `subagent`, `review` and `check` values of `timeouts` when its own are absent.
 

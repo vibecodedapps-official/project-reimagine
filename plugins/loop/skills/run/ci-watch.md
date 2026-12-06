@@ -46,6 +46,7 @@ Decide which workflows apply to the pull request from the workflow files:
 - Apply the `branches`, `branches-ignore`, `paths`, `paths-ignore` and `types` filters. The type is `opened` for a pull request this run opened and `synchronize` for a continued branch or after a repair push.
 - A filter you cannot judge counts as a match.
 - A skip marker in the head commit message makes a `pull_request` workflow not applicable: `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]`, `[actions skip]`, or a `skip-checks: true` trailer. Required checks stay required.
+- On a draft pull request this run opened, a required check that only a workflow not applicable by its `types` gives, one that holds `ready_for_review` and neither `opened` nor `synchronize`, is named in the report as owed once the pull request is marked ready, and the run does not wait for it. A job that an `if` on `github.event.pull_request.draft` skips reports as passed and is read like any other.
 - A deferred check (one Step 6 left to CI) whose filters exclude the pull request is not expected. Name it in the report.
 
 ## 3. Pass

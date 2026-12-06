@@ -184,7 +184,7 @@ when the invocation block says `command: resume`; the rules of
    - The pinned sha of every reference and source of truth, resolved again as stage 1
      did through the brief's ref mapping lines, with `git -C "<path>" rev-parse "<ref>^{commit}"`; a change invalidates stage 1.
    - Upstream stage outputs, by `git -C "<run dir>" hash-object --no-filters "<run dir>/<path>"`.
-   - `plugin_version`, compared with the literal `"0.1.2"`; any other recorded value
+   - `plugin_version`, compared with the literal `"0.1.3"`; any other recorded value
      invalidates stage 1. With `--live`, a recorded `plugin_version` other than the
      current one does not invalidate stage 1 when every other input of stage 1 is
      unchanged. The final entry of the first rerun stage then records the recorded and
