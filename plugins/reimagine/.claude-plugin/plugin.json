@@ -1,0 +1,8 @@
+{
+  "name": "reimagine",
+  "version": "0.1.0",
+  "description": "The port of reimagine-engine's reimagine plugin to the Copilot harness: one typed command over the loop, the gate and the audit, which reads what the three recorded on this machine for a change, recommends the next stage, asks, and starts that one stage.",
+  "author": { "name": "vibecodedapps.net" },
+  "repository": "https://github.com/vibecodedapps-official/project-reimagine",
+  "license": "Apache-2.0"
+}
