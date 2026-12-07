@@ -1,7 +1,7 @@
 // The parts of the host-test runner that need no host: prompt rules, verdicts, attempts, budgets and the token search.
 // Importing this module starts nothing.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The surfaces the harness was shown against. A run at any other version still runs; its verdict is "not shown: at an unlisted
@@ -220,7 +220,10 @@ export function removeHouseRules(copilotHome) {
 }
 
 // The real Copilot home, read only: the sha256 of every file and the names of its folders, the whole tree, leaving out the
-// top-level names the owner's own running runtime writes as it works (EXCLUDED, given in the result).
+// top-level names the owner's own running runtime writes as it works (EXCLUDED, given in the result). A link is recorded by
+// its target and not followed: a home can hold links into large trees, and one that points up its own tree has no end. A write
+// through a link therefore does not show, so the runner starts nothing over a home with a link at or under a name the plugin
+// could write (homeLinks).
 export const HOME_EXCLUDED = ['logs', 'session-state', 'session-store.db', 'session-store.db-shm', 'session-store.db-wal', 'ide', 'command-history-state.json'];
 export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
   const snap = {};
@@ -232,8 +235,9 @@ export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
       const r = rel ? rel + '/' + n : n;
       if (!rel && excluded.includes(n)) continue;
       let st;
-      try { st = statSync(join(dir, r)); } catch { snap[r] = 'unreadable'; continue; }
-      if (st.isDirectory()) { snap[r + '/'] = 'dir'; walk(r); }
+      try { st = lstatSync(join(dir, r)); } catch { snap[r] = 'unreadable'; continue; }
+      if (st.isSymbolicLink()) { try { snap[r] = 'link:' + readlinkSync(join(dir, r)); } catch { snap[r] = 'unreadable'; } }
+      else if (st.isDirectory()) { snap[r + '/'] = 'dir'; walk(r); }
       else { try { snap[r] = createHash('sha256').update(readFileSync(join(dir, r))).digest('hex'); } catch { snap[r] = 'unreadable'; } }
     }
   };
@@ -246,11 +250,12 @@ export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
 export const PLUGIN_PATHS = ['copilot-instructions.md', 'rules-outbound.txt', 'project-reimagine', 'installed-plugins', 'plugin-data', 'mcp-config.json'];
 // A difference of two snapshots split by where it is: under a name of PLUGIN_PATHS, which fails the run, or elsewhere, such
 // as the files the owner's own window rewrites, which is recorded by name and is no verdict.
+const pluginPath = (n) => { const top = n.split('/')[0]; return PLUGIN_PATHS.includes(top) || top.startsWith('copilot-instructions.md.reimagine-backup-'); };
+// The links of a snapshot at or under a name the plugin could write.
+export const homeLinks = (snap) => Object.keys(snap).filter((n) => pluginPath(n) && String(snap[n]).startsWith('link:')).sort();
 export function homeChangeKinds(diff) {
   const names = [...diff.added, ...diff.removed, ...diff.changed];
-  const top = (n) => n.split('/')[0];
-  const plugin = (n) => PLUGIN_PATHS.includes(top(n)) || top(n).startsWith('copilot-instructions.md.reimagine-backup-');
-  return { plugin: names.filter(plugin).sort(), other: names.filter((n) => !plugin(n)).sort() };
+  return { plugin: names.filter(pluginPath).sort(), other: names.filter((n) => !pluginPath(n)).sort() };
 }
 
 // What differs between two snapshots: names added, removed, and files whose hash changed.

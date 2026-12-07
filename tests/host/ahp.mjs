@@ -39,10 +39,11 @@ export function takeSecrets(env) {
   return token;
 }
 
-// The environment a window or host starts from: the caller's, with every token variable removed and the scratch homes set.
+// The environment a window or host starts from: the caller's, with every token variable and every COPILOT_ variable removed and
+// the scratch homes set. A COPILOT_ variable of the caller can name another model, provider or skills folder for the host.
 export function hostEnv(base, dirs) {
   const env = { ...base };
-  for (const k of Object.keys(env)) if (SECRET_VARS.includes(k.toUpperCase())) delete env[k];
+  for (const k of Object.keys(env)) if (SECRET_VARS.includes(k.toUpperCase()) || k.toUpperCase().startsWith('COPILOT_')) delete env[k];
   env.COPILOT_HOME = dirs.copilotHome;
   env.COPILOT_CACHE_HOME = dirs.copilotCache;
   if (dirs.temp) { env.TEMP = dirs.temp; env.TMP = dirs.temp; }
@@ -120,7 +121,7 @@ function readEntries(entriesDir) {
 
 // Starts a standalone agent host on scratch folders under root and resolves once its endpoint is registered.
 // The connection token file is written with mode 0600 inside root and deleted by stop().
-export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, bin, env = process.env, timeoutMs = 300000 }) {
+export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, bin, env = process.env, timeoutMs = 300000, onStart }) {
   const dirs = scratchDirs(root, { udd: 'udd', sdd: 'sdd', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   const cli = cliDir ?? join(root, 'cli');
   mkdirSync(cli, { recursive: true });
@@ -135,6 +136,8 @@ export async function startHost({ tunnel = TUNNEL_EXE, root, cliDir, bin, env = 
   const rootProc = recordRoot(child.pid);
   const h = { tree: [] };
   const stop = () => { h.tree = killTree(rootProc); rmSync(tokenFile, { force: true }); };
+  // The caller gets the handle before the endpoint is there, so it can stop a host that is still starting.
+  onStart?.(Object.assign(h, { stop }));
   try {
     const entries = join(dirs.udd, 'agent-host', 'local-endpoint', 'entries');
     for (const deadline = Date.now() + timeoutMs; Date.now() < deadline;) {
@@ -217,7 +220,7 @@ export function decodeFrame(buf) {
 }
 
 // Starts an Agents window on a scratch profile under root and resolves once its own agent host has published an endpoint.
-export async function startWindow({ code = CODE_EXE, root, folder, bin, env = process.env, timeoutMs = 120000 }) {
+export async function startWindow({ code = CODE_EXE, root, folder, bin, env = process.env, timeoutMs = 120000, onStart }) {
   const dirs = scratchDirs(root, { udd: 'udd', extensions: 'extensions', copilotHome: 'copilot-home', copilotCache: 'copilot-cache', temp: 'temp', ghConfig: 'gh-config' });
   // An entry left by an earlier window of this scratch profile names a pipe that is gone.
   rmSync(join(dirs.udd, 'agent-host', 'local-endpoint', 'entries'), { recursive: true, force: true });
@@ -228,6 +231,7 @@ export async function startWindow({ code = CODE_EXE, root, folder, bin, env = pr
   const rootProc = recordRoot(child.pid);
   const h = { tree: [] };
   const stop = () => { h.tree = killTree(rootProc); };
+  onStart?.(Object.assign(h, { stop }));
   try {
     const entries = join(dirs.udd, 'agent-host', 'local-endpoint', 'entries');
     for (const deadline = Date.now() + timeoutMs; Date.now() < deadline;) {

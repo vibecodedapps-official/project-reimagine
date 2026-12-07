@@ -218,10 +218,10 @@ test('the matcher of the PreToolUse hook takes a shell call and a tool named ser
   for (const name of ['rename_chat', 'tool_search_tool', 'apply_patch', 'view', 'skill']) assert.equal(whole.test(name), false, name);
 });
 
-test('plugin.json names the plugin rules at version 0.2.2, with a description of the whole plugin', () => {
+test('plugin.json names the plugin rules at version 0.2.3, with a description of the whole plugin', () => {
   const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'rules');
-  assert.equal(manifest.version, '0.2.2');
+  assert.equal(manifest.version, '0.2.3');
   assert.equal(typeof manifest.description, 'string');
   for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
     assert.equal(manifest.description.includes(word), true, word);
@@ -231,11 +231,11 @@ test('plugin.json names the plugin rules at version 0.2.2, with a description of
 
 test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
-  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), '7eee3ade34cb968ac8df9344848d087565db234438581e2b3ecdf9953be639b9');
-  assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), '0e09264e7b3283d8ae57b6320fd20e8a3b02d359baf3b0db1012d2a3daabf8b5');
+  assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'c64b86072d3b960266f7b5ee7cd139b0f0def6ec1a5b0fe1ef295f60050eac57');
+  assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), 'c7f257444dfe11dd76ab3829677449ce59365c5c5f804ab632c76e6d9dcc5751');
   assert.equal(sha(join(PLUGIN, 'rules/core.md')), '753b326454f0318e2d0d75c9926a5962988f0fc5395c4e2e9c18e629e25cee6d');
   assert.equal(sha(join(PLUGIN, 'rules/style.md')), '1fb47310bc8a1d700b5583bbea4049b60982728eae25c506c92855e443c97498');
-  assert.equal(sha(here('chain.test.mjs')), 'd5451b9aa21a7614bf058266b11a356345b25a46032714d5b1441628eb49e466');
+  assert.equal(sha(here('chain.test.mjs')), 'a57a9ca4c5edf66979e5d4c4a628bf9814cb1e4751add8868dc178266928eb08');
 });
 
 test('targets puts copilot-instructions.md in COPILOT_HOME, else in .copilot of the home folder', () => {
