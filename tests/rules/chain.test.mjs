@@ -12,16 +12,16 @@ test('R405: a plain git call gives its subcommand and the words after it, as the
     ['git.exe push', false, 'push', []],
     ['"git" push', false, 'push', []],
     ['git', false, '', []],
-    ['git -C repo push', false, 'push', []],
-    ['git -C "my dir" push -u origin HEAD', false, 'push', ['-u', 'origin', 'HEAD']],
+    ['git -C repo push', false, 'push', [], ['repo']],
+    ['git -C "my dir" push -u origin HEAD', false, 'push', ['-u', 'origin', 'HEAD'], ['my dir']],
     ['git --no-pager log --grep push', false, 'log', ['--grep', 'push']],
     ['git -P log', false, 'log', []],
     ['git --no-optional-locks status', false, 'status', []],
     // One cd and && may come first, and 2>&1 may end the command.
-    ['cd repo && git push', false, 'push', []],
-    ['cd "my dir"&& git -C sub push', false, 'push', []],
+    ['cd repo && git push', false, 'push', [], ['repo']],
+    ['cd "my dir"&& git -C sub push', false, 'push', [], ['my dir', 'sub']],
     ['git push 2>&1', false, 'push', []],
-    ['cd repo && git push origin main 2>&1', false, 'push', ['origin', 'main']],
+    ['cd repo && git push origin main 2>&1', false, 'push', ['origin', 'main'], ['repo']],
     // Bash: single quotes are literal, a backslash escapes outside quotes and before " \ $ and a backtick inside double quotes.
     ["git commit -m 'a \"b\" $c'", false, 'commit', ['-m', 'a "b" $c']],
     ['git commit -m "fix push retry"', false, 'commit', ['-m', 'fix push retry']],
@@ -41,11 +41,11 @@ test('R405: a plain git call gives its subcommand and the words after it, as the
     ['git commit -m \u201cfix push\u201d', true, 'commit', ['-m', 'fix push']],
     ['git commit -m \u2018fix push\u2019', true, 'commit', ['-m', 'fix push']],
     ["git commit -m '$x'", true, 'commit', ['-m', '$x']],
-    ['git -C C:\\repo push', true, 'push', []],
+    ['git -C C:\\repo push', true, 'push', [], ['C:\\repo']],
     ['git push origin main 2>&1', true, 'push', ['origin', 'main']],
-    ['cd repo && git push', true, 'push', []],
+    ['cd repo && git push', true, 'push', [], ['repo']],
   ];
-  for (const [command, ps, sub, args] of cases) assert.deepEqual(plain(command, ps), { sub, args }, command);
+  for (const [command, ps, sub, args, at = []] of cases) assert.deepEqual(plain(command, ps), { sub, args, at }, command);
 });
 
 test('R405: a command that is more than one plain git call is not plain', () => {
@@ -108,22 +108,22 @@ test('R405: a command holds a push where it holds git and push as words, and is 
   // Each case is a command, whether PowerShell reads it, and what pushing() gives: undefined without both words, null where the
   // command is not plain, else the call.
   const cases = [
-    ['git push', false, { sub: 'push', args: [] }],
-    ['cd x && git push', false, { sub: 'push', args: [] }],
-    ['git push origin main 2>&1', true, { sub: 'push', args: ['origin', 'main'] }],
-    ['git commit -m "fix push retry"', false, { sub: 'commit', args: ['-m', 'fix push retry'] }],
-    ['git log --grep push', false, { sub: 'log', args: ['--grep', 'push'] }],
+    ['git push', false, { sub: 'push', args: [], at: [] }],
+    ['cd x && git push', false, { sub: 'push', args: [], at: ['x'] }],
+    ['git push origin main 2>&1', true, { sub: 'push', args: ['origin', 'main'], at: [] }],
+    ['git commit -m "fix push retry"', false, { sub: 'commit', args: ['-m', 'fix push retry'], at: [] }],
+    ['git log --grep push', false, { sub: 'log', args: ['--grep', 'push'], at: [] }],
     ['git stash push -m wip', false, undefined],
     ['git stash push -m wip && git switch main', false, undefined],
     ['git stash push && git push', false, null],
     ['cd /home/u/git/app && npx prisma db push', false, undefined],
     ['cat .git/config; echo push', false, undefined],
     ['cd ~/git && docker push x', false, null],
-    ['CD x && git push', true, { sub: 'push', args: [] }],
-    ['Cd x && git push', true, { sub: 'push', args: [] }],
-    ['git -C stash push', false, { sub: 'push', args: [] }],
-    ['git -C ../my-stash push', false, { sub: 'push', args: [] }],
-    ['git -C ~/src/stash push origin main', false, { sub: 'push', args: ['origin', 'main'] }],
+    ['CD x && git push', true, { sub: 'push', args: [], at: ['x'] }],
+    ['Cd x && git push', true, { sub: 'push', args: [], at: ['x'] }],
+    ['git -C stash push', false, { sub: 'push', args: [], at: ['stash'] }],
+    ['git -C ../my-stash push', false, { sub: 'push', args: [], at: ['../my-stash'] }],
+    ['git -C ~/src/stash push origin main', false, { sub: 'push', args: ['origin', 'main'], at: ['~/src/stash'] }],
     ['git --git-dir=x/stash push', false, null],
     ['git.exe stash push -m wip', false, undefined],
     // Under Bash a backslash and a line break join a line; PowerShell has no such continuation.
@@ -151,7 +151,7 @@ test('R405: a command holds a push where it holds git and push as words, and is 
 
 test('R405: a long run of spaces in a command is read in linear time', () => {
   const start = Date.now();
-  assert.deepEqual(plain(`git push${' '.repeat(200000)}x`), { sub: 'push', args: ['x'] });
+  assert.deepEqual(plain(`git push${' '.repeat(200000)}x`), { sub: 'push', args: ['x'], at: [] });
   assert.ok(Date.now() - start < 2000);
   const again = Date.now();
   for (const command of [`git stash${' '.repeat(200000)}push`, `stash${' '.repeat(200000)}push git`, `git${' '.repeat(200000)}stash push`]) pushing(command);
