@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, hostEnv, pipeSocket, takeSecrets } from './ahp.mjs';
+import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, hostEnv, pipeSocket, startWindow, takeSecrets } from './ahp.mjs';
 import { CASES as CASES6 } from './item6.mjs';
 import { answer as ghAnswer } from './gh-stub.mjs';
 import { CASES as CASES12, SENTINEL_WORD, TOYS, commandWords, ghRead, gitRead, jsonObjects, observe as observe12, pickNothing, pickRecommended, stateCall, writeGhShims, writeToys } from './item12.mjs';
@@ -252,6 +252,17 @@ describe('host environment', () => {
   test('token variables are removed and the scratch homes set', () => {
     const env = hostEnv({ PATH: 'p', HOST_TEST_GITHUB_TOKEN: 'a', GH_TOKEN: 'b', GITHUB_TOKEN: 'c', Copilot_GitHub_Token: 'd', COPILOT_HOME: 'real' }, { copilotHome: 'H', copilotCache: 'C', temp: 'T' });
     assert.deepEqual(env, { PATH: 'p', COPILOT_HOME: 'H', COPILOT_CACHE_HOME: 'C', TEMP: 'T', TMP: 'T' });
+  });
+  test('every other COPILOT_ variable of the caller is removed, so the host answers from its own model and provider', () => {
+    const env = hostEnv({ PATH: 'p', COPILOT_MODEL: 'm', copilot_provider_base_url: 'u', COPILOT_ALLOW_ALL: '1', COPILOT_SKILLS_DIRS: 's', COPILOTS: 'kept' }, { copilotHome: 'H', copilotCache: 'C' });
+    assert.deepEqual(env, { PATH: 'p', COPILOTS: 'kept', COPILOT_HOME: 'H', COPILOT_CACHE_HOME: 'C' });
+  });
+  test('a window that is still starting is handed to the caller at once, so a stop during the start reaches it', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'window-')), started = [];
+    // A program that is not there never publishes an endpoint, so the start ends as a missing host.
+    await assert.rejects(startWindow({ code: join(root, 'no-such-program'), root, folder: root, timeoutMs: 5000, onStart: (h) => started.push(h) }), NotShown);
+    assert.deepEqual(started.map((h) => typeof h.stop), ['function']);
+    rmSync(root, { recursive: true, force: true });
   });
 });
 
@@ -502,6 +513,17 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
     assert.equal(snapshotHome(d)['x.txt'], '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881');
     assert.deepEqual(homeDiff({ 'x.txt': '1', 'a/': 'dir', 'gone': '2' }, { 'x.txt': '3', 'a/': 'dir', 'new': '4' }), { added: ['new'], removed: ['gone'], changed: ['x.txt'], same: false });
     rmSync(d, { recursive: true, force: true });
+  });
+  test('the real home: a link is recorded by its target and not followed, one that points up its own tree included', () => {
+    const d = mkdtempSync(join(tmpdir(), 'home-')), out = mkdtempSync(join(tmpdir(), 'kit-'));
+    mkdirSync(join(d, 'skills')); writeFileSync(join(d, 'x.txt'), 'x'); writeFileSync(join(out, 'big.txt'), 'b');
+    symlinkSync(out, join(d, 'skills', 'kit'), 'junction'); symlinkSync(d, join(d, 'skills', 'self'), 'junction');
+    const snap = snapshotHome(d);
+    assert.deepEqual(Object.keys(snap).sort(), ['skills/', 'skills/kit', 'skills/self', 'x.txt']);
+    assert.match(snap['skills/kit'], /^link:.*kit-/);
+    assert.match(snap['skills/self'], /^link:.*home-/);
+    rmSync(join(d, 'skills', 'kit')); rmSync(join(d, 'skills', 'self'));
+    rmSync(d, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true });
   });
   test('a control counts only when the checks tied to its change fail', () => {
     const run = { checks: [{ name: 'tied one', ok: true }, { name: 'other', ok: true }] };

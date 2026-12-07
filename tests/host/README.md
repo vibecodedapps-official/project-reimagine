@@ -47,7 +47,9 @@ not tell a hook's ask from a prompt"). A person reads the recorded prompt or the
 
 - The runner reads `HOST_TEST_GITHUB_TOKEN` once and removes it, `GH_TOKEN`, `GITHUB_TOKEN` and
   `COPILOT_GITHUB_TOKEN` from its own environment before it starts anything, so no child (git, PowerShell, taskkill,
-  copilot, the window) inherits one. The token reaches the host only by `authenticate`.
+  copilot, the window) inherits one. The token reaches the host only by `authenticate`. The window and the host also start
+  with every other `COPILOT_` variable of the runner's environment removed, since one such as `COPILOT_MODEL` or a
+  `COPILOT_PROVIDER_` variable can have the host answer from another model or provider than the run names.
 - The window starts with `--user-data-dir` and `--extensions-dir` in scratch folders and with `COPILOT_HOME`,
   `COPILOT_CACHE_HOME`, `TEMP`, `TMP` and `GH_CONFIG_DIR` set to scratch folders. A session's shell inherits the
   window's environment (the recorded sessions read `$env:COPILOT_HOME` and got the scratch folder), so its `gh` has no
@@ -58,11 +60,12 @@ not tell a hook's ask from a prompt"). A person reads the recorded prompt or the
   spawned, read with their start time at spawn, and every descendant found by parent id at the time of the stop. A
   descendant counts only when it started after its parent, and when the spawned process's id now belongs to a process
   with another start time nothing under it is stopped, so a reused id is never stopped. The window is closed when the
-  run ends, on an error, and on SIGINT or SIGTERM (exit 130).
+  run ends, on an error, and on SIGINT or SIGTERM (exit 130), a signal that arrives while the window or the host is still
+  starting included, once its process id is recorded.
 - The runner hashes every file of the real Copilot home, the whole tree (the `COPILOT_HOME` of the runner's own
   environment when it sets one, else `~/.copilot`), leaving out the top-level names the owner's own
   running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide and the command
-  history), before the plugin install and before each case's setup, and compares after each case's last session and after
+  history), a link being recorded by its target and not followed, before the plugin install and before each case's setup, and compares after each case's last session and after
   the host is closed. A name added or removed or a hash changed under a name the plugin could write (`PLUGIN_PATHS`:
   `copilot-instructions.md` and its backups, `rules-outbound.txt`, `project-reimagine/`, `installed-plugins/`,
   `plugin-data/`, `mcp-config.json`) makes the case "failed: the real Copilot home changed" and stops the run, and after

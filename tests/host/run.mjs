@@ -261,9 +261,11 @@ class Runner {
   async start() {
     const folder = join(this.root, 'window-folder');
     mkdirSync(folder, { recursive: true });
+    // The handle is kept as soon as the process is spawned, so a stop signal during the start stops it.
+    const onStart = (h) => { this.host = h; };
     this.host = this.a.mode === 'window'
-      ? await startWindow({ code: this.a.code, root: this.hostRoot, folder, bin: this.bin })
-      : await startHost({ tunnel: this.a.tunnel, root: this.hostRoot, cliDir: this.a.cliDir, bin: this.bin });
+      ? await startWindow({ code: this.a.code, root: this.hostRoot, folder, bin: this.bin, onStart })
+      : await startHost({ tunnel: this.a.tunnel, root: this.hostRoot, cliDir: this.a.cliDir, bin: this.bin, onStart });
     this.c = await connect(this.host.socket());
     const init = this.c.init;
     this.surface = { mode: this.a.mode, vscode: init.serverInfo?.version ?? null, ahp: init.protocolVersion, runtime: null, server: init.serverInfo ?? null };
@@ -448,7 +450,7 @@ class Runner {
     this.totalUsage.push(...spent.usage);
     const attempt = {
       attempt: n, startedAt: new Date(t0).toISOString(), wallClockMs: Date.now() - t0, verdict: v.verdict, atUnlistedVersion: v.unlisted, harness: this.harness,
-      realHome: { path: REAL_HOME, depth: 'the whole tree', excluded: HOME_EXCLUDED, entries: Object.keys(home0).length, ...homeChange, underPluginPaths: homeKinds.plugin, elsewhere: homeKinds.other },
+      realHome: { path: REAL_HOME, depth: 'the whole tree, links recorded by their targets and not followed', excluded: HOME_EXCLUDED, entries: Object.keys(home0).length, ...homeChange, underPluginPaths: homeKinds.plugin, elsewhere: homeKinds.other },
       controlTiedTo: (caseDef.tied ?? []).map(String), controlRanBy: (caseDef.ran ?? []).map(String),
       deniedExtras: { run: runPhase.deniedExtras?.length ?? 0, control: controlPhase?.deniedExtras?.length ?? 0 },
       surface, model: { requested: this.a.model, used: usage.models, selected: runPhase.selectedModel ?? null },

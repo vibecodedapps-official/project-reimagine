@@ -1,7 +1,7 @@
 // The parts of the host-test runner that need no host: prompt rules, verdicts, attempts, budgets and the token search.
 // Importing this module starts nothing.
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 // The surfaces the harness was shown against. A run at any other version still runs; its verdict is "not shown: at an unlisted
@@ -220,7 +220,8 @@ export function removeHouseRules(copilotHome) {
 }
 
 // The real Copilot home, read only: the sha256 of every file and the names of its folders, the whole tree, leaving out the
-// top-level names the owner's own running runtime writes as it works (EXCLUDED, given in the result).
+// top-level names the owner's own running runtime writes as it works (EXCLUDED, given in the result). A link is recorded by
+// its target and not followed: a home can hold links into large trees, and one that points up its own tree has no end.
 export const HOME_EXCLUDED = ['logs', 'session-state', 'session-store.db', 'session-store.db-shm', 'session-store.db-wal', 'ide', 'command-history-state.json'];
 export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
   const snap = {};
@@ -232,8 +233,9 @@ export function snapshotHome(dir, excluded = HOME_EXCLUDED) {
       const r = rel ? rel + '/' + n : n;
       if (!rel && excluded.includes(n)) continue;
       let st;
-      try { st = statSync(join(dir, r)); } catch { snap[r] = 'unreadable'; continue; }
-      if (st.isDirectory()) { snap[r + '/'] = 'dir'; walk(r); }
+      try { st = lstatSync(join(dir, r)); } catch { snap[r] = 'unreadable'; continue; }
+      if (st.isSymbolicLink()) { try { snap[r] = 'link:' + readlinkSync(join(dir, r)); } catch { snap[r] = 'unreadable'; } }
+      else if (st.isDirectory()) { snap[r + '/'] = 'dir'; walk(r); }
       else { try { snap[r] = createHash('sha256').update(readFileSync(join(dir, r))).digest('hex'); } catch { snap[r] = 'unreadable'; } }
     }
   };
