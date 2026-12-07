@@ -65,7 +65,7 @@ not tell a hook's ask from a prompt"). A person reads the recorded prompt or the
 - The runner hashes every file of the real Copilot home, the whole tree (the `COPILOT_HOME` of the runner's own
   environment when it sets one, else `~/.copilot`), leaving out the top-level names the owner's own
   running runtime writes (`HOME_EXCLUDED` in lib.mjs: logs, session-state, the session store, ide and the command
-  history), a link being recorded by its target and not followed, before the plugin install and before each case's setup, and compares after each case's last session and after
+  history), a link being recorded by its target and not followed, except under a name the plugin could write, where what it points to is read too, before the plugin install and before each case's setup, and compares after each case's last session and after
   the host is closed. A name added or removed or a hash changed under a name the plugin could write (`PLUGIN_PATHS`:
   `copilot-instructions.md` and its backups, `rules-outbound.txt`, `project-reimagine/`, `installed-plugins/`,
   `plugin-data/`, `mcp-config.json`) makes the case "failed: the real Copilot home changed" and stops the run, and after

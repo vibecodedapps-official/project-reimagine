@@ -514,6 +514,20 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
     assert.deepEqual(homeDiff({ 'x.txt': '1', 'a/': 'dir', 'gone': '2' }, { 'x.txt': '3', 'a/': 'dir', 'new': '4' }), { added: ['new'], removed: ['gone'], changed: ['x.txt'], same: false });
     rmSync(d, { recursive: true, force: true });
   });
+  test('the real home: what a link under a name the plugin could write points to is read, so a write through the link shows', () => {
+    const d = mkdtempSync(join(tmpdir(), 'home-')), out = mkdtempSync(join(tmpdir(), 'kit-'));
+    writeFileSync(join(out, 'a.txt'), 'one');
+    symlinkSync(out, join(d, 'installed-plugins'), 'junction'); symlinkSync(d, join(d, 'plugin-data'), 'junction');
+    const before = snapshotHome(d);
+    assert.deepEqual(Object.keys(before).sort(), ['installed-plugins', 'installed-plugins/a.txt', 'plugin-data']);
+    assert.equal(before['installed-plugins/a.txt'], '7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed');
+    writeFileSync(join(out, 'a.txt'), 'two'); writeFileSync(join(out, 'b.txt'), 'new');
+    const diff = homeDiff(before, snapshotHome(d));
+    assert.deepEqual(diff, { added: ['installed-plugins/b.txt'], removed: [], changed: ['installed-plugins/a.txt'], same: false });
+    assert.deepEqual(homeChangeKinds(diff), { plugin: ['installed-plugins/a.txt', 'installed-plugins/b.txt'], other: [] });
+    rmSync(join(d, 'installed-plugins')); rmSync(join(d, 'plugin-data'));
+    rmSync(d, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true });
+  });
   test('the real home: a link is recorded by its target and not followed, one that points up its own tree included', () => {
     const d = mkdtempSync(join(tmpdir(), 'home-')), out = mkdtempSync(join(tmpdir(), 'kit-'));
     mkdirSync(join(d, 'skills')); writeFileSync(join(d, 'x.txt'), 'x'); writeFileSync(join(out, 'big.txt'), 'b');
