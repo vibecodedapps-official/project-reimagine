@@ -102,7 +102,7 @@ Record HEAD (`git rev-parse HEAD` in the checkout in use) as the planning snapsh
 
 ## 0.6 Prompts seen
 
-1. Record in `run.md` every question asked and every call denied in Step 0, with its outcome. The host does not show a session the approval prompts for its tool calls, so `run.md` never says that none occurred. A prompt the statement did not predict makes the run attended; a predicted question that was asked counts as predicted.
+1. Record in `run.md` every question asked and every call denied in Step 0, with its outcome. The host does not show a session the approval prompts for its tool calls, so `run.md` never says that none occurred. A question the statement did not predict makes the run attended once it is answered, and a denied call does not; a predicted question that was asked counts as predicted.
 2. Mark step `"0"` complete in `steps.json`.
 3. Branch creation and the baseline wait for Step 3.7.
 4. On an existing record with no new work (`record.md`, An existing record, item 8), Steps 1 to 5 are reused: read `steps/4-build.md`, run 3.7.2 and 3.7.4 there, and go to Step 6. A plan-only run ends `plan-only` instead.
