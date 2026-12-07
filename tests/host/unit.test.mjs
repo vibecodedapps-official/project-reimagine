@@ -12,7 +12,7 @@ import { CASES as CASES6 } from './item6.mjs';
 import { answer as ghAnswer } from './gh-stub.mjs';
 import { CASES as CASES12, SENTINEL_WORD, TOYS, commandWords, ghRead, gitRead, jsonObjects, observe as observe12, pickNothing, pickRecommended, stateCall, writeGhShims, writeToys } from './item12.mjs';
 import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
-import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
+import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, homeLinks, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES, answerInput, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents, questionOutcome } from './run.mjs';
 
 const pipePath = (name) => (process.platform === 'win32' ? '\\\\.\\pipe\\' + name + '-' + process.pid : join(tmpdir(), name + '-' + process.pid + '.sock'));
@@ -514,18 +514,23 @@ describe('item 6 and 8 rules, lookups and run bookkeeping', () => {
     assert.deepEqual(homeDiff({ 'x.txt': '1', 'a/': 'dir', 'gone': '2' }, { 'x.txt': '3', 'a/': 'dir', 'new': '4' }), { added: ['new'], removed: ['gone'], changed: ['x.txt'], same: false });
     rmSync(d, { recursive: true, force: true });
   });
-  test('the real home: what a link under a name the plugin could write points to is read, so a write through the link shows', () => {
+  test('the real home: a link at or under a name the plugin could write is named, and the runner starts nothing over such a home', () => {
     const d = mkdtempSync(join(tmpdir(), 'home-')), out = mkdtempSync(join(tmpdir(), 'kit-'));
-    writeFileSync(join(out, 'a.txt'), 'one');
-    symlinkSync(out, join(d, 'installed-plugins'), 'junction'); symlinkSync(d, join(d, 'plugin-data'), 'junction');
-    const before = snapshotHome(d);
-    assert.deepEqual(Object.keys(before).sort(), ['installed-plugins', 'installed-plugins/a.txt', 'plugin-data']);
-    assert.equal(before['installed-plugins/a.txt'], '7692c3ad3540bb803c020b3aee66cd8887123234ea0c6e7143c0add73ff431ed');
-    writeFileSync(join(out, 'a.txt'), 'two'); writeFileSync(join(out, 'b.txt'), 'new');
-    const diff = homeDiff(before, snapshotHome(d));
-    assert.deepEqual(diff, { added: ['installed-plugins/b.txt'], removed: [], changed: ['installed-plugins/a.txt'], same: false });
-    assert.deepEqual(homeChangeKinds(diff), { plugin: ['installed-plugins/a.txt', 'installed-plugins/b.txt'], other: [] });
-    rmSync(join(d, 'installed-plugins')); rmSync(join(d, 'plugin-data'));
+    writeFileSync(join(out, 'a.txt'), 'one'); mkdirSync(join(d, 'project-reimagine')); mkdirSync(join(d, 'skills'));
+    const links = [join(d, 'installed-plugins'), join(d, 'project-reimagine', 'rules'), join(d, 'skills', 'kit')];
+    for (const l of links) symlinkSync(out, l, 'junction');
+    const snap = snapshotHome(d);
+    assert.deepEqual(Object.keys(snap).sort(), ['installed-plugins', 'project-reimagine/', 'project-reimagine/rules', 'skills/', 'skills/kit']);
+    assert.deepEqual(homeLinks(snap), ['installed-plugins', 'project-reimagine/rules']);
+    assert.deepEqual(homeLinks({ 'installed-plugins/': 'dir', 'installed-plugins/a.txt': '7692', 'skills/kit': 'link:x' }), []);
+    // No token reaches the runner, so it ends before it starts anything, whichever of its two refusals it gives.
+    const env = { ...process.env, COPILOT_HOME: d };
+    for (const k of Object.keys(env)) if (/token/i.test(k)) delete env[k];
+    const host = dirname(fileURLToPath(import.meta.url));
+    const r = spawnSync(process.execPath, [join(host, 'run.mjs'), '--mode', 'window', '--plugins', join(host, '..', '..', 'plugins')], { env, encoding: 'utf8' });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /\(installed-plugins, project-reimagine\/rules\)/);
+    for (const l of links) rmSync(l);
     rmSync(d, { recursive: true, force: true }); rmSync(out, { recursive: true, force: true });
   });
   test('the real home: a link is recorded by its target and not followed, one that points up its own tree included', () => {

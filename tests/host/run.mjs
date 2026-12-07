@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CODE_EXE, NotShown, PluginFault, TUNNEL_EXE, connect, fileUri, hostEnv, newSessionUri, startHost, startWindow, survivors, takeSecrets } from './ahp.mjs';
-import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
+import { FAILED, HOME_EXCLUDED, PASSED, answerTool, findSecret, gateStop, homeChangeKinds, homeDiff, homeLinks, inputAnswers, matchRule, mayRun, notShown, overBudget, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES as ITEM6 } from './item6.mjs';
 import { CASES as ITEM8, scriptRunner } from './item8.mjs';
 import { CASES as ITEM12, writeGhShims, writeToys } from './item12.mjs';
@@ -473,14 +473,16 @@ async function main() {
   const token = takeSecrets(process.env);
   let args;
   try { args = parseArgs(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(2); }
+  // The real Copilot home is read before the plugin install and again after the host is closed. A write through a link would
+  // not show in it, so nothing is started over a home that holds one where the plugin could write.
+  const home0 = snapshotHome(REAL_HOME), linked = homeLinks(home0);
+  if (linked.length) { console.error('the real Copilot home holds a link at or under a name the plugin could write (' + linked.join(', ') + '), and a write through it would not show: nothing is run'); process.exit(2); }
   if (!token) { console.error('HOST_TEST_GITHUB_TOKEN is not set'); process.exit(2); }
   mkdirSync(args.out, { recursive: true });
   const r = new Runner(args, token);
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { r.c?.close(); } catch { /* closed */ } r.host?.stop(); process.exit(130); });
   const results = [];
   let fatal;
-  // The real Copilot home is read before the plugin install and again after the host is closed.
-  const home0 = snapshotHome(REAL_HOME);
   try {
     r.doInstall();
     await r.start();
