@@ -37,6 +37,8 @@ All names are relative to the record directory. Times in every file are copied f
 
 The bodies, comment texts and ticket records (`pr-body*.md`, `comment-<n>.md`, `ticket-*.md`, `record-*.md`, `item-*.md`) are never committed.
 
+Every record file that holds prose, `inputs.md`, `plan.md`, `run.md` and `report.md` among them, is written and appended with the file tool, never by a shell command: a command that carries a record's text can be refused as a post, and a refused call ends the run `blocked` (SKILL.md, Approval scope, rule 3).
+
 No run rewrites a file a prior run wrote, except `steps.json`, `plan.md`, `inputs.md` and `run.md` (the last three appended), and `report.md`, `handoff.md`, `audit-manifest.json`, the exports and the files under `scratch/` (rewritten). The counters keep `pre-<n>`, `comment-<n>`, `commit-<k>` and `text-<k>` apart. The other per-run files (`diff*.patch`, `pr-body*.md`, `ticket-*.md`, `record-*.md`, `item-*.md`) take a run suffix from run 2 on: `-run<n>` before the extension, with `<n>` the run's number, as in `diff-run2.patch`, `pr-body-run2.md`, `pr-body-app-infra-run2.md`, `ticket-68-run2.md` and `item-2-record-run2.md`. Within one run, a later write of the same file replaces it.
 
 `run.md` holds, per run:

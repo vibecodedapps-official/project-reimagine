@@ -52,7 +52,7 @@ The first text of your reply is the echo line:
 
 The echo is redacted with the credential scan of Step 0.1, whose shapes follow. A key named `password`, `passwd`, `secret`, `token`, `api_key`, `apikey`, `client_secret`, `private_key` or `connection_string` (case-insensitive) anywhere in a line, in the form `key: value`, `"key": "value"` or `key=value`, with a non-empty value. The value starts after `:` or `=` and any spaces; a quoted value is the text inside its quotes, any other runs to the next space, comma or quote. Also a fenced block or a `{ ... }` block under a heading that contains `cred`, `secret` or `password`; `AKIA` followed by sixteen uppercase letters or digits; a PEM header (`-----BEGIN` followed by a key or certificate type). Print each matched value as `<redacted: key>`, where `key` is the matched key name in lowercase; an `AKIA` match as `<redacted: aws_access_key>`; a PEM header with everything after it as one `<redacted: pem_key>`; a matched block as one `<redacted: block>`. Branch slugs come from the redacted text. Ticket text obtained by any means passes the same scan before it is written anywhere.
 
-Then run only the id-resolution reads the ids need: `git remote -v` for a bare number, `gh`, `az`, an MCP read, a file read. With "primary <path>", run them on that checkout: `git -C <path> remote -v`, which may prompt, and `gh` with `-R <host>/<owner>/<repo>` of its `origin`, else of its only remote. A request with no ids needs none. Then print the reading block as your next text. It always prints, and it comes before any other tool call, the read of `steps/0-preflight.md` included:
+Then run only the id-resolution reads the ids need: `git remote -v` for a bare number, `gh`, `az`, an MCP read, a file read. With "primary <path>", run them on that checkout: `git -C <path> remote -v`, which may prompt, and `gh` with `-R <host>/<owner>/<repo>` of its `origin`, else of its only remote. A request with no ids needs none. Then print the reading block as your next text. It always prints, in its four lines and from your own reading, even where an earlier reply or the skill that started the run has summed the request up, and it comes before any other tool call, the read of `steps/0-preflight.md` included:
 
 ```
 Tickets: #68 (gh), AB#4567 (mcp:ado_get_work_item), AB#4580 (unresolved: the work item read failed; paste its text or name a file that holds it; continuing without it)
@@ -158,7 +158,7 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 
 ## Configuration
 
-`.reimagine.json` at the primary repository's root. Every key is optional; the values shown are the defaults, except `checks`, `base` and `branch-prefix`, which are examples.
+`.reimagine.json` at the primary repository's root; a linked worktree that holds none takes its main checkout's (Step 0.1). Every key is optional; the values shown are the defaults, except `checks`, `base` and `branch-prefix`, which are examples.
 
 ```json
 {
@@ -203,7 +203,7 @@ Read each file at its point and not before. A sentence that only says where a la
 
 - `steps/0-preflight.md`: after the reading block.
 - `steps/1-plan.md`: at the start of Step 1. Also, for its Reviewer request, before a Step 5 pass or a CI repair pass in a run that has not read it.
-- `steps/4-build.md`: when Step 3 ends with a final plan in a run that is not plan-only. Read it at 3.6 when the plan is to be confirmed, else at 3.7. On an existing record with no new work, read it at the end of Step 0 to run the steps that `record.md`, An existing record, item 8, leaves.
+- `steps/4-build.md`: when Step 3 ends with a final plan in a run that is not plan-only. Read it at 3.6 when the plan is to be confirmed, else at 3.7. On an existing record with no new work, read it at the end of Step 0 to run the steps that `record.md`, An existing record, item 8, leaves. Its item 6.1 alone is read at Step 0.1 in a run with no `checks` key.
 - `steps/7-publish.md`: at the start of Step 7.
 - `risk.md`: at Step 1.6, and whenever the floor is judged.
 - `record.md`: at Step 0.2 when the run's record directory exists, else at Step 0.5.
