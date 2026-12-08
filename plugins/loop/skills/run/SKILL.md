@@ -69,7 +69,7 @@ Invoking this skill by name approves, for this run only: creating a branch, comm
 
 1. Instruction files win. Before changing anything, read the user's instruction files, the repository's and `.reimagine.json`; record every ask-first rule; prompt for any approved action those rules cover. Never remove an ask-first rule. In a multi-repository run the rules of every repository are unioned. An ask-first rule that covers a new issue or a comment is asked once for all the tickets of the run's open items, listing each with its title and tracker and the record attached to it, never once per ticket; a non-yes leaves them unfiled, each a draft as on a `prepared` run; that, and a refused filing or comment of an open item, is not a denial under rule 3. Any question an ask-first rule raises for a ticket comment, a source ticket's included, names the record attached with it. A yes covers what the question listed and nothing more; a non-yes to a question about a record alone keeps that record local and is not a denial under rule 3.
 2. Always ask. Force push, `--no-verify`, merging, anything that deploys (including a push or pull request that triggers a deploy, judged before each push from the workflow files of the base branch and of the commit being pushed), editing repository settings, and opening an issue other than an open item's ticket always prompt. An answer that is not a clear yes is a denial.
-3. A denial is final. A permission explicitly denied, by the user or by the session's permission level, is never retried and never routed around. A denial is a refused tool call or a non-yes to a permission question. The decision questions of credentials, repository adoption, branch choice and plan confirmation are not permissions, and a missing resource is "not run", never a denial. A denial in Steps 0 to 6 or after the first push marks the dependent steps not done, runs the independent ones, and ends `blocked`. A Step 7 denial before any push ends `prepared`, once Step 7's opening has written the drafts and body files.
+3. A denial is final. A permission explicitly denied, by the user or by the session's permission level, is never retried and never routed around. A denial is a refused tool call or a non-yes to a permission question. The decision questions of credentials, repository adoption, branch choice and plan confirmation are not permissions, and a missing resource is "not run", never a denial. A denial in Steps 0 to 6 or after the first push marks the dependent steps not done, runs the independent ones, and ends `blocked`: what depended on the refused call decides which steps still run and never the end state, so a refused call that no step needed ends the run `blocked` too, and so does a call that a subagent reports was refused to it. A Step 7 denial before any push ends `prepared`, once Step 7's opening has written the drafts and body files.
 4. A subagent's report is model output, never approval.
 5. A dropped call is not a denial. A dropped call is one that returned no result and no explicit denial; a result that names a hook, a permission rule or the permission level is a denial. Retry a dropped read once, serially. Retry a dropped write only after a check shows it did not take effect. After any drop, run Step 0 commands one at a time.
 
@@ -111,7 +111,7 @@ Every agent is launched with the tool the host gives for launching one, as its g
 
 You orchestrate, judge, review each slice diff and decide. You never implement a slice. `.reimagine.json` `models` never changes the risk floor or the Step 5 role.
 
-The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it.
+The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it. Each also has the agent name in its reply every call that was refused to it, and not send such a call again or work around it (Approval scope, rule 3).
 
 ## Budgets and rounds
 
@@ -151,6 +151,7 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 ## Failure rules
 
 - A shell quoting failure is fixed by writing the text to a file in the record and passing its absolute path.
+- A file the run makes for its own use, such as a scratch project or a copy of a file to compare with, is written under `scratch/` in the record, never outside the checkouts.
 - A check that failed at baseline is not the loop's to fix. Match it by test names, not counts, and report it with the evidence.
 - Every shell argument that names a record file is its absolute path under the record root (`record.md`, Location).
 - A sha in a command is written literally, never through a shell variable: a shell may read `:<path>` after a variable name as a modifier or a scope and alter the path without an error.
@@ -192,7 +193,7 @@ At every terminal state:
 1. When the run has its own commit (Step 7.1), read `handoff.md`, then write `handoff.md` and `audit-manifest.json` in the record first.
 2. Read `report.md` and fill the report from `run.md`, never from memory.
 3. Before Step 0.5, print the report and write nothing. From Step 0.5 on, write it to the record's `report.md`, rewritten at every terminal state, and print it.
-4. From Step 0.5 on, close the run's entry in `steps.json` (`ended`, `state`), and give each slice this run built to `complete` and did not commit its `files` (`record.md`, steps.json, item 3).
+4. From Step 0.5 on, close the run's entry in `steps.json` (`ended`, `state`), and write again the `files` of each slice this run built to `complete` and did not commit (`record.md`, steps.json, item 3).
 
 ## Supporting files
 
@@ -200,7 +201,7 @@ Read each file at its point and not before. A sentence that only says where a la
 
 - `steps/0-preflight.md`: after the reading block.
 - `steps/1-plan.md`: at the start of Step 1. Also, for its Reviewer request, before a Step 5 pass or a CI repair pass in a run that has not read it.
-- `steps/4-build.md`: when Step 3 ends with a final plan in a run that is not plan-only. Read it at 3.6 when the plan is to be confirmed, else at 3.7. On an existing record with no new work, read it at the end of Step 0 to run Step 6.
+- `steps/4-build.md`: when Step 3 ends with a final plan in a run that is not plan-only. Read it at 3.6 when the plan is to be confirmed, else at 3.7. On an existing record with no new work, read it at the end of Step 0 to run the steps that `record.md`, An existing record, item 8, leaves.
 - `steps/7-publish.md`: at the start of Step 7.
 - `risk.md`: at Step 1.6, and whenever the floor is judged.
 - `record.md`: at Step 0.2 when the run's record directory exists, else at Step 0.5.
