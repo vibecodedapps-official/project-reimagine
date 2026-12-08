@@ -75,7 +75,7 @@ Run `/rules --remove` before you uninstall `rules` if you want the block out of 
 | `reimagine` | 0.1.1 | 0.1.1 |
 | `review` | 0.1.1 | 0.1.9 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `dca53a984b124774ebb81add564f55a14eddd91c` of 2026-12-08. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 25, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `a725bcf79a9c86dc27a177b465be8f362033a67a` of 2026-12-08. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 25, records each read of the source and what the port changed.
 
 ## Development
 
