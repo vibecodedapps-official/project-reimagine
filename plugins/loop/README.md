@@ -1,8 +1,8 @@
 # loop
 
-The port of reimagine-engine's `loop` plugin 0.1.45 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+The port of reimagine-engine's `loop` plugin 0.1.46 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5 and 0.1.6 have not run on the host.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6 and 0.1.7 have not run on the host.
 
 ## Requirements
 
@@ -103,7 +103,7 @@ When the run wrote the handoff and the change has 500 or more changed lines, the
 
 ## Configuration
 
-An optional `.reimagine.json` at the repository root. Every key is optional; the values shown are the defaults, except `checks`, `base` and `branch-prefix`, which are examples. An untracked one is added to `.git/info/exclude`, so it does not make the tree dirty; to commit it after that, use `git add -f .reimagine.json`. When a branch the run switches to tracks an ignored file, one the exclude file hides such as `.reimagine.json` included, the run ends `blocked` and names it, instead of letting git overwrite your copy.
+An optional `.reimagine.json` at the repository root. Every key is optional; the values shown are the defaults, except `checks`, `base` and `branch-prefix`, which are examples. An untracked one is added to `.git/info/exclude`, so it does not make the tree dirty; to commit it after that, use `git add -f .reimagine.json`. When a branch the run switches to tracks an ignored file, one the exclude file hides such as `.reimagine.json` included, the run ends `blocked` and names it, instead of letting git overwrite your copy. A run in a linked worktree that has no `.reimagine.json` of its own reads the main checkout's.
 
 ```json
 {
@@ -117,7 +117,7 @@ An optional `.reimagine.json` at the repository root. Every key is optional; the
 ```
 
 - `commit`: with `true`, the run commits a snapshot of the plan and report to the branch.
-- `checks`: the commands to run as checks. Without it the loop finds the repository's test, lint, typecheck and build commands. With a `checks` key those commands are the ones run, and the loop still reads the manifests and the CI jobs and names each CI job no configured check covers as deferred to CI, in its log and the report. `dotnet build` and `dotnet test` are found only where the root holds one solution or one project, so a repository that keeps its solution in a subfolder names its commands here.
+- `checks`: the commands to run as checks. Without it the loop finds the repository's test, lint, typecheck and build commands. With a `checks` key those commands are the ones run, and the loop still reads the manifests and the CI jobs and names each CI job no configured check covers as deferred to CI, in its log and the report. `dotnet build` and `dotnet test` are found only where the root holds one solution or one project, so a repository that keeps its solution in a subfolder names its commands here. When it finds no local check, the loop says so before it starts work and goes on with none.
 - `timeouts`: minutes for each implementer call (`subagent`), each review pass (`review`), each check (`check`) and the CI wait (`ci`), and the whole run (`run`). `subagent` and `review` stop no call, so an agent that does not return holds the run; an overrun is named in the report. `check` is the limit of each check: a check waits the lesser of that budget and the longest wait the shell tool takes, and is read again until it ends or the budget is spent. `run` counts the waits at the host's prompts, which a session cannot time, so under Manual permissions a run can reach it sooner than its minutes suggest; the wait for an answer to a question the run asks is left out.
 - `base`: the branch the review and the pull request are based on; without it, the repository's default branch. `base <branch>` in the request wins over the key.
 - `draft`: with `false`, the pull request opens ready for review instead of as a draft, as `not a draft` in the request does.

@@ -43,7 +43,7 @@ test('R25: the block version is the version in the manifest of the plugin root',
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
   assert.equal(plan(null, { texts, options: ['core'] }).digest, '753b326454f0318e');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '4a77b823f592abdc');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, 'f4ea1b591aaf1511');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
