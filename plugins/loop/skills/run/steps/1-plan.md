@@ -6,7 +6,7 @@ At the start of each of Steps 1, 2 and 3, take the time (SKILL.md, The time). Th
 
 ## Reviewer request
 
-Step 3 sends it to the plan reviewer. Step 5 sends it to the final reviewer (`steps/4-build.md`, 5.2), with the changes named below. Both are fresh agents, launched as SKILL.md, Roles and models, says, at `models.reviewer` where the key names one. Each reads and reports, and never edits a file, runs a command that changes anything, or posts anything.
+Step 3 sends it to the plan reviewer. Step 5 sends it to the final reviewer (`steps/4-build.md`, 5.2), with the changes named below. Both are fresh agents, launched as SKILL.md, Roles and models, says, at `models.reviewer` where the key names one. Each reads and reports, and never edits a file, runs a command that changes anything, or posts anything, and its reply offers no edit (SKILL.md, Roles and models).
 
 Give the reviewer:
 
@@ -49,7 +49,7 @@ Never adopt multi-repository scope from prose alone. The gate stays in force for
 
 ## Step 2: plan
 
-Write `plan.md`. For each input: scope, acceptance criteria, buildable status and the effect of its change. Across the inputs: shared changes, migrations and API changes, tests, checks, the order of work, and the slices. For each slice: the files it owns (created files included, and the manifest and lockfile of a dependency the plan adds, owned by the first slice in the order of work that needs it), the inputs it serves by their normalized ids (`record.md`, steps.json, item 1) or by `text-<k>.md` for a description, the change, the criteria it serves, the tests, the checks, and the implementer (at `models.implementer` where the key names one). The plan's checks are those of Step 6.1 (`steps/4-build.md`): with a `checks` key, its commands alone, and a CI job no configured check covers is named as deferred to CI, not added as a check.
+Write `plan.md`. For each input: scope, acceptance criteria, buildable status and the effect of its change. Across the inputs: shared changes, migrations and API changes, tests, checks, the order of work, and the slices. For each slice: the files it owns (created files included, and the manifest and lockfile of a dependency the plan adds, owned by the first slice in the order of work that needs it), the inputs it serves by their normalized ids (`record.md`, steps.json, item 1) or by `text-<k>.md` for a description, the change, the criteria it serves, the tests, each with the change it must fail without, the checks, and the implementer (at `models.implementer` where the key names one). The plan's checks are those of Step 6.1 (`steps/4-build.md`): with a `checks` key, its commands alone, and a CI job no configured check covers is named as deferred to CI, not added as a check.
 
 The effect of an input's change is what changes for the people who use the product, and for whatever already exists and depends on the changed behavior, such as stored data and work that runs with no person asking for it. Where no one would notice the change, say so, and name the input the work serves or say that it stands alone. An effect the change must not have, such as stored records left as they are, is part of the statement and adds no acceptance criterion; one the ticket itself states stays a criterion. No input is refused, ranked or labeled for its statement, no list is ordered by it, and the statement changes no buildable status; the order of work follows the work's dependencies.
 

@@ -61,7 +61,7 @@ Scope: primary C:/src/app; also edit C:/src/app-infra
 Effort: thorough (reviewers at high; risk floor not yet judged)
 ```
 
-Each ticket names how it resolved: `gh`, `az boards`, `mcp:<tool>`, `file`, `text`. Mode is one of `build and publish`, `plan only`, `build without publishing`, plus `; continue branch <b>`, `; base <branch>` when the request or `.reimagine.json` names a base branch, `; not a draft` when either says so, and `; confirm the plan` when they apply. A pull request reference, "continue <branch>", or an existing record (Step 0 finds it by ticket id or by the predicted branch) makes the run a continuation. The Scope line names the primary checkout in use, the session's or the path "primary <path>" names, then each "also edit" path. The Effort line names the word you read, or `default` when there is none. The block has no length cap.
+Each ticket names how it resolved: `gh`, `az boards`, `mcp:<tool>`, `file`, `text`. On an Azure DevOps remote a work item is named `<type> <n>`, as in `Feature 4567 (az boards)`, here and wherever the run names it to a person: in the headings and prose of the plan, in each question and in the report. `<type>` is its `System.WorkItemType` from the read, else `Work item`. `AB#<n>` stays a form of the request, and a normalized id stays wherever a file gives one, a slice's inputs in `plan.md` among them. Mode is one of `build and publish`, `plan only`, `build without publishing`, plus `; continue branch <b>`, `; base <branch>` when the request or `.reimagine.json` names a base branch, `; not a draft` when either says so, and `; confirm the plan` when they apply. A pull request reference, "continue <branch>", or an existing record (Step 0 finds it by ticket id or by the predicted branch) makes the run a continuation. The Scope line names the primary checkout in use, the session's or the path "primary <path>" names, then each "also edit" path. The Effort line names the word you read, or `default` when there is none. The block has no length cap.
 
 ## Approval scope
 
@@ -111,7 +111,7 @@ Every agent is launched with the tool the host gives for launching one, as its g
 
 You orchestrate, judge, review each slice diff and decide. You never implement a slice. `.reimagine.json` `models` never changes the risk floor or the Step 5 role.
 
-The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it. Each also has the agent name in its reply every call that was refused to it, and not send such a call again or work around it (Approval scope, rule 3).
+The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it. Each also has the agent name in its reply every call that was refused to it, and not send such a call again or work around it (Approval scope, rule 3). Each names the output it allows: for an implementer the files of its slice and its reply, and for an agent that reads and reports its reply alone, which gives its findings and offers no edit.
 
 ## Budgets and rounds
 
@@ -158,7 +158,7 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 
 ## Configuration
 
-`.reimagine.json` at the primary repository's root. Every key is optional; the values shown are the defaults, except `checks` and `base`, which are examples.
+`.reimagine.json` at the primary repository's root. Every key is optional; the values shown are the defaults, except `checks`, `base` and `branch-prefix`, which are examples.
 
 ```json
 {
@@ -166,7 +166,8 @@ One mechanic serves every question the run asks: credentials, repository adoptio
   "checks": ["npm test", "npm run lint"],
   "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
   "base": "main",
-  "draft": true
+  "draft": true,
+  "branch-prefix": "feature/"
 }
 ```
 
@@ -176,15 +177,16 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 - `models`: `implementer`, `reviewer` and `reader`, each a model id as the host lists it; a role with no key is launched with no model named, and there is no default name. `reviewer` serves the plan reviewer and the final reviewer. A value that is one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed: the role runs with no model named, and the report says so. `fallback-reviewer` is the source's key and is skipped without a report.
 - `base`: the base branch Step 0.2 fetches, which the review's merge-base and the pull request use; without it, the remote's default branch. "base <branch>" in the request wins over the key.
 - `draft`: with `false`, Step 7.2 opens the pull request ready for review, as "not a draft" in the request does.
+- `branch-prefix`: the start of the predicted branch name, in place of `fix/`, `feat/` or `work/` (Record, item 2). It changes no branch the request names and none a record holds; a record of text inputs alone is found by the predicted name, so a later run finds it only while the key is as it was.
 
-The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored. A file that does not parse ends preflight `blocked`.
+The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored, except that a bad `branch-prefix` ends preflight `blocked` in a run that predicts its branch name. A file that does not parse ends preflight `blocked`.
 
 ## Record
 
 The record lives at `.reimagine/loop/<branch-slug>/` in the primary repository's record root (`record.md`, Location), keyed by branch so a second invocation finds it. `steps.json` is the only record of completion. `record.md` holds the layout, the files and the rules; read it at Step 0.5.
 
 1. `<branch-slug>` is the branch name lowercased, with each run of characters outside `[a-z0-9]` replaced by `-`, cut to at most 60 characters, then trailing `-` removed. For `feat/68-4567-export` it is `feat-68-4567-export`.
-2. The branch is known at preflight. It is the continued branch; else the "on branch" name; else the branch of the one existing record that holds one of the request's tickets, which Step 0.2 finds by ticket id, so adding or reordering tickets keeps the branch; else the predicted name: `fix/<ids>-<slug>` when any ticket is labeled bug or titled "fix" (any case), else `feat/<ids>-<slug>` when there is a ticket, else `work/<slug>`. `<ids>` are the ticket numbers joined with `-`. `<slug>` comes from the first ticket's title, else the redacted description, else the file name, made mechanically so every run predicts the same name: lowercase it, replace each run of characters outside `[a-z0-9]` with `-`, drop `-` at both ends, keep the first 40 characters even when that cuts a word, then drop a trailing `-`. For the title "count() should accept an optional predicate" the slug is `count-should-accept-an-optional-predicat`. A predicted name that matches an existing local or remote branch with no record ends preflight `blocked`.
+2. The branch is known at preflight. It is the continued branch; else the "on branch" name; else the branch of the one existing record that holds one of the request's tickets, which Step 0.2 finds by ticket id, so adding or reordering tickets keeps the branch; else the predicted name: `fix/<ids>-<slug>` when any ticket is labeled bug or titled "fix" (any case), else `feat/<ids>-<slug>` when there is a ticket, else `work/<slug>`. With `.reimagine.json` `branch-prefix`, its value stands in place of `fix/`, `feat/` and `work/` alike, written as it is, so it ends with the separator the name needs: `feature/` gives `feature/<ids>-<slug>`, or `feature/<slug>` with no ticket. `<ids>` are the ticket numbers joined with `-`. `<slug>` comes from the first ticket's title, else the redacted description, else the file name, made mechanically so every run predicts the same name: lowercase it, replace each run of characters outside `[a-z0-9]` with `-`, drop `-` at both ends, keep the first 40 characters even when that cuts a word, then drop a trailing `-`. For the title "count() should accept an optional predicate" the slug is `count-should-accept-an-optional-predicat`. A predicted name that matches an existing local or remote branch with no record ends preflight `blocked`.
 
 ## Final report handling
 

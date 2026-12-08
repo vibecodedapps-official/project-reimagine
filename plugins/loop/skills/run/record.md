@@ -62,6 +62,7 @@ No run rewrites a file a prior run wrote, except `steps.json`, `plan.md`, `input
 
 ```json
 {
+  "recover": "After a compaction, or when you cannot account for your state, stop. Before any other action read the loop skill's SKILL.md again and make the reads its Compaction recovery section names.",
   "branch": "feat/68-4567-export",
   "tickets": ["github:owner/app#68", "ado:org/project#4567"],
   "runs": [
@@ -89,6 +90,7 @@ No run rewrites a file a prior run wrote, except `steps.json`, `plan.md`, `input
 7. In Step 0 the entry is written at the end of 0.5, once `inputs.md` exists, and marked `complete` at 0.6.
 8. Write the whole file each time with the file tool, keeping every entry you did not change.
 9. Only you write `steps.json`; an implementer never does.
+10. `recover` is the first key and holds the sentence the example shows, word for word. Every write keeps it. It sends a session that opens this file without that section in mind to Compaction recovery in SKILL.md, which alone names the reads.
 
 ## An existing record
 
