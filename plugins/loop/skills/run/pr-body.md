@@ -16,6 +16,7 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 <a check not run because only the merge or a deploy after it runs it, with what to watch; a check that fails without this change too, with the evidence (on a continued branch, a baseline failure is written as failing at the branch's start commit)>
 <for a new pull request on a continued branch: this branch carries <n> commits from before this change; they were reviewed with it, and they are listed here>
 <commits on the branch that are not the loop's, as `steps/7-publish.md`, 7.2, says>
+<each question `run.md` records as due before the merge and no later line of it records as answered (`tickets.md`, Open items): the question in one line and who answers it>
 
 ## Follow-ups
 <one line per ticket: what it holds, in one line, and its ticket reference; "none">
@@ -41,7 +42,7 @@ Closing rules:
 - One line per ticket.
 - A file input and a text input get no closing line.
 - Across repositories only the pull request in the ticket's own repository closes it. Every other pull request cites it as `Refs <owner>/<repo>#<n>`.
-- On `github` write an Azure DevOps ticket as `Refs AB#<n>`. On an Azure DevOps remote write it as `Refs [<type> <n>](https://dev.azure.com/<org>/<project>/_workitems/edit/<n>)`. `<type>` is the work item's `System.WorkItemType` from the read the reading step made, else `Work item`. `<project>` is its `System.TeamProject` from that read, else the remote's project, with each space written `%20`. `<org>` is the remote's organization (SKILL.md, Reading the request). On any other host write `Refs AB#<n>`.
+- On `github` write an Azure DevOps ticket as `Refs AB#<n>`. On an Azure DevOps remote write it as `Refs [<type> <n>](https://dev.azure.com/<org>/<project>/_workitems/edit/<n>)`. `<type> <n>` is the work item's name (SKILL.md, Reading the request). `<project>` is its `System.TeamProject` from the read the reading step made, else the remote's project, with each space written `%20`. `<org>` is the remote's organization (SKILL.md, Reading the request). On any other host write `Refs AB#<n>`.
 - Write a Salesforce ticket as `Refs` and the case number. No Azure DevOps or Salesforce line closes anything.
 - A `Refs` line does not attach the work item to the pull request. The `prepared` report asks the user to link the work items with the host's own tooling.
 
