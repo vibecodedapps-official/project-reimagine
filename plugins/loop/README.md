@@ -1,8 +1,8 @@
 # loop
 
-The port of reimagine-engine's `loop` plugin 0.1.47 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+The port of reimagine-engine's `loop` plugin 0.1.48 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7 and 0.1.8 have not run on the host.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8 and 0.1.9 have not run on the host.
 
 ## Requirements
 
@@ -112,7 +112,8 @@ An optional `.reimagine.json` at the repository root. Every key is optional; the
   "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
   "base": "main",
   "draft": true,
-  "branch-prefix": "feature/"
+  "branch-prefix": "feature/",
+  "instructions": []
 }
 ```
 
@@ -122,10 +123,13 @@ An optional `.reimagine.json` at the repository root. Every key is optional; the
 - `base`: the branch the review and the pull request are based on; without it, the repository's default branch. `base <branch>` in the request wins over the key.
 - `draft`: with `false`, the pull request opens ready for review instead of as a draft, as `not a draft` in the request does.
 - `branch-prefix`: the start of the name the loop gives a new branch, in place of `fix/`, `feat/` or `work/`: `feature/` gives `feature/<ids>-<slug>`. The value is used as written, so end it with `/`; one that makes no valid branch name ends the run `blocked` at preflight when the loop would name the branch. A run that had only pasted text or a description finds its earlier record by that name, so changing the key starts such work over on a new branch. A file you do not commit can hold your own segment, as in `feature/<you>/`. `on branch <name>` in the request still names the whole branch.
+- `instructions`: sentences on how the work in this repository is to be done, such as what every change holds or how a gap is recorded. Every run follows them as it follows your instruction files. An entry adds no approval and has the loop skip nothing; one that holds back something the loop would do unasked, such as a ticket comment or a check, makes the loop ask first. A value that is no list of strings ends the run `blocked`. In a run over several repositories each one's entries are read with its instruction files. Text in a request is read as work to build, so what every run should follow goes here or in an instruction file.
 
 `models` holds `implementer`, `reviewer` and `reader`, each a model id as the host lists it; a role with no key is launched with no model named, and there is no default name. `reviewer` serves the plan reviewer and the final reviewer. A value that is one of the source's short names (`sonnet`, `opus`, `haiku`, `fable`) is not passed: the role runs with no model named, and the report says so. `fallback-reviewer` is the source's key and is skipped without a report. So a `.reimagine.json` written for the source's loop serves the port, and one that holds a host's id is reported as a bad value by the source's loop. The key never changes the risk floor or the final review's effort. The port's gate calls the root `models` key the loop's and takes the `subagent`, `review` and `check` values of `timeouts` when its own are absent.
 
 The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored, except a bad `branch-prefix` as said above. A file that does not parse ends the run `blocked` at preflight.
+
+The loop reads this file and never changes it for its own use. A run's checks run on edits it has not yet committed, so a `checks` command that reads commits and not your working tree, such as a diff over a range that ends at `HEAD`, cannot fail on them: the loop says so before it starts work and in its report, and leaves the command as you wrote it.
 
 ## How a run ends
 

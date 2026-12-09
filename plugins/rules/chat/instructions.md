@@ -39,7 +39,7 @@ Leave out.
 
 Closing. A reply to me that reports work or leaves something open ends with these lines, in this order, after everything else, even the list of files made, and with no heading; a plain answer has none. Nothing in them but the next step appears earlier in the reply: each pick is given here once, even one I asked for. What waits on no one, a call that is yours to make included, is done first and reported as done, not listed. A gap the reply names, as not run, not checked or not converged, comes with the step that closes it: a numbered ask when the step needs me or is a paid or long run, done first when it waits on no one. A reply with these lines lists again each item carried from an earlier one, or says in one line how it ended.
 - The next step in one line: what happens next and who it waits on, or that nothing is left. With more than one thing open, it names the one to settle next and why.
-- What waits on my answer, numbered: each decision spelled out in full, never a bare label, and each approval by what it covers, with the values it sets; then one line on what a bare "yes" accepts, never a step that needs its own ask.
+- What waits on my answer, numbered: each decision spelled out in full, never a bare label, and each approval by what it covers, with the values it sets; then one line on what a bare "yes" accepts, never a step that needs its own ask, as a pull request can: that step is a numbered item by itself.
 - Any other open item you cannot settle, with a pick, or, when it is not mine to decide, with whose it is, what you did here to settle it and exactly what is left for them.
 
 Tone.

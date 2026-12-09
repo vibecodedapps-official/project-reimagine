@@ -10,7 +10,7 @@ The primary is the `<checkout>` of Step 0, Primary checkout (the toplevel of the
 
 **Commands.** Run git as `git -C "<path>" <command>`. Run `gh` with `-R`, or inside the checkout: change to it in the same shell call, in a form that runs nothing when the change fails, which in PowerShell is `Set-Location -LiteralPath "<path>" -ErrorAction Stop; <command>` and never `;` alone. `gh api` takes no `-R`: for an additional repository, write its owner and name in the endpoint, in double quotes (for example `"repos/owner/app-infra/pulls/<n>"`). Spell each API read out on one line with its endpoint and `--hostname <host>`.
 
-**Step 0.1.** Read the instruction files and the ask-first rules of every repository and union them. The permission statement lists each repository's push and pull request.
+**Step 0.1.** Read the instruction files and the ask-first rules of every repository and union them. Item 2 reads each additional repository's `.reimagine.json` too, with its linked-worktree fallback, for its `instructions` alone: their ask-first rules join the union, and the other entries bind the work in that repository alone. A file there that does not parse, or a bad `instructions`, ends the run `blocked`, and item 4 appends its exclude line there too. The permission statement lists each repository's push and pull request.
 
 **Steps 0.2 to 0.4.** Run each per repository, with its own base branch, base commit, start commit and planning snapshot. "base <branch>" and the `base` key set the primary's base alone; an additional repository takes its remote's default branch.
 

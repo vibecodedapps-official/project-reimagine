@@ -45,11 +45,11 @@ No run rewrites a file a prior run wrote, except `steps.json`, `plan.md`, `input
 
 - The start time, the base commit, the start commit, the merge-base, the planning snapshot, and each HEAD that preflight switched away from.
 - On an existing record: the run that was interrupted, if any, and the step it stopped in; each step reused; and the step the run resumed at, with the reason.
-- The ask-first rules found, with their files.
+- The ask-first rules found, with their files, and the `instructions` entries of `.reimagine.json`, quoted.
 - Each question asked and each call denied, with its answer and the times before and after.
 - The checks discovered, each with its source and its baseline result.
 - Every edit made after Step 5.1's last full check run.
-- The Step 5 pass and each CI repair pass: the final reviewer with its patch file and effort, every finding with its bucket (`fix`, `defer` or `reject`) and its reason, the fix batch with the result of the read, and each fix restored and deferred.
+- The Step 5 pass and each CI repair pass: the final reviewer with its patch file and effort, the documents read at 5.3, every finding with its bucket (`fix`, `defer` or `reject`) and its reason, the fix batch with the result of the read, and each fix restored and deferred.
 - Every launch made once more without a model or an effort field, with its reason, the model and the effort each launch carried as fields or that it carried none, and the implementer per slice.
 - The risk floor at each judgment, with the trigger that applied, and the Step 5 level, and each thing found that the change creates in order to remove it later, with what allows the removal and the release it must come after (`risk.md`, Risk floor).
 - Every decision: the choice, the reason, the options weighed with why each was rejected, who decided (`user`, `plan confirmation`, `review` or `run`), and where it was published.

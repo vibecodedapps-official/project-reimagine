@@ -43,7 +43,8 @@ says in one line how it ended.
   left. With more than one thing open, it names the one to settle next and why.
 - What waits on my answer, numbered: each decision spelled out in full, never a bare
   label, and each approval by what it covers, with the values it sets; then one line on
-  what a bare "yes" accepts, never a step that needs its own ask.
+  what a bare "yes" accepts, never a step that needs its own ask, as a pull request
+  can: that step is a numbered item by itself.
 - Any other open item you cannot settle, with a pick, or, when it is not mine to decide,
   with whose it is, what you did here to settle it and exactly what is left for them.
 
