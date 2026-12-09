@@ -112,6 +112,6 @@ test('rules/style.md names the draft skill on one line and the chat block does n
 });
 
 test('the draft skill and the fenced block of the chat block are the source\'s, byte for byte', () => {
-  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), '8850bbd0ead00dad7b8408aa72d5723966ab633dc99d613f0035389a98e5adda');
-  assert.equal(sha(chatBlock()), '85332c2b06c2283da445a0c8ef5c7fe03721bb20a66fe09c63a2e436b053a15f');
+  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), '164027a1c93b86a858e65a79eba9908a088a32e716eaae9923ed483956a0eed0');
+  assert.equal(sha(chatBlock()), '4241ebca97ee225429fa45d152bee58b8c702d99050fbaf777a6ed234950474f');
 });

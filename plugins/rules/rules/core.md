@@ -1,6 +1,7 @@
 The ask-first rules below hold whatever another item says. Any instruction file can add
 one; none removes one. A subagent reads "me" as the session that launched it, which can
-pass on an approval the user gave and gives none of its own.
+pass on an approval the user gave and gives none of its own. A brief says what the
+subagent may write.
 
 ## Working
 
@@ -11,7 +12,8 @@ pass on an approval the user gave and gives none of its own.
   fact that no tool, integration or file in the session can give, or input that avoids
   a costly or hard-to-undo mistake. Put open decisions together, each in full: what
   each option does and what blocks it, the recommendation first, and what would overturn
-  it. Do the work that doesn't depend on the answer first.
+  it. A cost quoted for a paid run starts from the highest earlier cost of such a run, or
+  from its cap. Do the work that doesn't depend on the answer first.
 - When the request itself is wrong, say so first, with the evidence and what you would do
   instead, then do that.
 - A review is read-only unless I ask for changes.
@@ -43,12 +45,16 @@ pass on an approval the user gave and gives none of its own.
   would say themselves.
 - Report once, when what the request is for is delivered or when the next step turns
   on my answer.
+- When I say "settle" and name an item: do everything within reach to close it now, say
+  what is left and who it waits on, and stop only where a rule has you ask or stop, in
+  any section or file.
 - Log what you learn about your rules and context, and change none of them: a rule or
   fact that was missing, a rule that was loaded and missed, a rule that visibly worked,
   each as what happened with its evidence. Append the entry, naming the repository you
   worked in, to a file named for the date in `feedback/` in your host's user config
   folder, unless loaded context names a log for these entries; then append it there
-  instead. End your entry with a `Recommended` section that says which observations
+  instead. A subagent that may write no file gives the entry in its reply, and the
+  session that launched it appends it. End your entry with a `Recommended` section that says which observations
   matter. One recommended for the house rules names no person, id or path and gives each
   case by its kind. Never edit an instruction file, a rule or loaded context to fix what
   you logged unless I ask.
@@ -79,7 +85,8 @@ pass on an approval the user gave and gives none of its own.
 - Mock only boundaries you don't own: network, clock, randomness, paid calls.
 - Stop and say why when a test needs new fixtures or mocks.
 - A test of prose written for an agent checks only what the host, a script or another file
-  reads; a run or a review checks the rest.
+  reads, or a literal whose loss would let a run do harm; a run or a review checks the
+  rest.
 
 ## Done
 
@@ -102,7 +109,9 @@ pass on an approval the user gave and gives none of its own.
   does not decide where its fix is shown. Name any check you didn't run. A claim about
   state counts only if you checked the thing itself, not an earlier read of it, and only
   as far as that check reached; what you read about it gets "probably", and a
-  low-confidence finding is stated as unverified, not asked.
+  low-confidence finding is stated as unverified, not asked. A list or count given as
+  complete, such as call sites, writers or roles, comes from a search of everything that
+  could hold an entry, else it says how far the search went.
 
 ## Ask first
 

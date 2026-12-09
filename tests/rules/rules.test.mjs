@@ -23,7 +23,7 @@ const plan = (text, more = {}) => planTarget({ text, version: '9.9.9', texts: TE
 // The current block for core on LF, as this file's fake texts render it.
 const CORE_LF = `${begin('core', 'blank', 'cb477dddc15de845', '9.9.9')}\nC1\nC2\n${END}\n`;
 // The digest of the shipped body for options core, as the script printed it.
-const SHIPPED_CORE_DIGEST = '753b326454f0318e';
+const SHIPPED_CORE_DIGEST = '36e41de421107e19';
 
 // The shipped version, read from the manifest here so a release moves no literal in this file.
 const SHIPPED_VERSION = JSON.parse(readFileSync(new URL('../../plugins/rules/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
@@ -42,8 +42,8 @@ test('R25: the block version is the version in the manifest of the plugin root',
 
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
-  assert.equal(plan(null, { texts, options: ['core'] }).digest, '753b326454f0318e');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, 'f4ea1b591aaf1511');
+  assert.equal(plan(null, { texts, options: ['core'] }).digest, '36e41de421107e19');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '560c2513b0a8017d');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
@@ -1045,7 +1045,7 @@ test('R34: the overlap note and the recommendation for a hand copy, and adopt th
   put(s.target, copy);
   const out = s.run('plan', ['--options', 'core']);
   assert.deepEqual(out.slice(0, 7), [`target: ${s.target}`, 'state: absent', 'options: core',
-    'note: 35 of 35 rules already present outside the block; applying duplicates them', 'change: ready', 'recommend: adopt',
+    'note: 36 of 36 rules already present outside the block; applying duplicates them', 'change: ready', 'recommend: adopt',
     'note: /rules --adopt moves those lines into the block']);
   const adopted = s.run('plan', ['--adopt', '--options', 'core']);
   assert.deepEqual(adopted.slice(0, 5), [`target: ${s.target}`, 'state: absent', 'options: core', 'change: ready', 'recommend: apply']);
@@ -1116,7 +1116,7 @@ test('a fence or comment that opens on a list item first line belongs to that it
 
 test('R35: a house-rules marker line is a hard boundary for units, so a block keeps all its rules', () => {
   const managed = plan(null, { texts: SHIPPED }).after;
-  assert.equal(units(managed).list.filter((u) => u.kind !== 'head' && !u.odd).length, 35);
+  assert.equal(units(managed).list.filter((u) => u.kind !== 'head' && !u.odd).length, 36);
   assert.deepEqual(kinds(`- user\n${END}\n- next\n`), ['item:user', 'item:next']);
   assert.deepEqual(kinds(`- user\n${begin('core', 'none', 'cb477dddc15de845')}\nafter\n`), ['item:user', 'para:after']);
 });
@@ -1143,7 +1143,7 @@ test('R33: only a plain shape may match a rule, so indented code, tabs, and deep
     assert.equal(p.after, plan(text, { texts: only }).after, name);
   }
   assert.equal(plan(`- ${rule}\n`, { texts: only, adopt: true }).after, `${begin('core', 'none', '6f5144b9eecde4b6', '9.9.9')}\n- ${rule}\n${END}\n`);
-  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 35);
+  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 36);
 });
 
 test('R33: adopt keeps text that only looks like a rule because the parser flattened a construct around it', () => {
@@ -1198,7 +1198,7 @@ test('R33: indented text is never a rule, since it may belong to a container', (
   for (const [name, text] of Object.entries(cases)) {
     assert.equal(plan(text, { texts: only, adopt: true }).after, plan(text, { texts: only }).after, name);
   }
-  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 35);
+  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 36);
   assert.equal(plan(`mine\n\n${SHIPPED['core.md'].replace(/^/gm, '  ')}`, { texts: SHIPPED }).overlap.n, 0);
 });
 
@@ -1222,8 +1222,8 @@ test('R33: a unit followed by anything but a blank line, the end, a heading, or 
   assert.equal(units(`${R}\n${begin('core', 'none', 'cb477dddc15de845')}\nC1\nC2\n${END}\n`).list[0].odd, false);
   // The shipped texts still match in full, alone and with the reply style.
   const all = render(['core', 'style'], SHIPPED);
-  assert.equal(plan(`mine\n\n${all}`, { texts: SHIPPED, options: ['core', 'style'] }).overlap.n, 63);
-  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 35);
+  assert.equal(plan(`mine\n\n${all}`, { texts: SHIPPED, options: ['core', 'style'] }).overlap.n, 64);
+  assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 36);
 });
 
 test('R33: a file that holds Markdown adopt does not handle is left alone, and plan recommends decline for it', () => {
@@ -1274,12 +1274,12 @@ test('R34: a current block reports the copies and the gate beside it, even when 
   put(s.target, `${readFileSync(s.target, 'latin1')}\n${ruleLines(1)}\n\nUse a | b\n`);
   const keep = (out) => out.filter((l) => /^(state|note|change|recommend)/.test(l));
   assert.deepEqual(keep(s.run('plan', ['--adopt'])), ['state: current',
-    'note: 1 of 35 rules are also present outside the block, duplicating it',
-    'note: adopt leaves this file alone because line 139 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'note: 1 of 36 rules are also present outside the block, duplicating it',
+    'note: adopt leaves this file alone because line 149 holds Markdown it does not handle; trim the copy by hand, then run /rules',
     'change: none']);
   assert.deepEqual(keep(s.run('plan')), ['state: current',
-    'note: 1 of 35 rules are also present outside the block, duplicating it',
-    'note: adopt leaves this file alone because line 139 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'note: 1 of 36 rules are also present outside the block, duplicating it',
+    'note: adopt leaves this file alone because line 149 holds Markdown it does not handle; trim the copy by hand, then run /rules',
     'change: none']);
 }));
 
@@ -1287,8 +1287,8 @@ test('R34: decline when the rules already present cover every rule, else apply',
   put(s.target, `${ruleLines(1)}\n\nUse a | b\n`);
   const keep = (out) => out.filter((l) => /^(state|note|change|recommend)/.test(l));
   assert.deepEqual(keep(s.run('plan')), ['state: absent',
-    'note: 1 of 35 rules already present outside the block; applying duplicates them',
-    'note: adopt leaves this file alone because line 5 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'note: 1 of 36 rules already present outside the block; applying duplicates them',
+    'note: adopt leaves this file alone because line 6 holds Markdown it does not handle; trim the copy by hand, then run /rules',
     'change: ready',
     'recommend: apply']);
   put(s.target, `${SHIPPED['core.md']}\nUse a | b\n`);
@@ -1334,10 +1334,10 @@ test('R34: with nothing to change, a copy beside the block is called a duplicate
   const installed = readFileSync(s.target, 'latin1');
   put(s.target, `${installed}\n${SHIPPED['core.md']}`);
   const keep = (out) => out.filter((l) => /^(state|note|change)/.test(l));
-  assert.deepEqual(keep(s.run('plan')), ['state: current', 'note: 35 of 35 rules are also present outside the block, duplicating it',
+  assert.deepEqual(keep(s.run('plan')), ['state: current', 'note: 36 of 36 rules are also present outside the block, duplicating it',
     'note: /rules --adopt moves those lines into the block', 'change: none']);
   put(s.target, `${installed}\n${SHIPPED['core.md']}\nUse a | b\n`);
-  assert.deepEqual(keep(s.run('plan')).slice(0, 2), ['state: current', 'note: 35 of 35 rules are also present outside the block, duplicating it']);
+  assert.deepEqual(keep(s.run('plan')).slice(0, 2), ['state: current', 'note: 36 of 36 rules are also present outside the block, duplicating it']);
   assert.equal(keep(s.run('plan')).some((l) => l.includes('--adopt moves')), false);
 }));
 

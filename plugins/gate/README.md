@@ -1,12 +1,12 @@
 # gate
 
-The port of reimagine-engine's `gate` plugin 0.1.29 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
+The port of reimagine-engine's `gate` plugin 0.1.30 to the Copilot harness. Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. The gate runs after the loop and before the audit: the loop ships a reviewed pull request, the gate converges the reviewer on it, the audit challenges the result. It keeps a record keyed by branch, so running it again on the same branch continues where it stopped.
 
-Status: the port's 0.1.0 ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI. The port's 0.1.2 has not run on the host.
+Status: the port's 0.1.0 ran in the Agents window on 2026-12-02, installed from its folder: two branch targets to `pass`, each with one fix, and one resume (`docs/acceptance.md` in the port's repository, item 9). On 2026-12-03, installed from the catalog, it took a manifest the port's `loop` wrote, with "no fixes", and a pull request target to `pass`, each with nothing to fix (item 10 (d)). No run has shown a fix on a pull request or manifest target, or Copilot CLI. The port's 0.1.2 and 0.1.3 have not run on the host.
 
 ## Requirements
 
-Node 22 or later, and `git`. On GitHub, `gh` with a login. A repository's `checks` run in the session's shell, which on Windows may be PowerShell, so a check written in a POSIX form may fail there.
+Node 22 or later, and `git`. On GitHub, `gh` with a login. A repository's `checks`, and those a loop manifest's bundle carries, run in the session's shell, which on Windows may be PowerShell, so a check written in a POSIX form may fail there.
 
 ## Install
 
@@ -41,7 +41,7 @@ Phrases the gate recognizes:
 - `no fixes`: make the first pass only. Nothing is edited, committed or pushed; the report says what a fix run would do.
 - `budget <n> minutes`: set the run budget.
 - `base <branch>`: name the base branch of a branch target. A pull request keeps its own base, so a different one stops the run.
-- `checks <command>[; <command>]`: the commands the fix round runs before and after its fixes, in place of the repository's `checks` in `.reimagine.json`. It runs to the next comma that another recognized phrase follows, such as `, no fixes`, else to the end of the request, since a command may hold a comma. Separate commands with `;`.
+- `checks <command>[; <command>]`: the commands the fix round runs before and after its fixes, in place of a manifest bundle's `checks` and of the repository's `checks` in `.reimagine.json`. It runs to the next comma that another recognized phrase follows, such as `, no fixes`, else to the end of the request, since a command may hold a comma. Separate commands with `;`.
 
 A pull request must be open, in the repository of the session and not from a fork. Several run one after another, each with its own record. A manifest runs one record per bundle that has a pull request or a branch.
 
@@ -115,7 +115,7 @@ The folder is the one the source's gate uses in the same repository, so a branch
 
 ## The manifest
 
-When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. After `pass` or `pass-with-deferred`, the report suggests `/audit:run`, which needs the audit plugin, on the manifest the run updated or wrote.
+When the run came from a manifest, that file gains a top-level `gate` key with the verdict, the number of passes and the record path of each bundle; every other key is kept. Otherwise the run writes a minimal manifest in the record: `audit-manifest.json` for the first run on a branch and `audit-manifest-run<n>.json` from the second run on. After `pass` or `pass-with-deferred`, the report suggests `/audit:run`, which needs the audit plugin, on the manifest the run updated or wrote. A manifest the gate wrote names no ticket, and the report's line says how to give the audit the tickets.
 
 ## What differs from the source
 

@@ -1,6 +1,6 @@
 {
   "name": "audit",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "The port of reimagine-engine's audit plugin to the Copilot harness: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.",
   "author": { "name": "vibecodedapps.net" },
   "repository": "https://github.com/vibecodedapps-official/project-reimagine",
