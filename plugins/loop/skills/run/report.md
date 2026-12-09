@@ -96,6 +96,7 @@ Each rejected finding with its source (a plan review round, the Step 5 pass or a
 - Not run: the exact command, the directory and the reason. A not-run check always has its command.
 - Deferred to CI: the check with its job name.
 - None found: where the run's discovery gave no local check and no `checks` key names one, say that the run built with no local check, per repository where there are several, and that `checks` in `.reimagine.json` names the commands.
+- Blind to the run's edits: a `checks` command that reads commits and not the working tree, where it ran on edits the run had not committed. Its Run line says, beside the result, that the command could not fail on them.
 - Failing at baseline: the evidence (test names, not counts) and whether it still fails. A baseline match carries that evidence.
 - Write `denied` only for a refused permission.
 

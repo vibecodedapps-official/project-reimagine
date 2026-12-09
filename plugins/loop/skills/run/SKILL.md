@@ -111,7 +111,7 @@ Every agent is launched with the tool the host gives for launching one, as its g
 
 You orchestrate, judge, review each slice diff and decide. You never implement a slice. `.reimagine.json` `models` never changes the risk floor or the Step 5 role.
 
-The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it. Each also has the agent name in its reply every call that was refused to it, and not send such a call again or work around it (Approval scope, rule 3). Each names the output it allows: for an implementer the files of its slice and its reply, and for an agent that reads and reports its reply alone, which gives its findings and offers no edit.
+The rules of each role, and the briefs and reply shapes each launch carries, are in the step files. Every brief or request the run sends to an agent names by path each instruction source the session loaded that bears on its question: the user's and the repository's instruction files, `.reimagine.json` for its `instructions` entries where it holds any, and each file a context loader names as its source. It quotes a convention the session holds from no file, such as a table the user gave in the request, since an agent knows only its brief and what the host loads for it. Each also has the agent name in its reply every call that was refused to it, and not send such a call again or work around it (Approval scope, rule 3). Each names the output it allows: for an implementer the files of its slice and its reply, and for an agent that reads and reports its reply alone, which gives its findings and offers no edit.
 
 ## Budgets and rounds
 
@@ -167,7 +167,8 @@ One mechanic serves every question the run asks: credentials, repository adoptio
   "timeouts": { "subagent": 20, "review": 30, "check": 15, "ci": 45, "run": 240 },
   "base": "main",
   "draft": true,
-  "branch-prefix": "feature/"
+  "branch-prefix": "feature/",
+  "instructions": []
 }
 ```
 
@@ -178,8 +179,11 @@ One mechanic serves every question the run asks: credentials, repository adoptio
 - `base`: the base branch Step 0.2 fetches, which the review's merge-base and the pull request use; without it, the remote's default branch. "base <branch>" in the request wins over the key.
 - `draft`: with `false`, Step 7.2 opens the pull request ready for review, as "not a draft" in the request does.
 - `branch-prefix`: the start of the predicted branch name, in place of `fix/`, `feat/` or `work/` (Record, item 2). It changes no branch the request names and none a record holds; a record of text inputs alone is found by the predicted name, so a later run finds it only while the key is as it was.
+- `instructions`: sentences on how the work in the repository is to be done, such as what every change holds or how a gap is recorded. They count as lines of the repository's instruction files in every run (Approval scope, rule 1), and `run.md` holds them with the file's notes. An entry adds no approval, and none has the run skip a step, review or check: one that withholds or limits what the run would do unasked, a check or a review among it, is an ask-first rule (Approval scope, rule 1), and the run asks before that action. A run over several repositories reads each repository's entries (`multi-repo.md`, Step 0.1).
 
-The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored, except that a bad `branch-prefix` ends preflight `blocked` in a run that predicts its branch name. A file that does not parse ends preflight `blocked`.
+The `gate` key belongs to the gate plugin and is skipped without a report. Any other unknown key, and every bad value, is reported and ignored, except that a bad `branch-prefix` ends preflight `blocked` in a run that predicts its branch name, and a bad `instructions` in every run. A file that does not parse ends preflight `blocked`.
+
+The run reads this file and never changes it for its own use. Where a value that is good in form does not serve the run, as a check that cannot see the run's edits does not, the run says so, with the value that would where there is one, in the permission statement or, once that is printed, in `run.md` and the report, and leaves the change to the user.
 
 ## Record
 
