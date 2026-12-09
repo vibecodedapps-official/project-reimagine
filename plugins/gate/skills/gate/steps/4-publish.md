@@ -8,7 +8,7 @@ Otherwise take the time (SKILL.md, The time). Write this run's entry in `runs` w
 
 ## The manifest
 
-The verdict is kept in a manifest for the record; the audit does not read it. This run's value is:
+A manifest keeps the verdict for the record; the audit reads no verdict. This run's value is:
 
 ```
 {"verdict": "<state>", "passes": <n>, "record": "<absolute path of passes.json>"}
@@ -27,6 +27,6 @@ Either file is written with the file tool.
 
 ## The report
 
-Read `report.md` and write the report from the record to `<record>/report.md`. Then print its whole text, unchanged, as the last text of this target, with no summary, note or offer, since a headless caller sees only the last message. Where a recorded run is one step of a larger request, give the report's path instead, and the session's instructions end that reply.
+Read `report.md` and write the report from the record to `<record>/report.md`. Then print its whole text, unchanged, as the last text of this target, with no summary, note or offer. Where a recorded run is one step of a larger request, give the report's path instead, and the session's instructions end that reply.
 
 With another target left in the reading block's order, read `steps/0-preflight.md` for it, without its section on instruction files and the permission statement, which ran once. Otherwise the run is over.

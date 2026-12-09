@@ -28,7 +28,10 @@
 // Equal means the same text once each line's trailing white space and the text's trailing blank lines are dropped and
 // CRLF or CR is read as LF; leading and inner white space count. A comment draft is compared with the threads at its path
 // and line, a summary with the threads that have no path, and the comment its posted id names wherever it is now among
-// the threads of its kind, since a line moves when the author pushes and a forge numbers the two kinds apart. Without a
+// the threads of its kind, since a line moves when the author pushes and a forge numbers the two kinds apart. Where a
+// forge numbers comments inside each thread, posted is written <thread id>/<comment id>, names the comment of that id in
+// the thread of that id, and prints in that form. A posted id that names two or more comments of its kind is a refusal,
+// and so is one of that form that names none while a thread of the threads file has no id. Without a
 // posted id a draft has no thread of its own, so another person's comment at
 // the same line leaves it missing. A comment with no id prints as -.
 // A saved comment may hold <redacted: key>, the key in any case, where the record's credential scan replaced a value. The
@@ -145,7 +148,7 @@ function parseThreads(text) {
     if (line !== null && !Number.isInteger(line)) refuse(`thread ${i + 1} has a line that is not a whole number`);
     const comments = t.comments.map((c, j) => {
       if (c === null || typeof c !== 'object' || typeof c.body !== 'string') refuse(`thread ${i + 1} comment ${j + 1} has no string "body"`);
-      return { id: idOf(c.id), body: normalize(c.body) };
+      return { id: idOf(c.id), thread: idOf(t.id), body: normalize(c.body) };
     });
     return { path, line, comments };
   });
@@ -182,8 +185,12 @@ function compare(drafts, threads) {
     const kind = threads.filter((t) => (t.path === null) === (d.kind === 'summary'));
     const scope = d.kind === 'summary' ? kind : kind.filter((t) => t.path === d.path && t.line === d.line);
     const equal = scope.flatMap((t) => t.comments).filter((c) => c.body === body);
-    const own = d.posted === null ? null : kind.flatMap((t) => t.comments).find((c) => c.id === d.posted) ?? null;
-    const ids = (list) => list.map((c) => c.id ?? '-').join(',');
+    const named = d.posted === null ? [] : kind.flatMap((t) => t.comments).filter((c) => c.id !== null && (c.id === d.posted || (c.thread !== null && `${c.thread}/${c.id}` === d.posted)));
+    if (named.length > 1) refuse(`${d.name}: posted id ${d.posted} names ${named.length} comments; where the forge numbers comments inside each thread, write posted as <thread id>/<comment id>`);
+    if (!named.length && d.posted?.includes('/') && kind.some((t) => t.comments.some((c) => c.thread === null))) refuse(`${d.name}: posted id ${d.posted} names a thread, and a thread of the threads file has no id`);
+    const own = named[0] ?? null;
+    const full = own !== null && own.id !== d.posted;
+    const ids = (list) => list.map((c) => (full && c.thread !== null ? `${c.thread}/${c.id}` : c.id ?? '-')).join(',');
     if (own && !same(own.body, body)) return `differs ${d.name} ${ids([own])}`;
     if (own && !equal.includes(own)) equal.unshift(own);
     if (equal.length > 1) return `twice ${d.name} ${ids(equal)}`;

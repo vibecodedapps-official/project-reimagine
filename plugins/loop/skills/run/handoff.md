@@ -110,11 +110,12 @@ One `### R<n>` per filed open item and per draft, in the report's Open items ord
 Write `audit-manifest.json` beside the handoff:
 
 ```
-{"bundles":[{"repo":"<absolute path>","pr":"github:<owner>/<repo>#<n>","tickets":["<ticket id>"]},{"repo":"<absolute path>","branch":"<branch>","base":"<remote>/<base branch>","tickets":["<ticket id>"]}],"claims":["<absolute path of handoff.md>"],"reviews":{"level":"<level>","fixed":[{"file":"<repository-relative path>","summary":"<one line>"}],"deferred":[{"file":"<repository-relative path>","summary":"<one line>"}],"rejected":[{"file":"<repository-relative path>","summary":"<one line>"}]}}
+{"bundles":[{"repo":"<absolute path>","pr":"github:<owner>/<repo>#<n>","tickets":["<ticket id>"],"checks":["<command>"]},{"repo":"<absolute path>","branch":"<branch>","base":"<remote>/<base branch>","tickets":["<ticket id>"],"checks":["<command>"]}],"claims":["<absolute path of handoff.md>"],"reviews":{"level":"<level>","fixed":[{"file":"<repository-relative path>","summary":"<one line>"}],"deferred":[{"file":"<repository-relative path>","summary":"<one line>"}],"rejected":[{"file":"<repository-relative path>","summary":"<one line>"}]}}
 ```
 
 - One bundle per Bundles item, in the same order. `tickets` lists the tickets whose `bundles` value names that bundle, in a form the audit can read: a GitHub issue by its id; an Azure DevOps or Salesforce ticket as `file:<absolute path of its export>`; a file or text input not at all, since the handoff carries it as claims.
 - An export is `<record>/export-<id-slug>.md`, rewritten with the manifest: frontmatter with `id` (the ticket's id in Tickets), `url`, `title`, `state`, `source` (`azure-devops` or `salesforce`), `exported_by` (`loop`) and `exported_at` (the handoff's `generated`), then the description as the text below it. Each comes from the latest copy of the ticket in `inputs.md`, and one it lacks is `none`.
+- `checks` holds the commands of the local checks in that repository, in the order of the list the last run to reach Step 3.7.3 recorded in `run.md`, and is left out where that list holds none there. The gate takes them as its checks when it is given the manifest. The audit ignores the key.
 - A bundle names its pull request only when the live remote head equals the local HEAD of that branch: compare the first field of `git -C "<repo>" ls-remote --heads <remote> refs/heads/<branch>` with `git -C "<repo>" rev-parse HEAD`. Otherwise the bundle carries `branch` and `base` and no `pr`.
 - In `repo`, the primary's repo is the `<checkout>` of Step 0, Primary checkout, never the folder below it that the session started in, and in a worktree run the worktree path.
 - `reviews` holds the level of the Step 5 pass (`steps/4-build.md`, 5.2) and every finding of this run's Step 5 pass and CI repair passes in the bucket the triage gave it: `fixed` for the `fix` bucket, `deferred` for `defer` (a fix restored and deferred counts here), `rejected` for `reject`. Each finding is its repository-relative `file` and a one-line `summary`. A list the pass left empty is written `[]`. The audit ignores the key.
@@ -189,7 +190,7 @@ generated: 2026-10-14T19:41:07Z
 `audit-manifest.json` (the remote head of `feat/12-sync-retry` equals the local HEAD):
 
 ```
-{"bundles":[{"repo":"/home/dev/widget-app","pr":"github:acme/widget-app#14","tickets":["github:acme/widget-app#12"]}],"claims":["/home/dev/widget-app/.reimagine/loop/feat-12-sync-retry/handoff.md"],"reviews":{"level":"high","fixed":[{"file":"src/sync.js","summary":"the retry delay starts at zero, so the first retry fires at once"}],"deferred":[],"rejected":[]}}
+{"bundles":[{"repo":"/home/dev/widget-app","pr":"github:acme/widget-app#14","tickets":["github:acme/widget-app#12"],"checks":["npm test","npm run lint"]}],"claims":["/home/dev/widget-app/.reimagine/loop/feat-12-sync-retry/handoff.md"],"reviews":{"level":"high","fixed":[{"file":"src/sync.js","summary":"the retry delay starts at zero, so the first retry fires at once"}],"deferred":[],"rejected":[]}}
 ```
 
 Return to Final report handling in SKILL.md.

@@ -25,7 +25,7 @@ Run this check on the finished text of each version of a message to someone else
 
 ## Notes for the owner
 
-Notes stay outside the draft: what was left out and why, what could not be verified and how far you looked, and which sentence to check before sending. A doubt in the notes excuses no sentence of the draft that states it as fact.
+Notes stay outside the draft: the measure taken, as which earlier messages gave the voice, the density and the form, or that none was taken, and why; what was left out and why; what could not be verified and how far you looked; and which sentence to check before sending. A doubt in the notes excuses no sentence of the draft that states it as fact.
 
 ## Email
 

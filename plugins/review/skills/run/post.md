@@ -16,7 +16,7 @@ Posting needs four things of a forge: a comment, its anchor to a file and line, 
 
 ## The posts
 
-Post one at a time, each from its draft's file, the body being the text under the header, written to `<round>/outbox/<draft>` first. Right after each, write the forge's id of the new comment into the draft's header as `posted: <id>` and add a line to `<round>/posted.md`, before the next post.
+Post one at a time, each from its draft's file, the body being the text under the header, written to `<round>/outbox/<draft>` first. Right after each, write the forge's id of the new comment into the draft's header as `posted: <id>`, or as `posted: <thread id>/<comment id>` where the forge numbers comments inside each thread, and add a line to `<round>/posted.md`, before the next post.
 
 - An anchored comment on GitHub: `gh api --hostname <host> repos/<owner>/<repo>/pulls/<n>/comments -f commit_id=<head sha> -f "path=<path>" -F line=<line> -f side=RIGHT -F "body=@<outbox file>"`, its `id` taken from the reply.
 - A summary: `gh api --hostname <host> repos/<owner>/<repo>/issues/<n>/comments -F "body=@<outbox file>"`, its `id` taken from the reply.

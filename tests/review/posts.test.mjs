@@ -110,6 +110,34 @@ describe('compare', () => {
     ]), 0, ['posted 01-a.md 11', 'missing 02-b.md']);
   });
 
+  test('R379: a posted id that names a comment in each of two threads is a refusal, and <thread id>/<comment id> names the one in that thread', () => {
+    const threads = [
+      { id: 'T1', path: 'src/b.js', line: 9, status: 'open', comments: [{ id: '1', body: 'Another thread, another text' }] },
+      { id: 'T2', path: 'src/a.js', line: 12, status: 'open', comments: [{ id: 1, body: 'Keep the lock until the write ends' }, { id: 2, body: 'Done' }] },
+    ];
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Keep the lock until the write ends', '1') }, threads),
+      1, ['posts: 01-a.md: posted id 1 names 2 comments; where the forge numbers comments inside each thread, write posted as <thread id>/<comment id>']);
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 5, 'Keep the lock until the write ends', 'T2/1'),
+      '02-b.md': comment('src/b.js', 9, 'Keep the other lock too', 'T1/1'),
+      '03-c.md': comment('src/c.js', 3, 'Not there', 'T3/1'),
+    }, threads), 0, ['posted 01-a.md T2/1', 'differs 02-b.md T1/1', 'missing 03-c.md']);
+  });
+
+  test('R379: <thread id>/<comment id> is read with thread ids that are numbers and for a summary, and is a refusal where a thread has no id', () => {
+    expect(compareCase({
+      '01-a.md': comment('src/a.js', 5, 'Keep the lock until the write ends', '7/1'),
+      '02-s.md': summary(SUMMARY, '9/1'),
+    }, [
+      { id: 7, path: 'src/a.js', line: 5, status: 'open', comments: [{ id: 1, body: 'Keep the lock until the write ends' }] },
+      { id: 8, path: null, line: null, status: 'open', comments: [{ id: 1, body: 'Thanks' }] },
+      { id: 9, path: null, line: null, status: 'open', comments: [{ id: 1, body: SUMMARY }] },
+    ]), 0, ['posted 01-a.md 7/1', 'posted 02-s.md 9/1']);
+    expect(compareCase({ '01-a.md': comment('src/a.js', 5, 'Keep the lock until the write ends', '7/1') }, [
+      { path: 'src/a.js', line: 12, status: 'open', comments: [{ id: 1, body: 'Keep the lock until the write ends' }] },
+    ]), 1, ['posts: 01-a.md: posted id 7/1 names a thread, and a thread of the threads file has no id']);
+  });
+
   test('R377: a posted id is found after its line moved, and an equal comment at the anchor beside it is twice', () => {
     expect(compareCase({
       '01-a.md': comment('src/a.js', 10, 'Close the handle', '11'),

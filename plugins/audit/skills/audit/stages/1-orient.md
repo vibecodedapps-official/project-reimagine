@@ -313,7 +313,7 @@ branch to it in the manifest."
    n. **Completion record.** Write `stages.json` through `stages.json.tmp`, written with the file
       tool, and
       `sh "<scripts>/forms.sh" move "<run dir>/stages.json.tmp" "<run dir>/stages.json"`,
-      with `plugin_version` `0.1.3`, empty `approvals`, and a stage 1 entry
+      with `plugin_version` `0.1.4`, empty `approvals`, and a stage 1 entry
       with status `running` whose inputs are the `git -C "<run dir>" hash-object --no-filters "<file>"` hashes
       of `manifest.json`, each claims file, the questions file and each `file:` export,
       and `plugin_version`. Record the stage's start time for the budget.
@@ -770,7 +770,7 @@ branch to it in the manifest."
        - Read paths: name, path, sha and mode, and the ref mapping lines of step 1a.
        - Export notes: symlinks with targets, submodules, LFS pointers, paths not
          written, declined exports, and that each tree was written by
-         `export.sh export-tree` of plugin version 0.1.3.
+         `export.sh export-tree` of plugin version 0.1.4.
        - Forge: queried or not per bundle, each ticket's resolution, the "not in export"
          keys, the gaps, the `forge_exports` record.
        - Questions.

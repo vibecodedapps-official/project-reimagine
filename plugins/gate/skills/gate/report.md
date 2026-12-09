@@ -42,7 +42,7 @@ The report may name models, agents and tools: it stays in the record.
 - Run budget gives the minutes and their source as the reading block did. Elapsed is from the run's `started` to its `ended`, with the waits for an answer left out.
 - Passes gives each pass of the run in order. The rule is the `rule` of the pass's own `next`, with `, capped <cap>` after it when the `next` is capped. A pass with no `next` shows its `status` instead.
 - Engine is `stand-in`, the port's one reviewer.
-- Audit names the manifest Step 4 wrote or updated after `pass` or `pass-with-deferred`, and otherwise reads `not suggested (<state>)`.
+- Audit names the manifest Step 4 wrote or updated after `pass` or `pass-with-deferred`, adding `; names no ticket: add "tickets <id>, <id>" after the path` when minimal, and otherwise reads `not suggested (<state>)`.
 
 ## Sections
 

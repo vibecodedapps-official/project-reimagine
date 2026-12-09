@@ -59,6 +59,18 @@ stay in `items` and `reason`. An instruction to compose the text
 at apply time ("replace this with the recorded decision") does not meet this contract;
 nothing renders it.
 
+`set_description` and `set_acceptance_criteria` each replace one field whole. Where the
+forge can keep a ticket's acceptance criteria in a field of their own, a change to them
+is `set_acceptance_criteria` with the criteria alone as its `text`, also where the read
+gave the criteria inside the description and under no key of their own, as an export
+with no `acceptance_criteria` does: a `set_description` there would replace the whole
+description with the read's text and leave the criteria as they were. The `reason` of an
+operation drafted from such a read, of either kind, says the read gave the criteria
+inside the description, so whoever applies it checks which field holds them. On a forge
+whose tickets have no such field, as GitHub, a criteria change is a `set_description` of
+the whole description. Elsewhere `set_description` is drafted only for a change to the
+description itself.
+
 ## Mentions
 
 `mentions` is optional on each operation with `text`. It is an array of
