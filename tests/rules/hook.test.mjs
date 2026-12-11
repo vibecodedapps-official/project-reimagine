@@ -218,10 +218,10 @@ test('the matcher of the PreToolUse hook takes a shell call and a tool named ser
   for (const name of ['rename_chat', 'tool_search_tool', 'apply_patch', 'view', 'skill']) assert.equal(whole.test(name), false, name);
 });
 
-test('plugin.json names the plugin rules at version 0.2.8, with a description of the whole plugin', () => {
+test('plugin.json names the plugin rules at version 0.2.9, with a description of the whole plugin', () => {
   const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'rules');
-  assert.equal(manifest.version, '0.2.8');
+  assert.equal(manifest.version, '0.2.9');
   assert.equal(typeof manifest.description, 'string');
   for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
     assert.equal(manifest.description.includes(word), true, word);
