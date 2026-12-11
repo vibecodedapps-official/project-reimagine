@@ -1,4 +1,4 @@
-// The root README holds no paragraph, list item or table row, outside a code fence, of more than 120 words.
+// The root README and the README of rules hold no paragraph, list item or table row, outside a code fence, of more than 120 words.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -52,4 +52,8 @@ test('a list item, a table row and a code fence each end a block', () => {
 
 test('no paragraph, list item or table row of README.md runs past 120 words', () => {
   assert.deepEqual(blockFailures('README.md', readFileSync(new URL('README.md', ROOT), 'utf8')), []);
+});
+
+test('no paragraph, list item or table row of plugins/rules/README.md runs past 120 words', () => {
+  assert.deepEqual(blockFailures('plugins/rules/README.md', readFileSync(new URL('plugins/rules/README.md', ROOT), 'utf8')), []);
 });
