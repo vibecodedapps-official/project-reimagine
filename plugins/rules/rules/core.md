@@ -53,8 +53,8 @@ subagent may write.
   each as what happened with its evidence. Append the entry, naming the repository you
   worked in, to a file named for the date in `feedback/` in your host's user config
   folder, unless loaded context names a log for these entries; then append it there
-  instead. A subagent that may write no file gives the entry in its reply, and the
-  session that launched it appends it. End your entry with a `Recommended` section that says which observations
+  instead. A subagent gives the entry in its reply, and the session that launched it
+  appends it. End your entry with a `Recommended` section that says which observations
   matter. One recommended for the house rules names no person, id or path and gives each
   case by its kind. Never edit an instruction file, a rule or loaded context to fix what
   you logged unless I ask.

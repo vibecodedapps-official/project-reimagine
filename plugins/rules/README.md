@@ -80,7 +80,7 @@ The block sits between two marker lines:
 
 Put your own lines outside the block, above the begin marker or below the end marker. If you edit inside the block, `/rules` sees it, shows you the difference, and leaves the block alone until you move your lines out. With `style` in the block, a `##` section of your own below the end marker reads as part of `# Reply style`; without it, such a section reads as part of `## Ask first`, as in the source.
 
-The house rules ask every session to log what it learned about its rules and context to a file named for the date in `feedback/` in your host's user config folder. The text names no folder for Copilot, and the plugin ships no reader of the logs.
+The house rules ask every session to log what it learned about its rules and context to a file named for the date in `feedback/` in your host's user config folder. A subagent writes no entry: it gives it in its reply, and the session that launched it appends it. The text names no folder for Copilot, and the plugin ships no reader of the logs.
 
 ## Backups
 
