@@ -15,14 +15,14 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 
 | Plugin | Version | Source version |
 | --- | --- | --- |
-| `rules` | 0.2.9 | 0.1.73 |
+| `rules` | 0.2.10 | 0.1.74 |
 | `loop` | 0.1.10 | 0.1.49 |
 | `gate` | 0.1.3 | 0.1.30 |
 | `audit` | 0.1.4 | 0.1.40 |
 | `reimagine` | 0.1.1 | 0.1.1 |
 | `review` | 0.1.2 | 0.1.10 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `9fe2c0c985599a0e5c8ea0321e4a066dd46bc135` of 2026-12-11. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 30, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `e021e160e439e6ff4ebbb09b58f55dbb1ad0e0eb` of 2026-12-11, the head of the source's pull request for `rules` 0.1.74. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 31, records each read of the source and what the port changed.
 
 ## Status
 
@@ -116,7 +116,7 @@ node --test tests/host/unit.test.mjs
 node --test tests/readme.test.mjs tests/docs.test.mjs
 ```
 
-The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tests/readme.test.mjs` fails on a paragraph, list item or table row of this README over 120 words, and `tests/docs.test.mjs` on a document that is over its word cap or does not state it in its first lines.
+The audit suites need `git`, `jq` and a POSIX `sh` with `awk` on the PATH, and those of the twelve scripts copied from the source take about six minutes; on Windows the `sh` of Git for Windows brings `awk`. `tests/catalog.test.mjs` checks each entry of the catalog, `.claude-plugin/marketplace.json`, against its plugin's manifest. `tests/readme.test.mjs` fails on a paragraph, list item or table row over 120 words in this README or in `plugins/rules/README.md`, and `tests/docs.test.mjs` on a document that is over its word cap or does not state it in its first lines.
 
 `tools/resync.mjs` sorts the files the source changed between two of its commits into copies, edited files and files the port lacks (`docs/decisions.md`, decision 17): `node tools/resync.mjs <source repository> <old commit> <new commit> [--apply]`. With `--apply` it takes the copies, deletes a copy the source removed and moves their pins, and it prints a `stale pin` line for a test file that still pins a deleted copy and a `no pin` line for a copy that no test pins.
 

@@ -18,6 +18,7 @@ The five plugins of the first release are each tagged at its first version of th
 10. To the source's `rules` 0.1.71 and `loop` 0.1.49 (decision 28). It leaves `rules` at 0.2.7 and `loop` at 0.1.10, tagged `rules--v0.2.7` and `loop--v0.1.10`, which no session has run.
 11. To the source's `rules` 0.1.72 (decision 29). It leaves `rules` at 0.2.8, tagged `rules--v0.2.8`, which no session has run.
 12. To the source's `rules` 0.1.73 (decision 30). It leaves `rules` at 0.2.9, tagged `rules--v0.2.9`, which no session has run.
+13. To the source's `rules` 0.1.74 (decision 31). It leaves `rules` at 0.2.10, tagged `rules--v0.2.10`, which no session has run.
 
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
