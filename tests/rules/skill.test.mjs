@@ -32,9 +32,9 @@ const section = (text, heading) => {
 
 const definitionItems = () => section(skill('handoff-prompt'), 'The definition').filter((l) => l.startsWith('- '));
 
-test('the skills folder holds the four skills, each a folder with SKILL.md alone', () => {
-  assert.deepEqual(readdirSync(SKILLS).sort(), ['draft', 'handoff-prompt', 'refactor', 'rules']);
-  for (const name of ['draft', 'handoff-prompt', 'refactor', 'rules']) {
+test('the skills folder holds the five skills, each a folder with SKILL.md alone', () => {
+  assert.deepEqual(readdirSync(SKILLS).sort(), ['document', 'draft', 'handoff-prompt', 'refactor', 'rules']);
+  for (const name of ['document', 'draft', 'handoff-prompt', 'refactor', 'rules']) {
     assert.deepEqual(readdirSync(new URL(`${name}/`, SKILLS)), ['SKILL.md'], name);
   }
 });
@@ -45,6 +45,7 @@ test('each skill\'s frontmatter holds the keys the host reads, no others, and a 
     refactor: ['name: refactor', 'description', 'disable-model-invocation: true'],
     'handoff-prompt': ['name: handoff-prompt', 'description'],
     draft: ['name: draft', 'description'],
+    document: ['name: document', 'description'],
   };
   for (const [name, keys] of Object.entries(expected)) {
     const lines = frontmatter(skill(name));
@@ -63,7 +64,7 @@ test('each skill\'s frontmatter holds the keys the host reads, no others, and a 
 
 test('no file of the plugin\'s skills names a plugin variable, which this host fills in for no session', () => {
   const files = filesUnder(SKILLS);
-  assert.equal(files.length, 4);
+  assert.equal(files.length, 5);
   for (const name of files) {
     const text = read(new URL(name, SKILLS));
     for (const needle of ['CLAUDE_PLUGIN', 'COPILOT_PLUGIN', 'PLUGIN_ROOT', 'PLUGIN_DATA', '${']) {
@@ -111,7 +112,8 @@ test('rules/style.md names the draft skill on one line and the chat block does n
   assert.equal(/rules:draft|draft`? skill/.test(chatBlock()), false);
 });
 
-test('the draft skill and the fenced block of the chat block are the source\'s, byte for byte', () => {
+test('the draft skill, the document skill and the fenced block of the chat block are the source\'s, byte for byte', () => {
   assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), '164027a1c93b86a858e65a79eba9908a088a32e716eaae9923ed483956a0eed0');
+  assert.equal(sha(readFileSync(new URL('document/SKILL.md', SKILLS))), '8dcdac8c3f2f29bb4883584a16aa389b3d710d15893b7244660da87bf93b040d');
   assert.equal(sha(chatBlock()), '7416a4b9deeb6611b4b2a4fcccf5aa372c5c58e7a0d7cac28da57db2a9e423f0');
 });
