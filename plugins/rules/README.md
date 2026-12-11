@@ -165,7 +165,7 @@ With `check: diff`, a command that holds the words `git` and `push` is denied un
 - One `cd <folder> &&` may come first and `2>&1` may end it: `cd repo && git push`, `git -C repo push` and `git push 2>&1` are read and pass.
 - A pipe, a redirect, `;`, `&&`, a `$`, a backtick, a comment, a continued line or a here-document makes the command no plain call, so `git pull --ff-only && git push`, `git push | tail -3` and PowerShell's `git push; $LASTEXITCODE` are denied.
 - Quoted text counts as the shell reads it: `git commit -m "fix push retry"` and `git log --grep push` are plain calls and pass, while `git add . && git commit -m "fix push retry"` is denied.
-- The words count in any command, so a search or a forge call whose text holds both, as `rg "git push" docs`, is denied too. Keep the two words out of other commands, or send them through a file tool.
+- The words count in any command, so a search or a forge call whose text holds both, as `rg "git push" docs`, is denied too. Keep the two words out of other commands; a text that holds them and is only written to a file goes through a file tool.
 - Without `check: diff` none of these is denied for its form. A command that holds both words has its commits read; one that is no plain call also has the whole command read as the words of a push, less the folders and files the hook resolved, with every tag and the name of its branch read, while a plain `git push` has its own words, the tags it names and the name of its branch read.
 
 ### When the hook cannot read

@@ -23,9 +23,9 @@ test('each entry\'s source folder holds a manifest with the entry\'s name and ve
   }
 });
 
-test('the entries are review at ./plugins/review, version 0.1.2, rules at ./plugins/rules, version 0.2.7, gate at ./plugins/gate, version 0.1.3, loop at ./plugins/loop, version 0.1.10, audit at ./plugins/audit, version 0.1.4, and reimagine at ./plugins/reimagine, version 0.1.1', () => {
+test('the entries are review at ./plugins/review, version 0.1.2, rules at ./plugins/rules, version 0.2.8, gate at ./plugins/gate, version 0.1.3, loop at ./plugins/loop, version 0.1.10, audit at ./plugins/audit, version 0.1.4, and reimagine at ./plugins/reimagine, version 0.1.1', () => {
   assert.deepEqual(
     CATALOG.plugins.map((p) => [p.source, p.version]),
-    [['./plugins/review', '0.1.2'], ['./plugins/rules', '0.2.7'], ['./plugins/gate', '0.1.3'], ['./plugins/loop', '0.1.10'], ['./plugins/audit', '0.1.4'], ['./plugins/reimagine', '0.1.1']],
+    [['./plugins/review', '0.1.2'], ['./plugins/rules', '0.2.8'], ['./plugins/gate', '0.1.3'], ['./plugins/loop', '0.1.10'], ['./plugins/audit', '0.1.4'], ['./plugins/reimagine', '0.1.1']],
   );
 });
