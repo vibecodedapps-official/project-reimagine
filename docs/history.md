@@ -1,0 +1,35 @@
+# History
+
+This file is for a user or a maintainer who wants to know which release of the source each version of the port takes and what has run on the host on which version. It runs to at most 1,500 words.
+
+## Re-syncs
+
+The five plugins of the first release are each tagged at its first version of the port: `rules--v0.2.0`, `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` holds eleven re-syncs to the source, each recorded in `docs/decisions.md` under the decision named.
+
+1. To the source's releases of 2026-12-04 (decision 16). Its versions, `rules` 0.2.1 and `gate`, `loop` and `audit` 0.1.1, are not tagged, since no run was made on that text and the next re-sync replaced it (decision 17).
+2. To the source's releases of 2026-12-05 (decision 17). It leaves `rules` at 0.2.2, `gate`, `loop` and `audit` at 0.1.2 and `review` at 0.1.1, tagged `rules--v0.2.2`, `gate--v0.1.2`, `loop--v0.1.2`, `audit--v0.1.2` and `review--v0.1.1`. Of them only `rules` 0.2.2 has run on the host, in acceptance items 6 and 8 as the runner of `tests/host/` ran them on 2026-12-05 (decision 18). No session has run `gate`, `loop` and `audit` 0.1.2 or `review` 0.1.1.
+3. To the source's releases of 2026-12-06 (decision 19). It leaves `loop` and `audit` at 0.1.3, tagged `loop--v0.1.3` and `audit--v0.1.3`, which no session has run.
+4. To the source's releases of 2026-12-07 (decision 22). It leaves `rules` at 0.2.3 and `loop` at 0.1.4, tagged `rules--v0.2.3` and `loop--v0.1.4`, which no session has run.
+5. To the source's `loop` 0.1.44 (decision 23). It leaves `loop` at 0.1.5, tagged `loop--v0.1.5`, which no session has run.
+6. To the source's `loop` 0.1.45 (decision 24). It leaves `loop` at 0.1.6, tagged `loop--v0.1.6`, which no session has run.
+7. To the source's `rules` 0.1.68 and `loop` 0.1.46 (decision 25). It leaves `rules` at 0.2.4 and `loop` at 0.1.7, tagged `rules--v0.2.4` and `loop--v0.1.7`, which no session has run.
+8. To the source's `rules` 0.1.69, `loop` 0.1.47, `gate` 0.1.30, `audit` 0.1.40 and `review` 0.1.10 (decision 26). It leaves `rules` at 0.2.5, `loop` at 0.1.8, `gate` at 0.1.3, `audit` at 0.1.4 and `review` at 0.1.2, tagged `rules--v0.2.5`, `loop--v0.1.8`, `gate--v0.1.3`, `audit--v0.1.4` and `review--v0.1.2`, which no session has run.
+9. To the source's `rules` 0.1.70 and `loop` 0.1.48 (decision 27). It leaves `rules` at 0.2.6 and `loop` at 0.1.9, tagged `rules--v0.2.6` and `loop--v0.1.9`, which no session has run.
+10. To the source's `rules` 0.1.71 and `loop` 0.1.49 (decision 28). It leaves `rules` at 0.2.7 and `loop` at 0.1.10, tagged `rules--v0.2.7` and `loop--v0.1.10`, which no session has run.
+11. To the source's `rules` 0.1.72 (decision 29). It leaves `rules` at 0.2.8, tagged `rules--v0.2.8`, which no session has run.
+
+A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decisions 20 and 21), is in the catalog, tagged `reimagine--v0.1.1`.
+
+## Runs on the host
+
+What follows was run by hand on the versions of the first tags. All five plugins have run on the host, each in the Agents window alone.
+
+- `rules`, installed from the catalog on GitHub in the Agents window: its outbound check, its block, its notice at session start and its skill `/rules` ran.
+- `review`, installed from the catalog on GitHub in the Agents window: it ran one first review to its drafts. In Copilot CLI, `review` was installed from the catalog, on GitHub and in a local folder.
+- `gate`, installed from its folder: it took two branches to `pass`, each with one fix, and resumed one record.
+- `loop`, installed from the catalog with `gate`: it ran 15 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued. `gate` took a manifest and a pull request of those runs to `pass` (`docs/acceptance.md`, item 10).
+- `audit`, installed from the catalog: it ran five audits on pull requests of a throwaway GitHub repository, four of which ended `reported`, resumed one and acted on one item of it with a local commit.
+
+No session has run the skills `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them.
+
+The runner ran acceptance item 12 of `reimagine` three times on 2026-12-06, over toy stages. At 0.1.0 no case passed in the first run and two of four in the second, and at 0.1.1 all four passed (`docs/acceptance.md`, item 12). No session has run it over the real stages.
