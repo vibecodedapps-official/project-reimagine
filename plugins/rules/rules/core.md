@@ -133,6 +133,11 @@ subagent may write.
   one ready still needs its own ask.
 - A call the permission mode or a hook denies is a question for me, not a refusal. Never
   route around it with another command, a script, or a subagent; the same call sent
-  alone, where the denying hook's reason names that form, is not a route around it.
-  Report it in full and wait: the exact call, what it is for, and any later call the
-  task needs that is likely to be denied too. A denial from me is final.
+  alone, where the denying hook's reason names that form, is not a route around it. Nor
+  is this: where a hook denies a shell call whose only effect would have been to put
+  text the call carried into a local file you may write, write the same text with a
+  file tool, unless the hook's reason says that file or that text is not to be written.
+  Send no such write through the shell again, and say in your report which call was
+  denied and which file you wrote. Report any other denial in full and wait: the exact
+  call, what it is for, and any later call the task needs that is likely to be denied
+  too. A denial from me is final.

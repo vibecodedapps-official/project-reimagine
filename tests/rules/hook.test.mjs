@@ -218,10 +218,10 @@ test('the matcher of the PreToolUse hook takes a shell call and a tool named ser
   for (const name of ['rename_chat', 'tool_search_tool', 'apply_patch', 'view', 'skill']) assert.equal(whole.test(name), false, name);
 });
 
-test('plugin.json names the plugin rules at version 0.2.7, with a description of the whole plugin', () => {
+test('plugin.json names the plugin rules at version 0.2.8, with a description of the whole plugin', () => {
   const manifest = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8'));
   assert.equal(manifest.name, 'rules');
-  assert.equal(manifest.version, '0.2.7');
+  assert.equal(manifest.version, '0.2.8');
   assert.equal(typeof manifest.description, 'string');
   for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
     assert.equal(manifest.description.includes(word), true, word);
@@ -233,7 +233,7 @@ test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
   assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'c64b86072d3b960266f7b5ee7cd139b0f0def6ec1a5b0fe1ef295f60050eac57');
   assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), 'c7f257444dfe11dd76ab3829677449ce59365c5c5f804ab632c76e6d9dcc5751');
-  assert.equal(sha(join(PLUGIN, 'rules/core.md')), 'a237b27d9f302fc1c024b31a1e1f486d7c2e64d06d75121ef5632e4894a54008');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), 'a8103c00cd6ee7b8cbfe18b2a37eca414841364cbd9585a7514870cbd32be103');
   assert.equal(sha(join(PLUGIN, 'rules/style.md')), '5c3b948eba57822a2bb87829f3b69f886535c350c5ac3eb2a90d1d5cd083adbc');
   assert.equal(sha(here('chain.test.mjs')), 'a57a9ca4c5edf66979e5d4c4a628bf9814cb1e4751add8868dc178266928eb08');
 });
