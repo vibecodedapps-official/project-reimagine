@@ -1,6 +1,6 @@
 # rules
 
-<!-- Reader: a user of the port's rules plugin. They come to install it, to use its command and its skills, and to see what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
+<!-- Reader: a user of the port's rules plugin. They come to install it, to use its skills, and to see what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
 
 The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.1.74. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and four skills, a refactor review against the rules, a handoff prompt, a check on drafts written for other people and one for documents other people read.
 
