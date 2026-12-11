@@ -223,7 +223,7 @@ test('plugin.json names the plugin rules at version 0.2.9, with a description of
   assert.equal(manifest.name, 'rules');
   assert.equal(manifest.version, '0.2.9');
   assert.equal(typeof manifest.description, 'string');
-  for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'draft', 'handoff-prompt', 'refactor']) {
+  for (const word of ['instruction file', 'reply style', 'outbound check', 'session start', 'document', 'draft', 'handoff-prompt', 'refactor']) {
     assert.equal(manifest.description.includes(word), true, word);
   }
   assert.equal(/claude/i.test(manifest.description), false);

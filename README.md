@@ -26,9 +26,9 @@ Each plugin is the port of that version of the source's plugin, as reimagine-eng
 
 ## Status
 
-The six plugins are on `main`, in the catalog and tagged at the versions in the table above. All six have run on the host, each in the Agents window alone: `rules`, `review`, `gate`, `loop` and `audit` by hand at their first versions, `rules` 0.2.2 by the runner, and `reimagine` by the runner over toy stages only. No session has run any other version, the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, a follow-up or the posting step of `review`, or any plugin in Copilot CLI beyond the install of `review`. The source's `primer` and `guard` are not ported.
+The six plugins are on `main`, in the catalog and tagged at the versions in the table above. All six have run on the host, each in the Agents window alone: `rules`, `review`, `gate`, `loop` and `audit` by hand at their first versions, `rules` 0.2.2 by the runner, and `reimagine` 0.1.0 and 0.1.1 by the runner over toy stages only. No session has run any other version, the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`. No session of Copilot CLI has run any plugin; from its shell, `review` was installed from the catalog and `rules` and `reimagine` from their folders. The source's `primer` and `guard` are not ported.
 
-`docs/history.md` lists each re-sync to the source and what ran on which version, and `docs/acceptance.md` holds each run and its result. Each plugin's README says what no run has shown for it. "Not run" and "no session has run", here and there, speak of the runs `docs/acceptance.md` holds and of no user's own.
+`docs/history.md` lists each re-sync to the source and what ran on which version, and `docs/acceptance.md` holds each run and its result. The Glossary below defines the terms used here. Each plugin's README says what no run has shown for it. "Not run" and "no session has run", here and there, speak of the runs `docs/acceptance.md` holds and of no user's own.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ Each plugin's README has its own list in full.
 
 ## Install
 
-The catalog is this repository, and its marketplace is named `project-reimagine`.
+The catalog is in this repository, and its marketplace is named `project-reimagine`.
 
 Each plugin keeps the name it has in reimagine-engine, so uninstall the source's plugin of that name before you install the port's in the same profile. In the Agents window the hook of the source's `rules` denied every shell call (`docs/acceptance.md`, item 1 (d)), and no run shows what a profile does with two plugins of one name.
 
@@ -65,13 +65,13 @@ These are the documented forms. The `/plugin` forms inside a session were not ru
 
 `copilot plugin install <folder>`, which the runner ran for `rules` on 2026-12-05 and for `reimagine` on 2026-12-06, made a copy under `installed-plugins/_direct/` and printed a warning that direct installs are deprecated and only `plugin@marketplace` installs will be supported in a future release.
 
-`copilot plugin marketplace add` with a local path that holds an ampersand and no space fails through the CLI's `.cmd` form with "Local marketplace path does not exist" (seen on 2026-12-08; the fault is the CLI's, `docs/decisions.md`, decision 27). Workaround: add the catalog from a local path without an ampersand, or from GitHub as `vibecodedapps-official/project-reimagine`; both forms ran (`docs/acceptance.md`, item 7).
+`copilot plugin marketplace add` with a local path that holds an ampersand and no space can fail through the CLI's `.cmd` form with "Local marketplace path does not exist" (seen once, on 2026-12-08; the fault is the CLI's). Workaround: add the catalog from GitHub as `vibecodedapps-official/project-reimagine`, or from a local path without an ampersand. Both forms have run, on an earlier version of the CLI (`docs/acceptance.md`, item 7).
 
 After installing `rules`, run `/rules`. It shows the change to your instruction file as a diff and writes nothing until you answer yes.
 
 ## Use
 
-Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. The Agents window lists the port's `/review:run` (item 7 (b)), `/rules`, `/rules:draft`, `/rules:handoff-prompt` and `/rules:refactor` (item 8 (g)), `/gate` (item 9 (a)), `/loop:run` (item 10 (a)) and `/audit`, `/audit:run`, `/audit:resume`, `/audit:act` and `/audit:handoff` (item 11 (d)); no run has listed `/reimagine`, and no run has shown any name in Copilot CLI.
+Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. The Agents window lists the port's `/review:run` (item 7 (b)), `/rules`, `/rules:draft`, `/rules:handoff-prompt` and `/rules:refactor` (item 8 (g)), `/gate` (item 9 (a)), `/loop:run` (item 10 (a)) and `/audit`, `/audit:run`, `/audit:resume`, `/audit:act` and `/audit:handoff` (item 11 (d)); no run has listed `/reimagine` or `/rules:document`, and no run has shown any name in Copilot CLI.
 
 - Rules: `/rules` adds the house rules block or updates it, `/rules --remove` takes it out, and `/rules --options core,style` adds the reply style. See `plugins/rules/README.md` for the outbound check and the skills `document`, `draft`, `handoff-prompt` and `refactor`.
 - Loop: say `reimagine loop #12 and #15` or `run the loop on AB#4567, plan only`, or type `/loop:run` followed by the same words. The bare `/loop` may be the host's own command. See `plugins/loop/README.md`.
@@ -84,7 +84,7 @@ There are no flags on `loop`, `gate` and `audit:run`: each prints how it read yo
 
 ## Update and uninstall
 
-From a shell, `copilot plugin update` and `copilot plugin uninstall <name>`; in a session, `/plugin uninstall <name>`; in the Agents window, the Uninstall of the Agent Customizations editor. These are the documented forms, and none was run on the port. When the house rules changed, a notice at session start tells the session that `/rules` updates them; of the two sessions that tested it, one passed that on when asked and not before and one, created by the runner, in its first reply (`docs/acceptance.md`, item 8 (d)).
+From a shell, `copilot plugin update` and `copilot plugin uninstall <name>`; in a session, `/plugin uninstall <name>`; in the Agents window, the Uninstall of the Agent Customizations editor. These are the documented forms, and none was run on the port. When the house rules changed, a notice at session start tells the session that `/rules` updates them; of the two sessions that tested it, one passed that on when asked and not before and one, created by the runner, in its first reply (`docs/acceptance.md`, item 8 (d)). So run `/rules` after you update `rules`, whether or not a session tells you to.
 
 Run `/rules --remove` before you uninstall `rules` if you want the block out of your instruction file. Each plugin's README says what an uninstall leaves behind, such as the records under `.reimagine/` in your repositories.
 
@@ -93,10 +93,11 @@ Run `/rules --remove` before you uninstall `rules` if you want the block out of 
 - Source: reimagine-engine, the suite of Claude Code plugins this repository ports, read at the commit the Versions section names.
 - Port: this repository's version of a source plugin, changed to run on the Copilot harness. It keeps the source plugin's name.
 - Re-sync: a change that takes into the port what the source changed between two of its commits, with a new version for each plugin it changes (`docs/decisions.md`, decisions 16 and 17).
-- Runner: the client under `tests/host/` that runs acceptance cases in a real Agents window on a scratch profile, in place of hand runs since 2026-12-05 (decision 18). A run spends Copilot credits.
+- Runner: the client under `tests/host/` that runs acceptance cases on the Agents window's own agent host, with a profile of its own and not yours, in place of hand runs since 2026-12-05 (decision 18). A run spends Copilot credits.
+- Toy stages: three throwaway plugins named `loop`, `gate` and `audit` that only print the request they read. The runner installs them to test `reimagine` without running a real stage.
 - Host: the program that runs agent sessions and loads the plugins. Here it is the Copilot harness, which the Agents window, Copilot CLI and the Copilot app share (decision 1).
 - Catalog: the file `.claude-plugin/marketplace.json` of this repository, which lists each plugin with its folder and version. Its marketplace is named `project-reimagine`.
-- Pin: a sha256 in a test file equal to that of a file the port copies byte for byte from the source. A re-sync moves it to the new bytes.
+- Pin: a sha256 in a test file equal to that of a file, or a part of one, that the port takes byte for byte from the source. A re-sync moves it to the new bytes.
 
 ## Development
 

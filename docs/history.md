@@ -4,7 +4,7 @@ This file is for a user or a maintainer who wants to know which release of the s
 
 ## Re-syncs
 
-The five plugins of the first release are each tagged at its first version of the port: `rules--v0.2.0`, `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` holds twelve re-syncs to the source, each recorded in `docs/decisions.md` under the decision named.
+The five plugins of the first release are each tagged at its first version of the port: `rules--v0.2.0`, `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` holds these re-syncs to the source, each recorded in `docs/decisions.md` under the decision named.
 
 1. To the source's releases of 2026-12-04 (decision 16). Its versions, `rules` 0.2.1 and `gate`, `loop` and `audit` 0.1.1, are not tagged, since no run was made on that text and the next re-sync replaced it (decision 17).
 2. To the source's releases of 2026-12-05 (decision 17). It leaves `rules` at 0.2.2, `gate`, `loop` and `audit` at 0.1.2 and `review` at 0.1.1, tagged `rules--v0.2.2`, `gate--v0.1.2`, `loop--v0.1.2`, `audit--v0.1.2` and `review--v0.1.1`. Of them only `rules` 0.2.2 has run on the host, in acceptance items 6 and 8 as the runner of `tests/host/` ran them on 2026-12-05 (decision 18). No session has run `gate`, `loop` and `audit` 0.1.2 or `review` 0.1.1.
@@ -19,13 +19,13 @@ The five plugins of the first release are each tagged at its first version of th
 11. To the source's `rules` 0.1.72 (decision 29). It leaves `rules` at 0.2.8, tagged `rules--v0.2.8`, which no session has run.
 12. To the source's `rules` 0.1.73 (decision 30). It leaves `rules` at 0.2.9, tagged `rules--v0.2.9`, which no session has run.
 
-A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decisions 20 and 21), is in the catalog, tagged `reimagine--v0.1.1`.
+A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
 ## Runs on the host
 
 What follows was run by hand on the versions of the first tags. All five plugins have run on the host, each in the Agents window alone.
 
-- `rules`, installed from the catalog on GitHub in the Agents window: its outbound check, its block, its notice at session start and its skill `/rules` ran.
+- `rules`, in the Agents window: its block, its notice at session start and its skill `/rules` ran on an install from the catalog on GitHub, and its outbound check on an install from its folder.
 - `review`, installed from the catalog on GitHub in the Agents window: it ran one first review to its drafts. In Copilot CLI, `review` was installed from the catalog, on GitHub and in a local folder.
 - `gate`, installed from its folder: it took two branches to `pass`, each with one fix, and resumed one record.
 - `loop`, installed from the catalog with `gate`: it ran 15 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued. `gate` took a manifest and a pull request of those runs to `pass` (`docs/acceptance.md`, item 10).

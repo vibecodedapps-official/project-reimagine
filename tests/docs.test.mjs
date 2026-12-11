@@ -27,12 +27,21 @@ export function capFailures({ file, words: cap, above }, text) {
     if (words > cap) out.push(`${file}: ${words} words, over its cap of ${cap}`);
     return out;
   }
+  // An entry runs to the next line that starts at the margin, so an indented list or table under it counts.
+  let entry = null;
+  const close = () => {
+    if (entry && entry.words > cap) out.push(`${file}:${entry.n}: entry ${entry.id} of ${entry.words} words, over its cap of ${cap}`);
+    entry = null;
+  };
   lines.forEach((line, i) => {
-    const entry = /^(\d+)\. /.exec(line);
-    if (!entry || Number(entry[1]) <= above) return;
-    const words = count(line);
-    if (words > cap) out.push(`${file}:${i + 1}: entry ${entry[1]} of ${words} words, over its cap of ${cap}`);
+    const m = /^(\d+)\. /.exec(line);
+    if (m) {
+      close();
+      if (Number(m[1]) > above) entry = { n: i + 1, id: m[1], words: 0 };
+    } else if (/^\S/.test(line)) close();
+    if (entry) entry.words += count(line);
   });
+  close();
   return out;
 }
 
@@ -49,7 +58,7 @@ test('a made-up file over its cap fails, one at its cap passes, and one that sta
 test('a made-up decision above the figure fails past its cap, one at its cap passes, and one at the figure is not checked', () => {
   const cap = { file: 'made-up.md', words: 600, above: 29 };
   const head = '# Decisions\n\nA decision numbered above 29 runs to at most 600 words.\n\n';
-  assert.deepEqual(capFailures(cap, head + `29. ${words(900)}\n30. ${words(599)}\n31. ${words(600)}\n`), ['made-up.md:7: entry 31 of 601 words, over its cap of 600']);
+  assert.deepEqual(capFailures(cap, head + `29. ${words(900)}\n30. ${words(599)}\n31. ${words(600)}\n32. ${words(300)}\n\n    ${words(300)}\n## Open\n\n${words(700)}\n`), ['made-up.md:7: entry 31 of 601 words, over its cap of 600', 'made-up.md:8: entry 32 of 601 words, over its cap of 600']);
   assert.deepEqual(capFailures(cap, '# Decisions\n\n30. ' + words(10)), ['made-up.md: its first five lines do not say "numbered above 29 runs to at most 600 words"']);
 });
 
