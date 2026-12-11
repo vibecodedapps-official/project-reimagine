@@ -39,13 +39,13 @@ Phrases the loop recognizes:
 - `plan only`: write and review the plan, change nothing in your checkout, stop.
 - `do not publish`: build and check, then print the commands that push and open the pull request.
 - `not a draft`: open the pull request ready for review. Without it the pull request opens as a draft, and the report gives `gh pr ready <n>`, the command that marks it ready; the loop never runs it.
-- `confirm the plan`: pause after the plan review and wait for a clear yes. A change you describe gets another review round and the question again; any other reply ends the run `plan-only`.
+- `confirm the plan`: pause after the plan review and wait for a clear yes. A change you describe gets another review round and the question again; any other reply ends the run `plan-only`. The question also asks, each as a numbered question of its own, about every point your request states as settled that a ticket's own text leaves open, and about the budget where the work left does not fit it. A yes to the plan answers none of them, and a field you leave blank is asked again once and changes nothing.
 - `continue <branch>`: resume that branch and its record. Without a ticket, a file or a description, the run takes up the record's own.
 - `on branch <name>`: use that branch name.
 - `base <branch>`: review against and open the pull request against that branch instead of the repository's default branch.
 - `primary <path>`: work in that checkout instead of the one the session opened. It must be the root of a git checkout or a linked worktree.
 - `also edit <path>` and `also edit <path> on <branch>`: add a checkout the run may change, with its own pull request.
-- `budget <n> minutes`: set the run budget. Time spent waiting for your answer to the loop's own questions does not count; time a permission prompt waits does.
+- `budget <n> minutes`: set the run budget. Time spent waiting for your answer to the loop's own questions does not count; time a permission prompt waits does. A run never raises its own budget: where the reviewed plan does not fit what is left, a run with `confirm the plan` asks, and any other run ends `stopped` with the request to run again, which reuses the plan.
 - Effort words: `quick` or `low`, `medium`, `thorough` or `high`, `very thorough` or `xhigh`, `max`. They set the effort of every subagent the run starts. A word counts when it stands as its own phrase, for example after a comma (`reimagine loop #12, thorough`). Work that touches auth, permissions, schemas, row-level security, data access or a public API is always reviewed at `high` or above. The final reviewer works at the word's level, `high` without a word, and never above `xhigh`, so `max` reviews at `xhigh`.
 
 Ticket forms:
@@ -71,7 +71,7 @@ A reference to an open pull request in the repository, not from a fork, continue
 
 Invoking the loop by name approves, for that run only: creating a branch, committing, pushing that branch, opening one pull request per repository, editing the body of a pull request the loop opened, one comment per run on it, and comments on the source tickets. A comment on a pull request the loop did not open is asked first. For the open items it cannot settle, it also opens a ticket or comments on an existing one and attaches a record to each ticket it comments on or opens. Your instruction files win: an ask-first rule there still prompts, and one question covers all the tickets of a run's open items.
 
-These always ask: a force push, `--no-verify`, a merge, anything that deploys, a change to repository settings, and any other new issue. A permission you deny is final; the loop does not retry it or work around it.
+These always ask: a force push, `--no-verify`, a merge, anything that deploys, a change to repository settings, and any other new issue. A permission you deny is final; the loop does not retry it or work around it. One refused call does not end the run: a shell command that would only have written text into `steps.json` or into a prose file of the run's own record, such as `run.md`. The run makes that write with the file tool, after asking you where your instruction files have a refused call asked about, and names the refused call in its log.
 
 Nothing is pre-approved. Under Manual permissions a run asks at each reading of the time, each `gh` read, each write of a record file where the host asks for it, each `git` command, each check, each dependency install, each agent launch, the commit, the push and the pull request, and at whatever else the host's own policy does not approve. A CI watch asks about eight times at every poll, about 700 times over a watch that lasts the whole 45 minute `ci` budget. A permission level that approves shell reads should remove the read prompts, but no run shows that it counts the `node` calls of the time and of the watch's wait as reads, since they run inline code; those may still ask. In acceptance item 10 the window asked between 27 and 162 times in a session. Before it fetches anything, the run prints a permission statement that says where it will ask. That statement is judged from the permission level the session states (`docs/decisions.md`, decisions 9 and 10).
 
@@ -136,8 +136,10 @@ The loop reads this file and never changes it for its own use. A run's checks ru
 - `done`: the pull request is open, CI is green or not applicable, and the report is written.
 - `plan-only`: the plan was reviewed and nothing in your checkout changed, or the plan confirmation got neither a clear yes nor a change.
 - `prepared`: everything through the checks is done and nothing was pushed; the report has the exact commands. A rerun builds nothing again once you have committed the slices, apart from the two cases named under The record.
-- `blocked`: a blocking defect, a denied permission, a refused call the work did not need included (one denied while publishing, before anything is pushed, ends `prepared`), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
-- `stopped`: a question the run could not settle, before any branch was created.
+- `blocked`: a blocking defect, a denied permission, a refused call the work did not need included (one denied while publishing, before anything is pushed, ends `prepared`, and a refused shell write to the record ends nothing), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
+- `stopped`: a question the run could not settle, before any branch was created, a reviewed plan that does not fit the budget included.
+
+A request the loop has taken is built by the run or not at all: where a step cannot go on, as where a branch to continue is checked out in a worktree you want left alone, the run ends with that as its question, and the session does not build the work another way.
 
 ## What differs from the source
 

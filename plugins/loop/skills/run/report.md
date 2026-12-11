@@ -21,7 +21,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 - Record: <absolute path of the record directory>
 - Terminal state: <done | plan-only | prepared | blocked | stopped>
 - Host: <github | other (<hostname>)>
-- Run budget: <minutes> (<request | .reimagine.json | default | session instruction>)
+- Run budget: <minutes> (<request | .reimagine.json | default | session instruction | plan confirmation>)
 - Base commit: <sha | none>
 - Merge-base: <sha | none>
 - Worktree: <absolute path; remove with `git -C "<primary>" worktree remove <path>` | none>
@@ -56,7 +56,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 ## Header
 
 - Branch: when no branch was created (preflight failed, `plan-only`, or `stopped` before a branch), write `none created (a run would use <name>)` with the predicted or given name.
-- Run budget: the minutes in force and their source, in the order of precedence: request ("budget <n> minutes"), `.reimagine.json` `timeouts.run`, session instruction, else the default (240).
+- Run budget: the minutes in force and their source, in the order of precedence: request ("budget <n> minutes"), `.reimagine.json` `timeouts.run`, session instruction, else the default (240); `plan confirmation` where an answer there set it (`steps/4-build.md`, 3.6).
 - Worktree: the path of the detached worktree with its `git -C "<primary>" worktree remove <path>` line, `<primary>` being the primary's absolute path, or `none`. The handoff names the worktree as the repository, so the worktree stays until the audit has run.
 - Repositories: the primary first, then each "also edit" path in request order, each with its base and its pull request.
 - Pull request: a link per repository, or `none`. On a continued branch, name the pull request the run commented on. A pull request this run opened as a draft is called a draft, with `gh pr ready <n>` as the command that marks it ready for review.
@@ -106,7 +106,7 @@ Each open item with what became of it: settled, with its evidence, or where it w
 
 ### Decisions for you
 
-Each decision in full: the assumption every option shares, each option, the recommendation first, and what would overturn it; or `none`.
+Each decision in full: the assumption every option shares, each option, the recommendation first, and what would overturn it; or `none`. A point the request states as settled that a ticket's own text holds open, and that no answer of the user's settled, is one, with both texts (`steps/1-plan.md`, 1.4).
 
 ### Blocked, stopped or prepared
 
@@ -118,7 +118,7 @@ For `blocked`, `stopped` and `prepared`:
 - The steps not done.
 - Where the work is: the local branch, the pull request link, and each repository's HEAD before preflight switched it.
 - What would unblock it, with the rerun text for a repository gate ("also edit <path>").
-- A budget that expired, with its value and the step it expired in.
+- A budget that expired, with its value and the step it expired in; or the budget the plan does not fit, with the time used, the estimate and the rerun text (`steps/4-build.md`, Budget estimate).
 - What was already pushed.
 
 For `prepared`, also give the branch, the commit state, each draft ticket with the command or tool that files it (the Open items section), the instruction to add each filed ticket to the body's Follow-ups before publishing, and the exact commands in order:
@@ -136,7 +136,7 @@ A run that Step 0.3 ended on the edits an interrupted run left, the run whose `r
 
 ### Log
 
-The implementer per slice and the model its launch named, or that it named none; the rounds used in Steps 3 and 4, and the Step 5 passes; the CI repair cycles; the elapsed time against the run budget, without the question waits. Copy times from the time recorded in `run.md` (SKILL.md, The time); compute nothing from memory.
+The implementer per slice and the model its launch named, or that it named none; the rounds used in Steps 3 and 4, and the Step 5 passes; the CI repair cycles; the elapsed time against the run budget, without the question waits; each shell write to the record that was refused and made with the file tool. Copy times from the time recorded in `run.md` (SKILL.md, The time); compute nothing from memory.
 
 ## Rules
 

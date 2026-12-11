@@ -23,7 +23,7 @@ const plan = (text, more = {}) => planTarget({ text, version: '9.9.9', texts: TE
 // The current block for core on LF, as this file's fake texts render it.
 const CORE_LF = `${begin('core', 'blank', 'cb477dddc15de845', '9.9.9')}\nC1\nC2\n${END}\n`;
 // The digest of the shipped body for options core, as the script printed it.
-const SHIPPED_CORE_DIGEST = '36e41de421107e19';
+const SHIPPED_CORE_DIGEST = 'a237b27d9f302fc1';
 
 // The shipped version, read from the manifest here so a release moves no literal in this file.
 const SHIPPED_VERSION = JSON.parse(readFileSync(new URL('../../plugins/rules/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
@@ -42,8 +42,8 @@ test('R25: the block version is the version in the manifest of the plugin root',
 
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
-  assert.equal(plan(null, { texts, options: ['core'] }).digest, '36e41de421107e19');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '5e31482f0540a3d8');
+  assert.equal(plan(null, { texts, options: ['core'] }).digest, 'a237b27d9f302fc1');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '379a12ba94789040');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
