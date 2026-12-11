@@ -4,7 +4,7 @@
 
 A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine-engine), a suite of eight Claude Code plugins, to the Copilot harness, which runs agent sessions in the Agents window of Visual Studio Code, in GitHub Copilot CLI and in the GitHub Copilot app.
 
-- `rules`: one block of house rules in your Copilot instruction file, which says when a session asks first, how it tests and when work is done, with the reply style as an option; an outbound check on commits, pushes and forge posts; and the skills `draft`, `handoff-prompt` and `refactor`.
+- `rules`: one block of house rules in your Copilot instruction file, which says when a session asks first, how it tests and when work is done, with the reply style as an option; an outbound check on commits, pushes and forge posts; and the skills `document`, `draft`, `handoff-prompt` and `refactor`.
 - `loop`: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.
 - `gate`: review passes over your own pull request, several, or a loop manifest, fixing what each pass finds and stopping at a verdict.
 - `audit`: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.
@@ -15,18 +15,18 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 
 | Plugin | Version | Source version |
 | --- | --- | --- |
-| `rules` | 0.2.8 | 0.1.72 |
+| `rules` | 0.2.9 | 0.1.73 |
 | `loop` | 0.1.10 | 0.1.49 |
 | `gate` | 0.1.3 | 0.1.30 |
 | `audit` | 0.1.4 | 0.1.40 |
 | `reimagine` | 0.1.1 | 0.1.1 |
 | `review` | 0.1.2 | 0.1.10 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `acd8b9f3b7f4f7a7c4f89043be3dc4093ccb1ea7` of 2026-12-10. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 29, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `4d46e8583d6b093476eda0917c0485d5e5676da8` of 2026-12-11. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 30, records each read of the source and what the port changed.
 
 ## Status
 
-The six plugins are on `main`, in the catalog and tagged at the versions in the table above. All six have run on the host, each in the Agents window alone: `rules`, `review`, `gate`, `loop` and `audit` by hand at their first versions, `rules` 0.2.2 by the runner, and `reimagine` by the runner over toy stages only. No session has run any other version, the skills `draft`, `handoff-prompt` and `refactor` of `rules`, a follow-up or the posting step of `review`, or any plugin in Copilot CLI beyond the install of `review`. The source's `primer` and `guard` are not ported.
+The six plugins are on `main`, in the catalog and tagged at the versions in the table above. All six have run on the host, each in the Agents window alone: `rules`, `review`, `gate`, `loop` and `audit` by hand at their first versions, `rules` 0.2.2 by the runner, and `reimagine` by the runner over toy stages only. No session has run any other version, the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, a follow-up or the posting step of `review`, or any plugin in Copilot CLI beyond the install of `review`. The source's `primer` and `guard` are not ported.
 
 `docs/history.md` lists each re-sync to the source and what ran on which version, and `docs/acceptance.md` holds each run and its result. Each plugin's README says what no run has shown for it. "Not run" and "no session has run", here and there, speak of the runs `docs/acceptance.md` holds and of no user's own.
 
@@ -73,7 +73,7 @@ After installing `rules`, run `/rules`. It shows the change to your instruction 
 
 Start a skill in plain words or by its slash name. The slash names below are the Agents window's, from what it listed for the source's skills (`docs/acceptance.md`, items 1 (b) and 3). For Copilot CLI the documentation gives `/loop/run` and `/review/run` in place of `/loop:run` and `/review:run`. The Agents window lists the port's `/review:run` (item 7 (b)), `/rules`, `/rules:draft`, `/rules:handoff-prompt` and `/rules:refactor` (item 8 (g)), `/gate` (item 9 (a)), `/loop:run` (item 10 (a)) and `/audit`, `/audit:run`, `/audit:resume`, `/audit:act` and `/audit:handoff` (item 11 (d)); no run has listed `/reimagine`, and no run has shown any name in Copilot CLI.
 
-- Rules: `/rules` adds the house rules block or updates it, `/rules --remove` takes it out, and `/rules --options core,style` adds the reply style. See `plugins/rules/README.md` for the outbound check and the skills `draft`, `handoff-prompt` and `refactor`.
+- Rules: `/rules` adds the house rules block or updates it, `/rules --remove` takes it out, and `/rules --options core,style` adds the reply style. See `plugins/rules/README.md` for the outbound check and the skills `document`, `draft`, `handoff-prompt` and `refactor`.
 - Loop: say `reimagine loop #12 and #15` or `run the loop on AB#4567, plan only`, or type `/loop:run` followed by the same words. The bare `/loop` may be the host's own command. See `plugins/loop/README.md`.
 - Gate: say `reimagine gate PR 73`, `gate this branch` or `gate the manifest <path>`, or type `/gate` followed by the same words. See `plugins/gate/README.md`.
 - Audit: say `reimagine audit PR 123 and 124 in app, tickets AB#4567 and AB#4580`, or pass the manifest a loop run wrote, or type `/audit:run` followed by the same words. See `plugins/audit/README.md`.

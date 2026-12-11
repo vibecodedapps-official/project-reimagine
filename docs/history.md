@@ -4,7 +4,7 @@ This file is for a user or a maintainer who wants to know which release of the s
 
 ## Re-syncs
 
-The five plugins of the first release are each tagged at its first version of the port: `rules--v0.2.0`, `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` holds eleven re-syncs to the source, each recorded in `docs/decisions.md` under the decision named.
+The five plugins of the first release are each tagged at its first version of the port: `rules--v0.2.0`, `review--v0.1.0`, `gate--v0.1.0`, `loop--v0.1.0` and `audit--v0.1.0`. Since those tags, `main` holds twelve re-syncs to the source, each recorded in `docs/decisions.md` under the decision named.
 
 1. To the source's releases of 2026-12-04 (decision 16). Its versions, `rules` 0.2.1 and `gate`, `loop` and `audit` 0.1.1, are not tagged, since no run was made on that text and the next re-sync replaced it (decision 17).
 2. To the source's releases of 2026-12-05 (decision 17). It leaves `rules` at 0.2.2, `gate`, `loop` and `audit` at 0.1.2 and `review` at 0.1.1, tagged `rules--v0.2.2`, `gate--v0.1.2`, `loop--v0.1.2`, `audit--v0.1.2` and `review--v0.1.1`. Of them only `rules` 0.2.2 has run on the host, in acceptance items 6 and 8 as the runner of `tests/host/` ran them on 2026-12-05 (decision 18). No session has run `gate`, `loop` and `audit` 0.1.2 or `review` 0.1.1.
@@ -17,6 +17,7 @@ The five plugins of the first release are each tagged at its first version of th
 9. To the source's `rules` 0.1.70 and `loop` 0.1.48 (decision 27). It leaves `rules` at 0.2.6 and `loop` at 0.1.9, tagged `rules--v0.2.6` and `loop--v0.1.9`, which no session has run.
 10. To the source's `rules` 0.1.71 and `loop` 0.1.49 (decision 28). It leaves `rules` at 0.2.7 and `loop` at 0.1.10, tagged `rules--v0.2.7` and `loop--v0.1.10`, which no session has run.
 11. To the source's `rules` 0.1.72 (decision 29). It leaves `rules` at 0.2.8, tagged `rules--v0.2.8`, which no session has run.
+12. To the source's `rules` 0.1.73 (decision 30). It leaves `rules` at 0.2.9, tagged `rules--v0.2.9`, which no session has run.
 
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decisions 20 and 21), is in the catalog, tagged `reimagine--v0.1.1`.
 
@@ -30,6 +31,6 @@ What follows was run by hand on the versions of the first tags. All five plugins
 - `loop`, installed from the catalog with `gate`: it ran 15 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued. `gate` took a manifest and a pull request of those runs to `pass` (`docs/acceptance.md`, item 10).
 - `audit`, installed from the catalog: it ran five audits on pull requests of a throwaway GitHub repository, four of which ended `reported`, resumed one and acted on one item of it with a local commit.
 
-No session has run the skills `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them.
+No session has run the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them.
 
 The runner ran acceptance item 12 of `reimagine` three times on 2026-12-06, over toy stages. At 0.1.0 no case passed in the first run and two of four in the second, and at 0.1.1 all four passed (`docs/acceptance.md`, item 12). No session has run it over the real stages.
