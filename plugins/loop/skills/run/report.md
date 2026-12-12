@@ -1,6 +1,6 @@
 # The report
 
-Read this file at every terminal state (`done`, `plan-only`, `prepared`, `blocked`, `stopped`), after `handoff.md` when the run has its own commit and before you print the report.
+Read this file at every terminal state (`done`, `plan-only`, `prepared`, `blocked`, `stopped`), after the record's `handoff.md` when the run has its own commit and before you print the report.
 
 Fill every section from `run.md` (and from `inputs.md`, `plan.md` and `steps.json` where a section names them), never from memory. An empty section says `none`; you never drop a section.
 

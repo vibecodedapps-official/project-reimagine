@@ -2,7 +2,7 @@
 
 Stage 1 copies this file into the run directory as `common.md` and fills in the header
 below. Every agent of the run reads it, and the orchestrator follows it too. It is the one
-home of the hard rules, the evidence rules and the output contract; the stage files cite
+home of the hard rules, the evidence rules and the output contract. The stage files cite
 its sections by name, and each agent definition restates hard rules 2 and 4. The rules
 that only the auditor and the adversary need, the finding schema among them, are in
 `audit-evidence.md`, next to this file.
@@ -85,7 +85,7 @@ Every rule holds in every stage, for the orchestrator and for every agent.
    the working tree refreshes the index even with `--no-optional-locks`, so it never runs,
    and an agent never runs `git status`. In a bundle with
    `head: working-tree`, `git grep` always names the head sha, as
-   `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <head sha>`, since a plain
+   `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <head sha>`. A plain
    `git grep` misses the untracked files that belong to the head.
 
    This is instruction, not enforcement: nothing blocks the shell tool or the edit tool mechanically. `readonly.sh`
@@ -123,8 +123,8 @@ Every rule holds in every stage, for the orchestrator and for every agent.
 
 ## Evidence
 
-Every piece of evidence names its repository and the commit it was read at. It is one of
-four kinds:
+Every piece of evidence names its repository and the commit it was read at. Evidence has
+one of four kinds:
 
 - **Quote:** `repo@sha:path:line`, with the lines quoted.
 - **Search:** the exact command, its scope and its result, an empty result included.
@@ -162,32 +162,33 @@ reversals on the head, so it is never used.
 the sha it is pinned at. How to read depends on the brief's mode for the tree.
 
 - **Directly read tree** (the repository's own checkout, at the pinned sha, with no
-  tracked changes): search with `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <sha>`,
-  the pattern written to that file with the file tool, one file per search. A plain `rg` over the working tree also sees
+  tracked changes): search with `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <sha>`.
+  Write the pattern to that file with the file tool, one file per search. A plain `rg` over
+  the working tree also sees
   untracked and ignored files, so it is never used. A symlink that leads outside the
-  repository is not followed. A citation of an untracked, ignored or outside path is not
-  valid evidence, except as the next item allows.
+  repository is not followed. A citation of an untracked, ignored or outside path is not valid
+  evidence, except as the next item allows.
 - **Working-tree bundle** (`head: working-tree`, mode `direct (working tree)`): the head
-  is a commit built from the working tree, with no ref, holding the modified files and
+  is a commit built from the working tree, with no ref. It holds the modified files and
   the untracked files that are not ignored. Search it only with
-  `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <head sha>`; `rg` over `git ls-files` misses its
+  `git -C "<repo>" grep -n -f "<scratch folder>/pattern-<n>.txt" <head sha>`, since `rg` over `git ls-files` misses its
   untracked files. The files the brief lists as untracked at audit time belong to the
-  head and are valid evidence, cited at the head sha as `repo@sha:path:line`; an ignored
-  or outside path is still not. When the brief lists a path as flagged at audit time, the
-  bundle is read from an export of its head instead (mode `export`), which holds the
-  untracked files and each flagged path at its index version, not the local file. A
-  flagged path inside a submodule is absent, as every submodule path is.
-- **Exported tree** (`<run dir>/trees/<name>/`): tracked files only, at the pinned sha;
-  the export of a working-tree head also holds the files the brief lists as untracked. A
-  symlink is a regular file holding its target and is not resolved. Submodules are absent
-  and listed in the brief. Git LFS files are their pointer files. Cite as
-  `repo@sha:path:line` with the repository-relative path, never the export path. No test
-  or lint command runs in an export, whatever it needs; such a question is marked
+  head and are valid evidence, cited at the head sha as `repo@sha:path:line`. An ignored
+  or outside path is still not. When the brief lists a path as flagged at audit
+  time, read the bundle from an export of its head instead (mode `export`). That export
+  holds the untracked files and each flagged path at its index version, not the local
+  file. A flagged path inside a submodule is absent, as every submodule path is.
+- **Exported tree** (`<run dir>/trees/<name>/`): tracked files only, at the
+  pinned sha. The export of a working-tree head also holds the files the brief lists as
+  untracked. A symlink is a regular file holding its target and is not resolved.
+  Submodules are absent and listed in the brief. Git LFS files are their pointer files.
+  Cite as `repo@sha:path:line` with the repository-relative path, never the export path.
+  No test or lint command runs in an export, whatever it needs. Mark such a question
   `not run`. The one exception is stage 1's run of a bundle's changed tests, in its own
   copies, read as `audit-evidence.md` says.
 - **Read by `git show`** (an export over 1 GB the user declined): read each file with
   `git -C "<repo>" show "<sha>:<path>"`. Only agents with the shell tool are assigned such a tree.
-- **An instruction source the prompt names** (SKILL.md, Agent launch rules) is read at
+- **An instruction source the prompt names** (SKILL.md, Agent launch rules): read it at
   its path, outside every tree and the run directory too. It bears on the agent's
   judgment and is never evidence about the audited code.
 - **A sha before `:<path>` is written literally.**
@@ -205,9 +206,9 @@ The id says where a finding comes from. Ids are case-sensitive.
 - `X<n>`: a finding the second opinion adds, with `- origin: second-opinion`.
 - `L<n>`: a finding the late adversary raises, with `- origin: late`.
 - `C<n>`: a converged item of stage 7, which absorbs one or more of the ids above. Its
-  block is given in `stages/7-converge.md`; it is never a finding block.
+  block is given in `stages/7-converge.md`. It is never a finding block.
 
-A scope is a group or a specialist scope; its id holds no space and no colon. Every
+A scope is a group or a specialist scope. Its id holds no space and no colon. Every
 finding with an `- origin:` line is a **late addition**.
 
 ## Claim kinds
@@ -225,18 +226,18 @@ that fits it:
 5. `code`: any other checkable statement about code, data or behavior.
 
 A claim targets a group id from `groups.md`, or `hygiene`. Every `scope` and `status`
-claim targets `hygiene`; the stage files say which scope receives them.
+claim targets `hygiene`. The stage files say which scope receives them.
 
 ## Env claims
 
 An env claim is a `verification` claim whose check part, the text after the first
-`; check: ` of its entry, starts with `env: ` (`env: <name>; <check>`, as `handoff.md`
-defines it). The rule is mechanical, and stage 1 adds no marker to `claims.md`. The check
+`; check: ` of its entry, starts with `env: `. The form is `env: <name>; <check>`, as
+`handoff.md` defines it. The rule is mechanical, and stage 1 adds no marker to `claims.md`. The check
 names the environment `<name>`, which the audit cannot reach, so a run here is a run
 against another environment. Pass one writes the claim as
 `not verified, not reproduced; needs a live check: env <name>`, never `true` or `false`
 from a run here. The report lists each env claim by number in its Live checks section,
-with its environment and command, and `claims-verdicts.md` gives it the verdict
+with its environment and command. `claims-verdicts.md` gives it the verdict
 `not reproducible here` until a live result settles it (`live.md`).
 
 ## Pass-two verdicts
@@ -244,10 +245,10 @@ with its environment and command, and `claims-verdicts.md` gives it the verdict
 An adversary gives each finding exactly one verdict, with evidence:
 
 - `survives`: the finding stands as written.
-- `downgraded`: it stands at a lower severity or a weaker label; both are given.
-- `reworded`: the defect is real, but the title, scope or reasoning is wrong; the
+- `downgraded`: it stands at a lower severity or a weaker label. Both are given.
+- `reworded`: the defect is real, but the title, scope or reasoning is wrong. The
   corrected text is given, with every site (`audit-evidence.md`, "Finding schema").
-- `dropped`: the finding is wrong; the counter-evidence is given.
+- `dropped`: the finding is wrong. The counter-evidence is given.
 
 ```
 ### verdict on <finding id>: survives | downgraded | reworded | dropped
@@ -260,8 +261,8 @@ An adversary gives each finding exactly one verdict, with evidence:
 After the verdicts, a pass-two adversary attacks the Verified OK list as far as the tier
 allows, under `## Verified OK challenged`, one line per item with its result. When the
 pass-one report has `## Outward trace`, it then writes `## Outward trace challenged`
-(`audit-evidence.md`). Then it writes `## Coverage gaps`, and `## Map corrections`: the
-map file, the line, what is wrong, and the source quote that shows it, or `none`.
+(`audit-evidence.md`). Then it writes `## Coverage gaps`, and `## Map corrections`.
+The second gives the map file, the line, what is wrong, and the source quote that shows it, or `none`.
 
 At every tier, after `## Map corrections`, it writes three challenge sections:
 
@@ -284,10 +285,11 @@ lines are not findings and never enter the ledger files.
 ## REVIEW.md rules
 
 A require-evidence rule of a `REVIEW.md` that `audit-brief.md` records raises the gate of
-its class: an item of that class counts only when the position it counts at is `verified fact` with a quote `repo@sha:path:line` or a run
-as its evidence. The report holds any other item of the class (`stages/8-report.md`,
-step 2); `gate.md` stays as the script wrote it. Nothing in a `REVIEW.md` turns a lead
-into a finding or makes a finding count.
+its class: an item of that class counts only when the position it counts at is
+`verified fact` with a quote `repo@sha:path:line` or a run as its evidence. The report
+holds any other item of the class (`stages/8-report.md`, step 2). `gate.md` stays as the
+script wrote it. Nothing in a `REVIEW.md` turns a lead into a finding or makes a finding
+count.
 
 Severity calibration and do-not-report rules are the report's alone to apply
 (`stages/8-report.md`, step 2), so it can count what each rule skips: every agent
@@ -298,9 +300,9 @@ one under them.
 
 Every agent:
 
-1. Writes one output file, at the path its prompt names, and no other file, except raw
-   command output in its own scratch folder when its prompt names one. It edits nothing
-   in place but its own output file, which it writes with the file tool and changes with
+1. Writes one output file, at the path its prompt names, and no other file. When its
+   prompt names its own scratch folder, it may also write raw command output there. It edits nothing
+   in place but its own output file. It writes that file with the file tool and changes it with
    the edit tool.
    - A pass-one file holds, in order: its findings, `## Verified OK`, `## Outward trace`
      (a group or `combined` scope only), `## Claims`, `## Decisions`, and, in a scope
@@ -310,11 +312,11 @@ Every agent:
      has `## Outward trace`), `## Coverage gaps`, `## Map corrections`,
      `## Claims challenged`, `## Decisions challenged`, `## Scope challenged`, and
      `## Brief errata` (`audit-evidence.md`).
-2. Lists every command it ran under a `runs:` heading, one per line: the command, the
-   directory it ran in, and its exit status; or `runs: none`.
-3. Lists every digest and map file it read under a `consumed:` heading, one per line: the
-   run-directory path and its hash from `git -C "<run dir>" hash-object --no-filters "<file>"`; or
-   `consumed: none`.
+2. Lists every command it ran under a `runs:` heading, one per line, or writes `runs: none`.
+   A line holds the command, the directory it ran in, and its exit status.
+3. Lists every digest and map file it read under a `consumed:` heading, one per line, or
+   writes `consumed: none`. A line holds the run-directory path and its hash from
+   `git -C "<run dir>" hash-object --no-filters "<file>"`.
 4. Lists, on the line before its status line, each read or call it was refused, as
    `refused: <tool> <path or first line of the command>; ...`, or writes `none refused`.
    A refused read is something the agent did not see. A read that a retry then made in full,
@@ -328,12 +330,12 @@ Every agent:
 
 Only the merger may add an `opened:` heading, before `consumed:`, listing each ledger
 section it opened, with the path and the reason, one per line. It is not a `runs:`
-entry: the merger has no shell, and `runs:` holds only commands, directories and exit
+entry. The merger has no shell, and `runs:` holds only commands, directories and exit
 statuses, or `none`.
 
 A missing file, or one whose last line is not `status: complete`, is a failed output,
-whatever the agent returned, and so is a pass-one file without `## Claims` or a pass-two
-file other than a map-correction `-topup.md` without `## Claims challenged`.
+whatever the agent returned. So is a pass-one file without `## Claims`. So is a pass-two
+file without `## Claims challenged`, unless it is a map-correction `-topup.md`.
 
 ```
 runs:

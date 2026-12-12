@@ -33,10 +33,10 @@ const AUDIT_READS = "Read the words the user typed after the skill's name. They 
 export const TOYS = {
   loop: [{ skill: 'run', tag: 'toy-loop', stage: 'the loop',
     description: 'Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again. Use when the user says "reimagine loop", or "run the loop" with ticket ids, issue or pull request references, a file, or a description of the work to ship.',
-    reads: 'The request is the words that came with the invocation: "reimagine loop #12 and #15", "run the loop on AB#4567, plan only", or the same words after `/loop:run`. ' + ARGS }],
+    reads: 'The request is the words that came with the invocation. Examples are "reimagine loop #12 and #15", "run the loop on AB#4567, plan only", or the same words after `/loop:run`. ' + ARGS }],
   gate: [{ skill: 'gate', tag: 'toy-gate', stage: 'the gate',
     description: 'Run code-review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict. Use when the user says "reimagine gate", "gate this branch", "gate PR [n]" or "gate the manifest [path]".',
-    reads: 'The request is the words that came with the invocation: "reimagine gate PR 73", "gate this branch, no fixes", or the same after `/gate`. ' + ARGS }],
+    reads: 'The request is the words of the invocation: "reimagine gate PR 73", "gate this branch, no fixes", or the same after `/gate`. Words typed after the skill\'s name are part of the request wherever the host puts them. That includes a line after this text that starts `ARGUMENTS:`.' }],
   audit: [{ skill: 'run', tag: 'toy-audit', stage: 'the audit',
     description: 'Start a read-only, adversarial audit of a finished bundle of pull requests and tickets, from a manifest file or inputs given in words, ending in a report. /audit:run also answers to the prose request "reimagine audit ...".',
     reads: AUDIT_READS },

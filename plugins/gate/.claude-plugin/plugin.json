@@ -1,6 +1,6 @@
 {
   "name": "gate",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": "The port of reimagine-engine's gate plugin to the Copilot harness: run review passes over a pull request, several, or a loop manifest, fix what each pass finds, and stop at a verdict.",
   "author": { "name": "vibecodedapps.net" },
   "repository": "https://github.com/vibecodedapps-official/project-reimagine",

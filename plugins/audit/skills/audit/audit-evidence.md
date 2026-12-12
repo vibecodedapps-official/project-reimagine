@@ -1,7 +1,6 @@
 # Audit evidence rules for this run
 
-A section or hard rule named below without a file is in this file or in `common.md`;
-"Evidence" alone is the section in `common.md`.
+A section or hard rule named below without a file is in this file or in `common.md`. "Evidence" alone is the section in `common.md`.
 
 ## Evidence
 
@@ -12,9 +11,7 @@ below.
 ### Reverted test runs
 
 For a bundle whose manifest sets `test_command`, stage 1 runs the bundle's changed test
-files with `revert-tests.sh`, twice and outside every audited repository: in a copy of
-the head, and in a copy of the merge-base that holds each changed path under `test_paths`
-at its head state. `revert/<bundle>.md` gives one verdict per test file, what each copy
+files with `revert-tests.sh`, twice and outside every audited repository: in a copy of the head, and in a copy of the merge-base that holds each changed path under `test_paths` at its head state. `revert/<bundle>.md` gives one verdict per test file, what each copy
 held, and each run's exit status and output tail. It is a run: cite its line
 (`revert/<bundle>.md:<line>`), the test file, and the copy.
 
@@ -23,8 +20,7 @@ What the result file can hold:
 - Every exit status of the test command is a result, 126 and 127 included. A file that
   exits other than 0 at the head is `does not pass at head`, whatever the status means.
 - A file is `not run: <reason>` only for a setup that failed, a timeout in the reverted
-  copy, a path conflict between the test code and the merge-base tree, or a cap: at most
-  20 test files per bundle (the rest are `not run: file cap`), 30 minutes for the whole
+  copy, a path conflict between the test code and the merge-base tree, or a cap: at most 20 test files per bundle (the rest are `not run: file cap`), 30 minutes for the whole
   bundle, and no run at all when the head or the merge-base tree holds over 1 GB.
 - The reverted copy runs only the files that passed at the head.
 - Each tail is the last 80 lines of output, unredacted.
@@ -40,21 +36,17 @@ How to read a verdict:
   `verified fact` only when the tail shows the changed tests ran in both copies, the
   agent names the behavior the ticket asks for that those tests should detect, and cites
   the diff hunk outside `test_paths` that implements it, so the reverted copy lacked it.
-  When the implementation sits in a changed test-code path (kept at its head state; the
-  result file lists these), or cannot be found, the verdict stays a lead. A file can pass
+  When the implementation sits in a changed test-code path (kept at its head state, and listed in the result file) or cannot be found, the verdict stays a lead. A file can pass
   in both copies for a sound reason: a refactor, or a test of behavior the merge-base
   already had.
 - `passes at head only` does not prove that the file detects the behavior. Reverting by
   path cannot show that point when the test also needs a file outside `test_paths` that
-  the bundle added or changed (a fixture, a helper, an import, a command): that file is
-  reverted too, and the run fails for its absence, not for the missing behavior. Read the
+  the bundle added or changed (a fixture, a helper, an import, a command). That file is reverted too, and the run fails for its absence, not for the missing behavior. Read the
   tail and judge the file as without the run.
 - `does not pass at head` is a lead, never a finding by itself. Without `test_setup` a
-  copy has no installed dependencies; the result file shows whether setup ran, and the
-  tail shows why the run failed.
+  copy has no installed dependencies. The result file shows whether setup ran, and the tail shows why the run failed.
 - The verdict is per file. When the reverted copy's tail shows, by name, that a changed
-  test passed before a later test failed, that test passes without the change, whatever
-  the file's verdict, and the rules for a file that passes in both copies apply to it.
+  test passed before a later test failed, that test passes without the change, whatever the file's verdict. The rules for a file that passes in both copies apply to it.
 - A changed file outside `test_paths` stays at the merge-base in the reverted copy, so
   the tests inside it are not measured. A `not run` verdict gives its reason.
 - A tail is quoted no further than the finding needs, and never where it holds a
@@ -62,21 +54,17 @@ How to read a verdict:
 
 ### Rerun of a run-once script
 
-The brief's run-once list names, for each bundle with `run_once`, the changed files that
-match its patterns, each with its change status, whether it exists at the merge-base, and,
+The brief's run-once list names, for each bundle with `run_once`, the changed files that match its patterns, each with its change status, whether it exists at the merge-base, and,
 for status `R` (moved to a new path) or `C` (copied), its merge-base path. "Safe to rerun"
-means no repeated work, not the same end state. A run-once script is judged step by step
-by the work it repeats; an argument from the end state ("a second run leaves one key
+means no repeated work, not the same end state. Judge a run-once script step by step by the work it repeats. An argument from the end state ("a second run leaves one key
 line", "the step is idempotent") clears nothing.
 
 A script edited in place. A file with status `M` that exists at the merge-base, whose
-change alters what the script does (not a comment-only edit), is a finding: a run-once
-script that may already be applied was edited, and a runner that journals by name skips
+change alters what the script does (not a comment-only edit), is a finding. A run-once script that may already be applied was edited, and a runner that journals by name skips
 it, so the edit never runs where the script was applied. The label is
 `unverified assumption`, so the severity is at most `medium`. The `live check` asks
 whether the script's name is in the journal (the table or file where the runner records
-applied scripts) of each target environment: journaled means the edit never runs there
-and the change belongs in a new script; journaled nowhere means no defect. An added file
+applied scripts) of each target environment. Journaled means the edit never runs there and the change belongs in a new script. Journaled nowhere means no defect. An added file
 (`A`) and a deletion (`D`) are not flagged by this rule: an added file has no journal
 entry under any name, so it runs once on each install.
 
@@ -86,8 +74,7 @@ path, so the script runs again on every install that ran it at its merge-base pa
 - The runner. Find how the runner turns a script into its journal key: the file name, a
   version prefix, a hash of the content, or an id inside the file. Search the audited
   repositories at the head sha for the directory of the run-once patterns and for the
-  terms the runner uses for an applied script (`journal`, `applied`, `migrat`, or its
-  own), and quote the lines that read and write the journal. Compare the key of the
+  terms the runner uses for an applied script (`journal`, `applied`, `migrat`, or its own). Quote the lines that read and write the journal. Compare the key of the
   merge-base path with the key of the new path. When they differ (the key is the file
   name), the script runs again where it ran before the move. When they are the same (a
   version prefix or an id the move keeps), the runner does not see the move, and the file
@@ -99,10 +86,9 @@ path, so the script runs again on every install that ran it at its merge-base pa
   the new path and head sha, and compare the two directly, whatever the diff shows. For
   each step of the head script, work out what an install that ran the merge-base script
   already has. A step whose result that install lacks, such as a new column or a
-  definition that differs, is needed work: it is what the change is for, and this check
+  definition that differs, is needed work. It is what the change is for, and this check
   does not judge it. A step whose result that install already has is repeated work when
-  nothing stops it, whatever its end state. Each result is judged on its own: a new
-  result does not excuse repeated work on another, even inside one command or one
+  nothing stops it, whatever its end state. Judge each result on its own: a new result does not excuse repeated work on another, even inside one command or one
   rewrite of a file. A comment, a log line or a formatting change does not change a
   step's result.
 - Repeated work. Say what the step does again: drops and adds a key or an index,
@@ -114,15 +100,13 @@ path, so the script runs again on every install that ran it at its merge-base pa
   runs it on one that lacks it (an install that never ran the merge-base script, or a
   fresh one). Work out both installs from the run-once scripts that precede this one and
   quote them. A guard on something weaker, such as "a key exists", skips work an install
-  still needs when its key has other columns. A guard may wrap one step or the whole
-  script, but every needed step must still run: a whole-script exit that tests only one
+  still needs when its key has other columns. A guard may wrap one step or the whole script, but every needed step must still run: a whole-script exit that tests only one
   step's result skips the new steps wherever the merge-base path ran.
 - The finding. One per script, naming each repeated step with its lines in both versions.
   The label is `unverified assumption`, because the repository does not show that any
   environment ran the script at its merge-base path. A journal that a ticket or pull
   request lists shows one environment on one date: cite it, and keep the live check.
-  Severity is at most `medium`: `medium` when the repeated step drops and adds an object,
-  walks rows or files, or sends something; `low` when it only sets a definition to the
+  Severity is at most `medium`: `medium` when the repeated step drops and adds an object, walks rows or files, or sends something; `low` when it only sets a definition to the
   value the merge-base script set. The live check looks up the entry of the merge-base
   path in the journal of each target environment and reads the key it holds. Its
   results: the key is the file name, so the new path runs there and repeats the step, and
@@ -132,7 +116,7 @@ path, so the script runs again on every install that ran it at its merge-base pa
   its merge-base path and puts the needed steps in a new script.
 - A script checked and cleared gets a `## Verified OK` line that names the guard, or says
   that each step's result is new to an install that ran the merge-base script. Where the
-  tier lets pass two attack Verified OK items, such an item is among the riskiest and is
+  tier lets pass two attack Verified OK items, such an item is among the riskiest and
   held to this section.
 
 ### Leads a finding must clear
@@ -143,32 +127,25 @@ Whichever agent files it:
   the way the code computes it, pins text without running the code that makes it, or
   accepts a wrong outcome among those it allows. The flag becomes a finding only when it
   names the regression the test would miss, with the test quoted. With the default
-  questions it goes under `Q2`; with a custom list, under the question closest to test
-  coverage, else the first, and the finding says so.
+  questions it goes under `Q2`; with a custom list, under the question closest to test coverage, else the first, and the finding says so.
 - A test account with more rights than the test uses is flagged only with a quoted grant
-  or role definition, labeled as `## Evidence` in `common.md` says, a demonstrated grant
-  giving `verified fact`, or with a pointer to the rights (code outside the tests that
+  or role definition, labeled as `## Evidence` in `common.md` says, a demonstrated grant giving `verified fact`, or with a pointer to the rights (code outside the tests that
   writes as the account, or a name that says writer, owner or admin), labeled
   `unverified assumption` with a `live check`. With neither, it is not flagged. The flag
   goes on the test that picks the account, not on a shared step that takes the role as a
   parameter, with one finding per account naming each test. The finding names the
   account, where its rights come from and the narrower role the test needs. The
   `live check` of a pointer queries the account's grants and whether a read-only role
-  exists, per environment the test runs in. With the default questions it goes under `Q1`;
-  with a custom list, under the question closest to best practice, else the first, and
-  the finding says so.
+  exists, per environment the test runs in. With the default questions it goes under `Q1`; with a custom list, under the question closest to best practice, else the first, and the finding says so.
 - A matcher finding needs quoted reads at head and base showing that an incompatible
-  producer survives integration: the head leaves the producer as it is, and the base's
+  producer survives integration. The head leaves the producer as it is, and the base's
   version produces a form the change does not match. The leads are the merge-base-to-base
   commit range, never commits picked by author date. When the brief says the base was not
   fetched ("base: local ref, refresh declined"), the finding says the base read may be
   stale. A change on the base is not a deleted feature.
 - An open pull request candidate is a lead. Journal keys that differ, shown by quoted
-  runner lines, clear it; keys that match, or no runner found, give a finding on the new
-  script, labeled `unverified assumption`, at most `medium`. The finding states the forge
-  fact, the other pull request's URL and path and that the brief read the list at stage 1,
-  first and apart from its effect, that where both merge the runner applies one script and
-  skips the other, or fails. Its `live check`
+  runner lines, clear it. Keys that match, or no runner found, give a finding on the new
+  script, labeled `unverified assumption`, at most `medium`. The finding states the forge fact, the other pull request's URL and path and that the brief read the list at stage 1, first and apart from its effect, that where both merge the runner applies one script and skips the other, or fails. Its `live check`
   asks which pull request merges first and, when no runner was found, how the runner keys
   its journal. A `cut` row, a `cut-list` row or `open PRs not read` is a gap in what could
   be checked, never a finding.
@@ -195,7 +172,7 @@ Every finding is exactly this block:
 ```
 
 The report splits the `live check` field at its semicolons, so the query, the place and
-the results hold no semicolon of their own; outcomes are joined with periods.
+the results hold no semicolon of their own. Join outcomes with periods.
 
 A finding that says a defect occurs at more than one site lists in `evidence` every site
 it found, each as a location `repo@sha:path:line`, with the search that found them: the
@@ -205,13 +182,10 @@ says the list is partial and how far the search went. A sample, or a word such a
 "several", never stands for the list.
 
 When a `recommended change` adds or moves a documented fact (a rationale, a history note,
-a decision, a how-to, a ticket number), its author first reads the instruction files that
-apply to the target file: the repository's `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md` and the
+a decision, a how-to, a ticket number), its author first reads the instruction files that apply to the target file. They are the repository's `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md` and the
 files they index, at the root and in each directory on the file's path (a nested file governs its
-subtree), the rules in `.claude/rules/` that apply to it (one with no `paths`, or one
-whose `paths` match it), the skills in `.claude/skills/` and the files matching
-`.github/instructions/**/*.instructions.md` that apply to it, as the tree read for the
-audit holds them, the `REVIEW.md` copies `audit-brief.md` records at the base, and the
+subtree), the rules in `.claude/rules/` that apply to it (one with no `paths`, or one whose `paths` match it), the skills in `.claude/skills/` and the files matching
+`.github/instructions/**/*.instructions.md` that apply to it, as the tree read for the audit holds them. They are also the `REVIEW.md` copies `audit-brief.md` records at the base, and the
 placement rules `audit-brief.md` records from the user's own instruction files. Where
 those files give the fact a home (commit messages, a docs file, a changelog), the
 recommendation names that home, with a pointer from the code where it helps, and never a
@@ -246,13 +220,12 @@ claim takes one of these lines instead:
 ```
 
 A `verification` claim is `true, reproduced` only when the agent reproduced the stated
-result itself: by a run, or by a quote when the stated result is a fact of the code at
+result itself, by a run, or by a quote when the stated result is a fact of the code at
 the pinned sha. A quote of other text saying the check was done is not a reproduction.
 `false, contradicted` needs counter-evidence. A run under a setup other than the one the
 stated check needs (another directory, a missing environment variable, service or
-account, another environment than the one named) is not counter-evidence: the claim is
-`not verified, not reproduced`, and the reason names what differs. A reproduced result
-does not show that the session under audit ran its stated check; the report says so once,
+account, another environment than the one named) is not counter-evidence. The claim is `not verified, not reproduced`, and the reason names what differs. A reproduced result
+does not show that the session under audit ran its stated check. The report says so once,
 in its Claims section.
 
 ## Decisions
@@ -265,10 +238,9 @@ assigned to it, by claim number, or `none` when it has none.
 - claim <n> (<handoff ref or none>): <class>; resolution: <taken | open deferral | settled later by <record>>; alternatives weighed: <yes, <evidence> | no>; authority: <person: <name> | role: <role> | checkpoint | not recorded>; tracked by: <where | nothing>; work depends on it: <yes, <why> | no>; reversibility: <reversible | hard to reverse | contract change>; recommendation: <text>; finding: <finding id or none>
 ```
 
-Three dimensions are read from the record; the class follows from them.
+Read three dimensions from the record. The class follows from them.
 
-- Resolution: `taken` (status `taken` or `default taken`); `open deferral` (status
-  `deferred` or `deferred to <owner>`); or `settled later`, a deferral that a later
+- Resolution: `taken` (status `taken` or `default taken`), `open deferral` (status `deferred` or `deferred to <owner>`), or `settled later`, a deferral that a later
   commit, comment, ticket field or document shows was decided, treated as `taken` with
   that record as `recorded_at`.
 - Authority: `person: <name>`, `role: <role>`, `checkpoint`, or `not recorded`. For a
@@ -289,15 +261,14 @@ The class is the first of these that holds:
 1. `stale deferral`: an open deferral with no `person:` owner, or one that nothing in the
    forge data or the repositories tracks (no ticket, comment or document names it as
    open).
-2. `needs <owner>`: an open deferral with a `person:` owner that the record tracks; or a
-   taken decision that is `hard to reverse` or a `contract change` and whose authority is
+2. `needs <owner>`: an open deferral with a `person:` owner that the record tracks, or a taken decision that is `hard to reverse` or a `contract change` and whose authority is
    not `person:`. `<owner>` is the deferral's owner, else the person or role the tickets
    or comments name for it, else `owner (not recorded)`.
 3. `default taken`: a taken decision without alternatives weighed.
 4. `evidenced`: a taken decision with alternatives weighed.
 
 Every decision lands in exactly one class: an open deferral in 1 or 2, a taken decision
-in 2, 3 or 4. The decision sentences of a prose claims file are classed the same way, from
+in 2, 3 or 4. Class the decision sentences of a prose claims file the same way, from
 what the record shows.
 
 ## Scope
@@ -312,8 +283,7 @@ A scope that holds `hygiene` claims (`hygiene`, `tests-hygiene`, `combined`) als
 
 Decision and scope entries are report items, not findings. They never enter
 `ledger/5.md`, `ledger/6.md` or `ledger/7.md`, pass no review gate, and never change the
-verdict counts. An entry the auditor did not write is `not assessed`, and one the
-adversary gave no line is `not challenged`; neither fails a scope, and the agents still
+verdict counts. An entry the auditor did not write is `not assessed`, and one the adversary gave no line is `not challenged`. Neither fails a scope, and the agents still
 write every entry and line. When an entry shows a defect (a `stale deferral` or
 `needs <owner>` that the bundle's work depends on, or a scope fact that ships a
 regression), the agent files a separate `Q4` finding and names it in the entry's
@@ -343,13 +313,12 @@ regression), the agent files a separate `Q4` finding and names it in the entry's
   inventory.
 
 A duplicate id, two verdicts for one id, a verdict for an id with no finding, a pass-one
-finding without a verdict in a complete pass-two file, and a malformed block are errors:
-the script prints them, and the stage that ran it fails.
+finding without a verdict in a complete pass-two file, and a malformed block are errors. The script prints them, and the stage that ran it fails.
 
 ## Outward trace
 
 A group scope and the `combined` scope write `## Outward trace` after `## Verified OK` and
-before `## Claims`; no other scope writes it. It records what the auditor checked outside
+before `## Claims`. No other scope writes it. It records what the auditor checked outside
 the changed lines, so pass two can challenge it. It is a report section, not a list of
 findings.
 
@@ -380,8 +349,7 @@ One hop:
   same family, the same query branches, and the types the ticket names. Callees are the
   functions it calls directly that the change adds. Consumers are the code that reads an
   input or output the change widens, directly. Per symbol, at most 5 siblings, 5 callees,
-  10 consumers and 8 decision points are checked, riskiest first. A cut list is followed
-  by `(<k> of <n> checked)`; the overflow is listed on the entry's `not traced:` or
+  10 consumers and 8 decision points are checked, riskiest first. Follow a cut list with `(<k> of <n> checked)`. List the overflow on the entry's `not traced:` or
   `not listed:` line.
 - A sibling that lacks the change is a finding only when the entry cites the shared
   contract and shows the sibling breaks it. The contract is the ticket, a ranked source,
@@ -396,24 +364,21 @@ Widened inputs and their decision points:
 - A change widens an input or output when its readers can now receive a value, key or
   shape they could not receive at the merge-base. These widen: a fixed value replaced by
   a variable one (`null` or a constant replaced by a real map or setting); a larger type,
-  range or set of allowed values (a new enum member, a required field made optional, a
-  scalar made a list); a new key, field, column, header or option that existing code
-  reads; a source replaced by one that can return other values. These do not: a
+  range or set of allowed values (a new enum member, a required field made optional, a scalar made a list); a new key, field, column, header or option that existing code reads; a source replaced by one that can return other values. These do not: a
   narrowing, a change of name that keeps the same values, a value only new code reads,
   and a refactor that passes the same values. The decision rules apply only to a consumer
   of a widened input or output.
 - A decision point runs, skips or changes something because of the widened part: a rule,
   a branch (`if`, `case`, a guard, an early return), or a key lookup. A helper that only
-  tests the input and returns the answer, such as a predicate, is the reader, not a
-  decision point: the decisions that act on its answer are listed instead. Code that does
+  tests the input and returns the answer, such as a predicate, is the reader, not a decision point. List the decisions that act on its answer instead. Code that does
   not use the widened part is not a decision point and is not counted. The decision rules
-  apply to consumers in product code; a test that reads the widened input is judged by
+  apply to consumers in product code. A test that reads the widened input is judged by
   `### Leads a finding must clear`.
 - `decisions:` follows `consumers:` and is `none` when `consumers` is none. The decision
   points of every consumer go on `  - decision` lines under the entry. They are not
   entries: they count toward neither the 15 entries of a scope nor the 10 consumers of a
-  symbol. Every decision point that reads the widened part counts toward `n`. At most 8
-  are listed per entry, across its consumers. When `n` is over 8, the uncovered come
+  symbol. Every decision point that reads the widened part counts toward `n`. List at most 8
+  per entry, across its consumers. When `n` is over 8, the uncovered come
   first: the ones that no ticket, pull request or claim text mentions (search each one's
   field, message or condition), then the ones whose own condition uses the widened part,
   then the rest in file order. `decisions:` then carries `(<k> of <n> checked)`, and a
@@ -421,9 +386,7 @@ Widened inputs and their decision points:
 - A decision is covered when a source names it and says it follows the change. A source
   names a decision by its own field, message or condition, alone or in a group the text
   states in full. "The flag and office rules" names two rules, not a third, and a word
-  that is only part of a name does not match (`office` is not `office_code`). The sources
-  are the ticket and its acceptance criteria; the pull request title, body and comments;
-  the bundle's commit messages; the claims; and a test that asserts the decision's outcome
+  that is only part of a name does not match (`office` is not `office_code`). The sources are the ticket and its acceptance criteria, the pull request title, body and comments, the bundle's commit messages, the claims, and a test that asserts the decision's outcome
   for a value the widened input can now carry. An edit to the decision's own lines is not
   coverage: it shows what to review, not that the change is meant. Naming only the key or
   setting the decision reads does not cover it, nor does a source that names the decision
@@ -432,13 +395,12 @@ Widened inputs and their decision points:
   `covered: no` gives the texts searched and the term, which is the evidence of absence.
   `covered: n/a` goes with the outcome `unchanged`.
 - A decision whose outcome is `changed` or `new value` and that is not covered is a
-  finding. The outcome is judged over every value the widened input can now carry, not
+  finding. Judge the outcome over every value the widened input can now carry, not
   only the values the repository holds at the head. The finding quotes the value at the
   merge-base, the value at the head, and the decision, and explains why its branch
   differs. The label follows "Evidence": `verified fact` when those quotes and an empty
   coverage search show it, `unverified assumption` when a source's wording could reach
-  the decision. Under `inferred` it says that nobody may have meant the change. It is
-  filed under the question that asks for no more than the ticket says (`Q2` by default),
+  the decision. Under `inferred` it says that nobody may have meant the change. It is filed under the question that asks for no more than the ticket says (`Q2` by default),
   or the closest one, and says so. It is not a missing rationale: it rests on a changed
   outcome. One finding names every uncovered decision of one consumer.
 
@@ -448,7 +410,7 @@ Results:
   line `unchanged` or `covered: yes`.
 - `finding` names the findings the entry raised, written in the finding schema.
 - `incomplete` names what the auditor could not resolve, such as a consumer outside the
-  mapped trees; the report lists it.
+  mapped trees. The report lists it.
 
 Entry lines are `- ` list lines, and a decision line is an indented `  - ` line under its
 entry, with no id. No `### ` line, and no line that is only `runs:` or `status: complete`,
@@ -469,7 +431,7 @@ A pass-two adversary writes `## Outward trace challenged` when the pass-one repo
   diff. Each changed symbol that is neither traced nor on the `not traced:` line, and
   each symbol on the `not traced:` line, goes in `## Coverage gaps` as
   `outward trace: <repo>:<path>:<symbol> not traced`.
-- Entries are attacked by tier: none at `low`, up to 5 of the riskiest at `medium`, all
+- Attack entries by tier: none at `low`, up to 5 of the riskiest at `medium`, all
   of them at `high`. An attack repeats the entry's search or run and looks for a sibling,
   callee, consumer or decision point it missed. It opens the source each `covered: yes`
   line cites, and searches the ticket, pull request, claims and tests where a line says
@@ -491,6 +453,6 @@ at the end of its output, before `runs:`:
 ```
 
 The heading is present in every pass-two file, with `none` when the adversary noticed no
-error. The orchestrator collects the lines into `brief_errata`; the brief itself is not
+error. The orchestrator collects the lines into `brief_errata`. The brief itself is not
 edited. An erratum is not a finding. When it changes a finding, the adversary's verdict
 or a new finding says so, with the erratum as part of the evidence.

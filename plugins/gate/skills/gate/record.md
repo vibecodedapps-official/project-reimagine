@@ -13,9 +13,9 @@ Nothing under `.reimagine/` is ever staged, and no commit contains a record file
 | `diff-<n>[-<slug>].patch` | Step 1, before a stand-in review | The stand-in's input |
 | `pre-<k>.status`, `.patch`, `.hashes` | Step 2, before each implementer call | The tree before the call, for restoring it after a failed call |
 | `commit-<n>.txt` | Step 2, before the commit | The message of the commit of pass `<n>` |
-| `audit-manifest.json` | Step 4, when the run did not come from a manifest | The minimal manifest for the audit; `audit-manifest-run<n>.json` from run 2 on |
+| `audit-manifest.json` | Step 4, when the run did not come from a manifest | The minimal audit manifest; `audit-manifest-run<n>.json` from run 2 on |
 
-Pass numbers and the `pre-<k>` counter run across runs, so no run rewrites a file an earlier run wrote, except `passes.json`, `findings.json`, `report.md` and the review files of a pass that Resume repeats.
+Pass numbers and the `pre-<k>` counter run across runs, so no run rewrites an earlier run's file. Exceptions: `passes.json`, `findings.json`, `report.md` and the review files of a pass that Resume repeats.
 
 ## passes.json
 
@@ -40,7 +40,7 @@ Pass numbers and the `pre-<k>` counter run across runs, so no run rewrites a fil
 
 - Step 0 writes the top level and the run entry. Step 1 appends the pass entry, with the head it reviews as `reviewed`, and fills `reviews` and `findings`. Step 2 writes `baseline`, the checks on the reviewed head, before its implementers, then `changes`, `files`, `checks` and `commit` as soon as the commit exists, and `head` after the push. Step 3 writes `next`, `ended` and `status`, and Resume `"repeated": true` on a pass it repeats. Step 4 closes the run entry.
 - A run's `state` is `running`, then the terminal state, or `interrupted` when a later preflight finds it still `running`. A run entry may hold `kept`, the sha of a commit an earlier run made and that run pushed.
-- A pass's `status` is `running`, `complete` or `failed`. It is `complete` only once Step 3 has decided, and `failed` when a failed review or a `blocked` ending of its fix round ended the run; a failed pass has `ended` and a `next` of `null`.
+- A pass's `status` is `running`, `complete` or `failed`. It is `complete` only once Step 3 has decided, and `failed` when a failed review or a `blocked` ending of its fix round ended the run. A failed pass has `ended` and a `next` of `null`.
 - A `checks[]` or `baseline[]` entry holds `command` and `result`, a `not run` one its `reason`, and a `fail` one of `baseline` its `failures`.
 - A `reviews[]` entry holds what `findings.mjs` printed for that output. `models` is a list of the one model a launch named, or `null`.
 
@@ -48,17 +48,17 @@ Pass numbers and the `pre-<k>` counter run across runs, so no run rewrites a fil
 
 `findings.json` is `{"findings": {"<id>": {...}}}`, one entry per identity. The id is the repository-relative path of the file, `|`, and the summary as `findings.mjs` normalizes it. An entry holds:
 
-- `file` and `summary`, the summary as the review gave it;
-- `first_pass`, the pass in which the identity first appeared;
-- `state`: `open`, `new`, `fixed`, `deferred`, `rejected`, `carried` or `regressed`;
-- `passes`, from a pass number to `{"line", "bucket", "reason", "prior"}`: the line the review gave, the triage's bucket and reason, and the entry's earlier state or `null`;
-- after a match, `match`: `{"of": "<earlier id>", "reason": "<why they are one defect>"}`.
+- `file` and `summary`, the summary as the review gave it.
+- `first_pass`, the pass in which the identity first appeared.
+- `state`: `open`, `new`, `fixed`, `deferred`, `rejected`, `carried` or `regressed`.
+- `passes`, from a pass number to `{"line", "bucket", "reason", "prior"}`: the line the review gave, the triage's bucket and reason, and the entry's earlier state or `null`.
+- After a match, `match`: `{"of": "<earlier id>", "reason": "<why they are one defect>"}`.
 
 `findings.mjs` writes the file and prints each `new` finding with its `candidates`, which the ledger does not keep. The triage and Step 2 write the rest. A matched finding is recorded in `passes.json` under the earlier id. Step 1, Findings, says what its stderr warnings mean.
 
 ## Write discipline
 
-- Only you write `passes.json` and `findings.json`, besides the script's own write of the ledger; an implementer never does.
-- Write the files of the record with the file tool: a new file whole, and a change as an edit that keeps every entry you did not change.
+- Only you write `passes.json` and `findings.json`, besides the script's own write of the ledger. An implementer never does.
+- Write the files of the record with the file tool. Write a new file whole. Write a change as an edit that keeps every entry you did not change.
 
 Return to the step that sent you here.

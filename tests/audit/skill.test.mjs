@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -160,4 +161,9 @@ test('handoff.sh check accepts the worked example of the loop\'s handoff.md', ()
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('fault-injection.md is the source file, byte for byte', () => {
+  const sha = createHash('sha256').update(readFileSync(new URL('skills/audit/fault-injection.md', AUDIT))).digest('hex');
+  assert.equal(sha, '49e488058c2d61242ec54f37ab0ee58f3b62b255011dccf04a1d44468d52ff73');
 });

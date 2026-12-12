@@ -9,20 +9,21 @@ Write one prompt that carries this session's work to a later session, for the us
 
 ## The definition
 
-These two items, in the user's voice, define the prompt. Work from them as worded here.
+These three items, in the user's voice, define the prompt. Work from them as worded here.
 
 - A handoff prompt carries work to a later session: enough context and background that the session understands what the work is and why, my settled decisions and open questions as I left them, and nothing more specific than I was. It suggests nothing, asks nothing of anyone else, and leaves the thinking to that session.
-- Prose written for an agent, such as skills, prompts, and instruction files, states principles in the fewest words that get the job done. A procedure or an output shape the request didn't ask for is added only for a failure that happened.
+- Prose written for an agent, such as skills, prompts, and instruction files, has two readers: the agent that follows it and the person who reviews it. Write each rule as one plain sentence, with its reason. A sentence holds one idea, at most 25 words and no semicolon. The general rule comes first, and each exception gets its own sentence. One term names one thing. Steps done in order are numbered.
+- A procedure or an output shape the request didn't ask for is added only for a failure that happened. When a failure calls for a rule, first widen or replace the rule that already covers the case. Add a new rule only when none does.
 
 ## What travels
 
 The user's request says what travels: a summary of a discussion, or one idea.
 
-An idea goes as the idea in the user's words, with why it came up and what is known, and says it is not worked out; it gains no option, plan or answer.
+Send an idea as the idea in the user's words. Add why it came up and what is known. Say it is not worked out. Add no option, plan or answer.
 
-A summary carries what was settled, the facts it rests on with when and how each was checked, and the open questions for the user.
+In a summary, give what was settled, the facts it rests on with when and how each was checked, and the open questions for the user.
 
-Both stay no more specific than the user was.
+Keep both no more specific than the user was.
 
 ## Nothing suggested
 
@@ -30,7 +31,7 @@ An unsettled item is an open question for the user, never an ask of anyone else 
 
 ## The receiver
 
-The receiver has nothing of this session. Unless the user names another, it is a Copilot session: name the repository, branch, commit and the files worth reading. For a receiver the user names that cannot open files, give no paths. Define a term this session coined, or replace it.
+The receiver has nothing of this session. Unless the user names another, it is a Copilot session, so name the repository, branch, commit and the files worth reading. If the user names a receiver that cannot open files, give no paths. Define each term this session coined, or replace it.
 
 ## Output
 
