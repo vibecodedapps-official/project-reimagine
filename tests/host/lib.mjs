@@ -8,6 +8,7 @@ import { join } from 'node:path';
 // version", except a change of the real Copilot home and a fault of the plugin, which stay "failed".
 export const SHOWN_VERSIONS = [
   { mode: 'window', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
+  { mode: 'window', vscode: '1.150.0', ahp: '1.2.0', runtime: '1.0.122-unstable.r48192117278.g64d038d' },
   { mode: 'standalone', vscode: '1.149.0', ahp: '1.2.0', runtime: '1.0.116' },
 ];
 
