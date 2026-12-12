@@ -157,7 +157,7 @@ An agent fails when it returns an error, when its output file is a failed output
 
 1. Launch every agent with the tool the host gives for launching one, as `audit:<role>`, and wait for its reply: never in the background, never a fork, never a general-purpose agent. Launch at most `max_agents` agents in one message, and the next batch when that one has returned. Take the time (Commands) before each batch and at its return.
 2. Name a model on a launch only where the prose override `<role> on <model>` or the manifest `models` key gives one, as a model id the host lists. There is no default, and a relaunch follows the ladder (Roles). Record it as the requested model, or `none` where a launch names none. `none` is also the model field of a line of `ledger/inventory.txt`. The host says which model an agent ran on only where it switched it (rule 6), so records and the report say "requested", never "used".
-3. Before each launch, create the agent's scratch folder with `sh "<scripts>/forms.sh" mkdirs "<run dir>/tmp/agents/<folder>"`, where `<folder>` is `<stage>-<scope>[-<n>]`, unique per launch. The stage file names `<stage>`. `<n>` counts the launches after the first of that stage and scope, relaunches and top-ups together, from 1. A batch's number is part of its scope. Every agent gets one, the merger included.
+3. Before each launch, create the agent's scratch folder with `sh "<scripts>/forms.sh" mkdirs "<run dir>/tmp/agents/<folder>"`, where `<folder>` is `<stage>-<scope>[-<n>]`, unique per launch. `<n>` counts the launches after the first of that stage and scope, relaunches and top-ups together, from 1. A batch's number is part of its scope. Every agent gets one, the merger included.
 4. Keep the prompt short: the absolute paths of `audit-brief.md`, `common.md`, the scope file or list, the output file and the scratch folder, the absolute path of `<scripts>`, since an agent has no skill block, the scope's questions, and the items the stage file names. An auditor's or adversary's prompt also names `audit-evidence.md`, except in second opinion, whose prompt names the request in place of the brief and both rule files. The agent definition holds the standing instructions. Do not restate them. Every prompt, the merger's included, also names by absolute path each instruction source of the brief's Instruction sources that bears on the agent's question, and quotes each convention held from no file there, since an agent knows only its prompt and what the host loads for it; a second opinion's request carries them in its Inputs. Beyond those, a merger's prompt holds only what stage 7 names.
 5. Each agent returns its output path and one line. Read the file to judge it.
 6. On each agent's return, add to the stage's `agents` list: `type`, `model` (requested, or `none`), `scope`, `started`, `ended`, `tokens` (`null`, since the host reports none), `tokens_scope` `"not reported by the host"`, `duration_ms`, and `result` (`complete` or `failed: <reason>`). `started`, `ended` and `duration_ms` come from your own time reads before the batch and at its return. The host may put a line ahead of the agent's own text in the return. The line says the agent switched to a model because its earlier model could not be used. Where the return holds that line, also add a swap to the stage entry. The swap has the role, the scope, from the requested model, to the model that line names, as the line gives it, and the reason `host fallback`. It is no failure, and the ladder does not run for it.
@@ -174,7 +174,7 @@ orient -+-> digest ------+
 
 1. Stage 1 runs alone.
 2. Stages 2, 3 and 4 start together.
-3. A scope's barrier clears when stages 2 and 3 are each complete, failed or not applicable, and that scope's top-ups are complete. Pass two starts per group when its barrier clears; a group never waits for another.
+3. A group's barrier clears when stages 2 and 3 are each complete, failed or not applicable, and that group's top-ups are complete. Pass two starts per group when its barrier clears; a group never waits for another.
 4. Map-correction top-ups run in stage 5 and finish before stage 6 starts.
 5. Stage 6 starts when every group has finished pass two.
 6. Stage 7 runs the late adversary (at medium and high, and at low only when `live/findings.md` or `live/claims.md` exists) and the merger.
@@ -345,11 +345,11 @@ Read `<skill>/stages/3-domain.md` when stage 1 completes. It decides applicabili
 
 ## Stage 4: pass one
 
-Read `<skill>/stages/4-pass-one.md` when stage 1 completes. It launches the auditors for the tier's scopes and runs each scope's barrier and its top-ups.
+Read `<skill>/stages/4-pass-one.md` when stage 1 completes. It launches the auditors for the tier's scopes and runs each group's barrier and its top-ups.
 
 ## Stage 5: pass two
 
-Read `<skill>/stages/5-pass-two.md` when the first scope clears its barrier. It launches one fresh adversary per complete pass-one report, runs the map-correction top-ups, writes `ledger/inventory.txt`, and builds and checks `ledger/5.md` with `ledger.sh`.
+Read `<skill>/stages/5-pass-two.md` when the first group clears its barrier. It launches one fresh adversary per complete pass-one report, runs the map-correction top-ups, writes `ledger/inventory.txt`, and builds and checks `ledger/5.md` with `ledger.sh`.
 
 ## Stage 6: second opinion
 
@@ -380,7 +380,7 @@ For `command: handoff`, read `<skill>/handoff.md` and follow its "Writing a hand
 Read each file at its point and not before. A sentence that only says where a rule lives is not a read. The section for each command and stage names its files, Hard rules and Compaction recovery name `common.md` and this file, and Fault injection names `fault-injection.md`. Besides those:
 
 - `report.md` and `work-items.md`: when stage 8 starts.
-- `live.md`: for `resume` with `live`, and when a stage reads live files. It is a skill document, not a run file: the run's live inputs are under `live/`, and the Live checks blocks are in `<run dir>/report.md`.
+- `live.md`: for `resume` with `live`, and when a stage reads live files. It is a skill document, not a run file: the run's live inputs are under `live/`, and the Live checks blocks are in `report.md`.
 - `audit-evidence.md`: never read by you. Stage 1 copies it and auditor and adversary prompts name it, except in second opinion, where it is an input copy.
 
 All are under `<skill>/`. In the run directory: `invocations.md`, `audit-brief.md` and `stages.json`, after a compaction and at resume and act.

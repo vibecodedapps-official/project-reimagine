@@ -49,8 +49,7 @@ when it names two. The other parts are written by hand.
 
 Section 8 is `08-decisions.md`, then `08-other.md` under `### Other decisions`. Each
 pass-one entry line is copied as written, followed by its pass-two line, or
-`not challenged`. A claim with no pass-one entry is `not assessed`. Raised tickets
-holds the pass-one `## Scope` entries. A list with no claim of its kind is `none`:
+`not challenged`. A claim with no pass-one entry is `not assessed`; a list with no claim of its kind is `none`:
 
 ```
 ## 8. Decisions

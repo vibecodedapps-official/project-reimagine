@@ -16,7 +16,7 @@ A manifest keeps the verdict for the record. The audit reads no verdict. This ru
 
 `passes` counts the run's passes (`report.md`).
 
-- From a manifest: set the value in that file's top-level `gate` object, under the bundle's `repo` path as the manifest gives it. When the object is absent, add it. Read the file again before the write, and keep every other key as read.
+- From a manifest: set the value in that file's top-level `gate` object, under the bundle's `repo` path as the manifest gives it. When the object is absent, add it. Read the file again just before the write, and keep every other key as read.
 - Without one: write a minimal manifest in the record, `audit-manifest.json`, or `audit-manifest-run<n>.json` from run 2 on:
 
   `{"bundles":[{"repo":"<absolute path>","pr":"github:<owner>/<repo>#<n>","tickets":[]}],"claims":[],"gate":{"<absolute path>": <value>}}`
@@ -27,6 +27,6 @@ Write either file with the file tool.
 
 ## The report
 
-Read `report.md` and write the report from the record to `<record>/report.md`. Then print its text unchanged, as the last text of this target, with no summary, note or offer. Where a recorded run is one step of a larger request, give the report's path instead, and the session's instructions end that reply.
+Read `report.md` and write the report from the record to `<record>/report.md`. Then print its whole text, unchanged, as the last text of this target, with no summary, note or offer. Where a recorded run is one step of a larger request, give the report's path instead, and the session's instructions end that reply.
 
 With another target left in the reading block's order, read `steps/0-preflight.md` for it, without its section on instruction files and the permission statement, which ran once. Otherwise the run is over.

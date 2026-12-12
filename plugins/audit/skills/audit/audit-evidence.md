@@ -79,7 +79,7 @@ path, so the script runs again on every install that ran it at its merge-base pa
   name), the script runs again where it ran before the move. When they are the same (a
   version prefix or an id the move keeps), the runner does not see the move, and the file
   is judged as a script edited in place. When the audited repositories hold no such rule
-  (a tool the repository only names, or a runner outside them), say so. Write the finding
+  (a tool the repository only names, or a runner outside them), say so, write the finding
   as if the key were the file name, and let the live check settle it.
 - Steps. A step is the part of the script that changes one thing: a key, a column, a
   function, a data set. Read the script at the merge-base path and merge-base sha, and at

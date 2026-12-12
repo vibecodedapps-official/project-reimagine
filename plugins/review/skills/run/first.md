@@ -24,7 +24,7 @@ Set the launch's model only where an instruction file names one for reviews. Set
 
 A launch the host refuses for the model or the effort it names is made once more without that field, and `reading.md` records the refusal beside what the second launch asked for. `reading.md` records the model and the effort the launch asked for, or that it asked for none.
 
-Its brief names the absolute paths of `change.patch` and of the worktree, the merge-base, the conventions, and the rules of `SKILL.md`, Record and workspace, for a brief. It asks for a review of the whole change, read in the worktree at the head, for correctness bugs, for tests of the change that would pass with the change they guard undone, assert what cannot fail or leave a new branch untested, and for breaks of the conventions the brief carries, the reply ending in a fenced json array of objects with `file`, `line`, `summary` and `failure_scenario`, with repository-relative paths, and `[]` when there are none, and naming above the fence every read or call it was refused.
+Its brief names the absolute paths of `change.patch` and of the worktree, the merge-base, the conventions, and the rules of `SKILL.md` for a brief. It asks for a review of the whole change, read in the worktree at the head, for correctness bugs, for tests of the change that would pass with the change they guard undone, assert what cannot fail or leave a new branch untested, and for breaks of the conventions the brief carries, the reply ending in a fenced json array of objects with `file`, `line`, `summary` and `failure_scenario`, with repository-relative paths, and `[]` when there are none, and naming above the fence every read or call it was refused.
 
 Save the reply as `<round>/first-reading.md`. In a background call, the reply is the report given when the call ends, not the launch line given at once.
 
@@ -32,4 +32,4 @@ Save the reply as `<round>/first-reading.md`. In a background call, the reply is
 
 Run the checks of `SKILL.md`, Checks before any draft, on every lead and on the change. Record each in `notes.md` with its disposition. Write and show the drafts as `SKILL.md`, Drafts, has them.
 
-The run ends as `SKILL.md`, The end of a run, says, and its last message says that "reimagine review <target as asked>, post" posts the drafts. Return to `SKILL.md` for that end.
+The run ends as `SKILL.md`, The end of a run, says, and its last message says that "reimagine review <target>, post" posts the drafts. Return to `SKILL.md` for that end.

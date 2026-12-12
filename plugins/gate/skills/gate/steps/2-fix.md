@@ -46,7 +46,7 @@ Then work out the round's `files`, the changed paths, repository-relative with f
 Run the checks one command at a time, in order, and record each as `{"command": "<command>", "result": "pass"|"fail"|"denied"|"not run"[, "reason": "<line>"]}`. With no checks, nothing runs and `checks` stays empty.
 
 - A check's wait is the lesser of the check budget and the longest wait the shell tool takes. A check still running when its wait ends is read again, with the tool the host gives for reading a running command, until it ends or the budget is spent, the time taken before the check and at each read. Only a check still running at the budget is past it. Stop it where the host gives a tool for that, and end the run `blocked`, naming the check and the budget.
-- A check the permission level refuses is `denied`. One that cannot start for another cause, such as a tool error, is `not run`, with the error's first line as its `reason`. Neither is retried or run another way, and the next one runs.
+- A check the permission level refuses is `denied`. One that cannot start for another cause, such as a tool error, is `not run`, with the error's first line as its `reason`. Neither is retried, run again or run another way, and the next one runs.
 - Fix a check in the same round when it passed in `baseline` and fails. Fix it also when it failed there and fails with a failure not among its `failures`. Do these in order:
   1. Take a snapshot.
   2. Send a fresh implementer the failure output and the current diff of the group that holds the failing code.

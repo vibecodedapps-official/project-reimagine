@@ -6,7 +6,7 @@ Set up the workspace there first, the fetch of the head and of the base included
 
 ## The ask and the role
 
-Start from what was asked and the reviewer's role: what the request of the earlier round asked, what the reviewer said then, read from that round's `notes.md` and `drafts/` and from the forge's threads, and who holds the vote that gates the merge. Save the threads as `SKILL.md`, Record and workspace, says.
+Start from what was asked and the reviewer's role: what the request of the earlier round asked, what the reviewer said then, read from that round's `notes.md` and `drafts/` and from the forge's threads, and who holds the vote that gates the merge. Save the threads as `SKILL.md`, Threads, says.
 
 ## The new head
 

@@ -281,8 +281,8 @@ block recorded there.
     - That the audit's entry in `runs.json` is unchanged, since act writes only under
       `<run dir>/act/` and its invocation record.
     - The absolute path of `act/log.md`.
-    - One live line, from the Live checks blocks in `<run dir>/report.md` (grammar in the
-      skill's `live.md`), as they stand:
+    - one live line, from the Live checks blocks in `report.md`, whose grammar is in the
+      skill's `live.md`, as they stand:
       - `live checks: none outstanding`, when no block has `status`
         `not run: not approved` or `under review`.
       - `live results needed: <ids>; /audit:resume <run-id> --live <file> imports them while resume's eligibility checks pass: each bundle's recorded head and base still resolve to the recorded shas, and no stage before 6 needs a rerun; resume rechecks all of that and refuses otherwise`,

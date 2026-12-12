@@ -141,12 +141,12 @@ Outputs:
 
    | Origin | Counts when | Otherwise |
    |---|---|---|
-   | `pass1`, with barrier top-up findings | a stage 5 verdict from a complete pass two, stage 6 `complete`, and at severity medium or above a stage 6 position | provisional |
-   | `pass2`, `topup` | stage 6 `complete`, a late verdict, and at severity medium or above a stage 6 position | provisional; always at low tier unless the live rule credits it |
-   | `second-opinion` (`X<n>`) | a late verdict | provisional; always at low tier unless the live rule credits it |
+   | `pass1`, with barrier top-up findings | a stage 5 verdict from a complete pass two, stage 6 `complete`, and at medium or above a stage 6 position | provisional |
+   | `pass2`, `topup` | stage 6 `complete`, a late verdict, and at medium or above a stage 6 position | provisional; always at low unless the live rule credits it |
+   | `second-opinion` (`X<n>`) | a late verdict | provisional; always at low unless the live rule credits it |
    | `late` (`L<n>`) | never, except a carried `L<n>` under the live rule | provisional |
 
-   The severity is the state after pass two. At severity low or note, a complete stage 6 that
+   The severity is the state after pass two. At low or note, a complete stage 6 that
    requested the id (its acknowledgment) is enough, and the reason says
    `acknowledged`. A late verdict stands in place of the stage 5 verdict for the
    `pass2` and `topup` rows. When stage 6 failed, nothing passes on its account. A
@@ -161,7 +161,7 @@ Outputs:
 
    The reasons are fixed strings, exactly as `ledger.sh gate` prints them. For a
    provisional id the first that applies wins, in this order: live, stage 6 failed,
-   low tier, no stage 5 or late verdict, severity medium without a position.
+   low tier, no stage 5 or late verdict, medium without a position.
 
    - `counts; stage 5 verdict, stage 6 position`
    - `counts; stage 5 verdict, stage 6 acknowledged (low or note)`
