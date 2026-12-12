@@ -15,20 +15,22 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 
 | Plugin | Version | Source version |
 | --- | --- | --- |
-| `rules` | 0.3.0 | 0.2.0 |
-| `loop` | 0.2.0 | 0.2.0 |
+| `rules` | 0.3.1 | 0.2.1 |
+| `loop` | 0.2.1 | 0.2.0 |
 | `gate` | 0.2.0 | 0.2.0 |
 | `audit` | 0.2.0 | 0.2.0 |
 | `reimagine` | 0.2.0 | 0.2.0 |
 | `review` | 0.2.0 | 0.2.0 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `e161e5d8829d5b2c8fe9fa67e01a80a1d91c949d` of 2026-12-12. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 32, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `162001077d3c28697c5c9ae9c747a394e1a3806a` of 2026-12-12. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 33, records each read of the source and what the port changed.
 
 ## Status
 
 The six plugins are on `main`, in the catalog and tagged at the versions in the table above. All six have run on the host, each in the Agents window alone: `rules`, `review`, `gate`, `loop` and `audit` by hand at their first versions, `rules` 0.2.2 by the runner, and `reimagine` 0.1.0 and 0.1.1 by the runner over toy stages only. No session has run any other version, the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`. No session of Copilot CLI has run any plugin; from its shell, `review` was installed from the catalog and `rules` and `reimagine` from their folders. The source's `primer` and `guard` are not ported.
 
 `docs/history.md` lists each re-sync to the source and what ran on which version, and `docs/acceptance.md` holds each run and its result. The Glossary below defines the terms used here. Each plugin's README says what no run has shown for it. "Not run" and "no session has run", here and there, speak of the runs `docs/acceptance.md` holds and of no user's own.
+
+The source's rewrite of each plugin's text in plain sentences is partial: sentences over 25 words remain in all six plugins (`docs/decisions.md`, decision 33).
 
 ## Requirements
 
