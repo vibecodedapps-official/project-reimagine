@@ -109,9 +109,19 @@ subagent may write.
   work, asking first where the setup writes to something shared. Where a fault was first
   seen does not decide where its fix is shown. Name any check you didn't run. A claim
   about state counts only if you checked the thing itself, not an earlier read of it, and only as far as that check reached. What you read about it gets "probably", and a
-  low-confidence finding is stated as unverified, not asked. A list or count given as
-  complete, such as call sites, writers or roles, comes from a search of everything that
-  could hold an entry. Otherwise it says how far the search went.
+  low-confidence finding is stated as unverified, not asked. A summary of the session,
+  yours or the host's, is an earlier read, not the thing itself. Before you report done
+  on work that had an approved plan, read the approved plan and the change again. Where
+  only a summary of the plan is left, the report says so. Check the change against each
+  thing the plan promised, corrected or set aside. Report each one the change
+  contradicts, did another way or leaves undone, and each the plan set aside. Say you
+  wrote or changed a thing only where a diff or a call of this session shows it. A
+  report that cites a review says what the review was asked to look for, since its
+  result reaches no further. A list or count given as complete comes from a search of
+  everything that could hold an entry. Call sites, writers, roles and what a change
+  reaches can be such lists. A claim that a change leaves something unaffected is one
+  too. In a plan or a report, each says what was searched. A list that did not come from
+  such a search says where the search stopped.
 
 ## Ask first
 

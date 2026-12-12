@@ -4,7 +4,7 @@
 
 The port of reimagine-engine's `loop` plugin 0.2.0 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10 and 0.2.0 have not run on the host.
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.2.0 and 0.2.1 have not run on the host. The skill's text is the source's rewrite in plain sentences, which is partial: sentences over 25 words and semicolons remain (`docs/decisions.md`, decision 33).
 
 ## Requirements
 
@@ -35,6 +35,8 @@ Say it in plain words, or type `/loop:run` in the Agents window followed by the 
 - `run the loop on AB#4567, plan only`
 
 The bare `/loop` may be the host's own schedule command and not this skill: the runtime's command table holds a `loop` beside `every`, a command that schedules a prompt, behind a feature flag (read from the installed runtime, not run). The skill is `/loop:run`. In acceptance item 10 a bare `/loop` reached the host's command, which answered with the usage of `/every`. There are no flags; a word starting with `--` is read as prose. The skill echoes your request, reads the ticket ids it names, then prints how it read your request before it does anything else.
+
+The skill tells a run to print a line that starts `Request:` as the first text of its reply. In a run started through `/reimagine`, the state lines, the question and the line `/loop:run` with the request come before it. A reply to a loop request that holds no `Request:` line probably means the skill did not load. No run of this version has shown the line. The host can list a skill by its name alone, with no description. In one session its list held five skills that way, and the cause is not known.
 
 Phrases the loop recognizes:
 
