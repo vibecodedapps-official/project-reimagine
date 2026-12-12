@@ -1,8 +1,14 @@
 # reimagine
 
-The port of reimagine-engine's `reimagine` plugin 0.1.1 to the Copilot harness. One typed command over the loop, the gate and the audit. `/reimagine` reads what the three recorded on this machine for a change, recommends the next stage, asks, and starts that one stage.
+<!-- Reader: a user of the port's reimagine plugin. They come to install it, to type `/reimagine`, and to see which stage it recommends, what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
 
-Status: the port's 0.1.1, the re-sync to the source's 0.1.1 (`docs/decisions.md` in the port's repository, decision 21), ran on the host once, on 2026-12-06, in the sessions of acceptance item 12 that the runner of `tests/host/` drove, over toy stages and a stand-in for `gh`: all four cases of the item passed, each with its control. Its 0.1.0 ran twice the same day: no case passed in the first run, and two of four in the second. The sessions showed the host's skill tool loading `loop:run`, `gate` and `audit:run` by name alone, each toy stage reading the printed line as its request, each option's approval and cost given whole, the options in the order of the read, and a closed question that starts nothing. For "this branch", one session of two read the branch's pull request after its first state read and gave the gate `PR 7`; the other made the first read alone and offered the gate `this branch`. No session has run it over the real stages, and no person has typed `/reimagine` in the window. On the same day the script read copies of records that the port's `loop`, `gate` and `audit` wrote in the Agents window on 2026-12-03 (`docs/acceptance.md` in the port's repository, item 12).
+The port of reimagine-engine's `reimagine` plugin to the Copilot harness, from the source's `reimagine` 0.2.0. One typed command over the loop, the gate and the audit. `/reimagine` reads what the three recorded on this machine for a change, recommends the next stage, asks, and starts that one stage.
+
+Status: no session has run this text, the re-sync to the source's 0.2.0, which rewrote the source's text in plain sentences. The port's 0.1.1, the re-sync to the source's 0.1.1 (`docs/decisions.md` in the port's repository, decision 21), ran on the host once, on 2026-12-06, in the sessions of acceptance item 12 that the runner of `tests/host/` drove, over toy stages and a stand-in for `gh`: all four cases of the item passed, each with its control. Its 0.1.0 ran twice the same day: no case passed in the first run, and two of four in the second.
+
+The sessions showed the host's skill tool loading `loop:run`, `gate` and `audit:run` by name alone, each toy stage reading the printed line as its request, each option's approval and cost given whole, the options in the order of the read, and a closed question that starts nothing. For "this branch", one session of two read the branch's pull request after its first state read and gave the gate `PR 7`; the other made the first read alone and offered the gate `this branch`.
+
+No session has run it over the real stages, and no person has typed `/reimagine` in the window. On the same day the script read copies of records that the port's `loop`, `gate` and `audit` wrote in the Agents window on 2026-12-03 (`docs/acceptance.md` in the port's repository, item 12).
 
 ## Requirements
 
@@ -27,7 +33,7 @@ These are the documented forms, and neither was run for `reimagine`; the runner 
 
 Type `/reimagine` followed by ticket ids, `PR <n>`, a branch name, a manifest path or words for new work. With nothing after it, it takes the current branch. Only the typed command starts it; "reimagine loop", "reimagine gate" and "reimagine audit" still reach the three stages themselves. The Agents window lists a skill named as its plugin by that name alone, as it does `/gate` and `/rules` (`docs/acceptance.md`, items 8 (g) and 9 (a)); no run has listed `/reimagine`.
 
-It shows the state it found, then asks one question: the recommended stage first, then two or three other options, or your own answer. Each option that starts a stage says what that start approves with no further question and what the run may cost. After your answer it prints the stage's command with its request, as the line you would type, starts that stage and adds nothing after the stage's report. Type the same line again for the next stage.
+It shows the state it found, then asks one question to choose the stage: the recommended stage first, then the other options, or your own answer. Each option that starts a stage says what that start approves with no further question and what the run may cost. Before that question it may ask which change or which base. For new work it asks what the work is after your answer, then prints the stage's command with its request, as the line you would type, starts that stage and adds nothing after the stage's report. Type the same line again for the next stage.
 
 It writes no file and posts, pushes and commits nothing itself. Each stage keeps its own permission statement and its own questions.
 

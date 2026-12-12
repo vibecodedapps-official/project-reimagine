@@ -181,10 +181,10 @@ test('R41: main reads the state under the data folder of the config folder, and 
   const run = () => main(['session-start'], { env: s.env, home: s.home });
   writeFileSync(s.target, OLD_RULES);
   mkdirSync(join(s.home, '.copilot', 'project-reimagine', 'rules'), { recursive: true });
-  writeFileSync(join(s.home, '.copilot', 'project-reimagine', 'rules', 'rules-state.json'), '{"declined":["a8103c00cd6ee7b8"]}\n');
+  writeFileSync(join(s.home, '.copilot', 'project-reimagine', 'rules', 'rules-state.json'), '{"declined":["cb1c619adc17ff34"]}\n');
   assert.deepEqual(run(), [s.notice()]);
   mkdirSync(s.data, { recursive: true });
-  writeFileSync(join(s.data, 'rules-state.json'), '{"declined":["a8103c00cd6ee7b8"]}\n');
+  writeFileSync(join(s.data, 'rules-state.json'), '{"declined":["cb1c619adc17ff34"]}\n');
   assert.deepEqual(run(), []);
 }));
 

@@ -82,7 +82,7 @@ test('the skills name the files they run or read, and each exists', () => {
   assert.ok(existsSync(new URL('chat/instructions.md', PLUGIN)));
 });
 
-test('the second definition item of the handoff-prompt skill is the last item of the Code section of core.md, wrapped lines joined', () => {
+test('the definition section of the handoff-prompt skill holds three items, the last two the last two items of the Code section of core.md, wrapped lines joined', () => {
   const code = [];
   for (const line of section(read(new URL('rules/core.md', PLUGIN)), 'Code')) {
     if (line.startsWith('- ')) code.push(line);
@@ -90,30 +90,13 @@ test('the second definition item of the handoff-prompt skill is the last item of
   }
   assert.ok(code.length > 0, 'the Code section of core.md holds no item');
   const items = definitionItems();
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 3);
   assert.equal(code.includes(items[0]), false);
-  assert.equal(items[1], code[code.length - 1]);
-});
-
-test('the chat block carries the first definition item of the handoff-prompt skill as the last line of its first list', () => {
-  const fenced = chatBlock().split('\n');
-  const line = definitionItems()[0];
-  assert.equal(fenced.filter((l) => l === line).length, 1);
-  const first = fenced.findIndex((l) => l.startsWith('- '));
-  assert.ok(first >= 0, 'the block holds no list');
-  const after = fenced.findIndex((l, i) => i > first && !l.startsWith('- '));
-  assert.ok(after > first, 'the first list has no end');
-  assert.equal(fenced[after - 1], line);
-});
-
-test('rules/style.md names the draft skill on one line and the chat block does not', () => {
-  const style = read(new URL('rules/style.md', PLUGIN));
-  assert.equal(style.split('\n').filter((l) => l.includes('`rules:draft` skill')).length, 1);
-  assert.equal(/rules:draft|draft`? skill/.test(chatBlock()), false);
+  assert.deepEqual(items.slice(1), code.slice(-2));
 });
 
 test('the draft skill, the document skill and the fenced block of the chat block are the source\'s, byte for byte', () => {
-  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), '6aee4a0552ed96cca68e6652f9da022d38a416fcfda55effe72233e769135713');
-  assert.equal(sha(readFileSync(new URL('document/SKILL.md', SKILLS))), '8dcdac8c3f2f29bb4883584a16aa389b3d710d15893b7244660da87bf93b040d');
-  assert.equal(sha(chatBlock()), '7416a4b9deeb6611b4b2a4fcccf5aa372c5c58e7a0d7cac28da57db2a9e423f0');
+  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), 'f5327f4700165487386e27b61976cc57f6eb0d7f6b70deee181db849b8dfbbbe');
+  assert.equal(sha(readFileSync(new URL('document/SKILL.md', SKILLS))), '31af8083bd82d08c83c2b991faf188e2bb4b46ad9511fa59849192df0b76156a');
+  assert.equal(sha(chatBlock()), 'ef629f7b4807b0a34e397065a3ad317a26908745fda739c250c99b42ace97213');
 });

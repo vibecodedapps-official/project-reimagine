@@ -9,7 +9,9 @@ For a document other people will read. A message to someone else goes to the `dr
 
 ## Before the first draft
 
-Settle the reader, what they come to do and a length budget. Take them from the document's own top lines where it states them. Ask once for what neither the request nor the document gives, together with the facts only the owner has, such as which copy the readers last received, the units they count in, what the document recommends, and whether a problem the text works around still exists. Where no one can answer, pick, and say the pick beside the document.
+Settle the reader, what they come to do and a length budget. Take them from the document's own top lines where it states them.
+
+Ask once for what neither the request nor the document gives, together with the facts only the owner has, such as which copy the readers last received, the units they count in, what the document recommends, and whether a problem the text works around still exists. Where no one can answer, pick, and say the pick beside the document.
 
 Keep the text as it stood before your first edit.
 
@@ -17,10 +19,10 @@ Keep the text as it stood before your first edit.
 
 - Leave out how a number was measured, what was tried or dropped, counts of internal events and open problems. A table holds only columns the reader acts on.
 - Give numbers in the reader's units: an ordinal in place of a date that tells the reader nothing, working time in place of elapsed time.
-- A step or caveat for a problem stays only while the problem does. Check that the problem still exists, or ask the owner.
-- Where a list is kept elsewhere, point to it: where it is, who gives access, and the one fact needed to use it. Copy nothing the pointer covers.
-- A changelog compares against the last copy its readers received. It has one revision per copy, a moved item goes under Moved, and each entry says what differs for the reader.
-- One idea per sentence, 25 words at most, no semicolons. Steps are numbered imperatives. Each figure is named in the sentence before it, and each term is defined where it first appears.
+- Keep a step or caveat for a problem only while the problem stays. Check that the problem still exists, or ask the owner.
+- Where a list is kept elsewhere, point to it. Say where it is, who gives access, and the one fact needed to use it. Copy nothing the pointer covers.
+- A changelog compares against the last copy its readers received. It has one revision per copy. A moved item goes under Moved. Each entry says what differs for the reader.
+- Write one idea per sentence, 25 words at most, no semicolons. Steps are numbered imperatives. Name each figure in the sentence before it. Define each term where it first appears.
 
 ## Before each version is shown
 
@@ -28,6 +30,12 @@ Do each step yourself. Telling the owner to do one is not doing it. For a revisi
 
 1. Sweep the text against each line under Writing and against the project's own writing rules.
 2. A shortened text adds no claim. Read each scope word, count, ratio and statement about another file again at its source.
-3. For a new document, and for a version that cuts or rewrites text that stood, launch a separate reader: an agent that gets the reader, what they come to do, the new text, the text as it stood where there is one, and nothing else of this session. It lists every fact the new text dropped, widened or strengthened against the old. In the new text it lists every sentence on how something was measured or on what was tried or dropped, every list or table that copies what a pointer beside it names, every term used before it is defined, and every pronoun or pointer whose referent or place the text does not give. Settle each item it lists. A fact the cut meant to drop stays dropped.
-4. Measure the length from the render and give it against the budget. Where the reader gets pages or slides, render the document with the project's own tool and count them, since layout and pointers move a page count that a word count does not show. Where the reader gets the text itself, count its words.
-5. Beside the document, say what the reader listed and how each item ended, the measure, where a project rule and a line here differ, and any step that did not run and why. A session that can launch no agent, or a project with no tool that renders the document after you looked for one, is such a reason. A doubt there excuses no sentence of the document.
+3. For a new document, and for a version that cuts or rewrites text that stood, launch a separate reader: an agent that gets the reader, what they come to do, the new text, the text as it stood where there is one, and nothing else of this session. It lists every fact the new text dropped, widened or strengthened against the old. In the new text it lists:
+   - every sentence on how something was measured or on what was tried or dropped
+   - every list or table that copies what a pointer beside it names
+   - every term used before it is defined
+   - every pronoun or pointer whose referent or place the text does not give
+
+   Settle each item it lists. A fact the cut meant to drop stays dropped.
+4. Measure the length from the render and give it against the budget. Where the reader gets pages or slides, render the document with the project's own tool and count them. Layout and pointers move a page count that a word count does not show. Where the reader gets the text itself, count its words.
+5. Beside the document, say what the reader listed and how each item ended, the measured length, where a project rule and a line here differ, and any step that did not run and why. Such a reason is a session that can launch no agent. It is also a project with no tool that renders the document after you looked for one. A doubt there excuses no sentence of the document.

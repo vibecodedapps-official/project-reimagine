@@ -78,7 +78,7 @@ test('posts.mjs and its test are the source files, byte for byte', () => {
 });
 
 test('follow-up.md is the source file, byte for byte', () => {
-  assert.equal(sha(new URL('skills/run/follow-up.md', REVIEW)), '6a619ee1cf2f2d02e3bb9605549fb53b3ed057e333cbde98b0bd747b2e2f243a');
+  assert.equal(sha(new URL('skills/run/follow-up.md', REVIEW)), 'c67675fd306f5c171dd7c8236bffe33505a68ef5dbd7bc2d0131cc8413d22963');
 });
 
 test('the plugin\'s LICENSE is the root LICENSE, byte for byte', () => {

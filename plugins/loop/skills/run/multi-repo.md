@@ -2,27 +2,27 @@
 
 Read this file at the start of Step 0 when the request says "also edit", and at Step 1.2 when the user adopts additional repositories. It says how each step changes when more than one repository is writable.
 
-The primary is the `<checkout>` of Step 0, Primary checkout (the toplevel of the session's repository, or the checkout "primary <path>" names), or its worktree when Step 0.3 made one. Each "also edit <path>" is an additional writable checkout; "also edit <path> on <branch>" continues that branch there.
+The primary is the `<checkout>` of Step 0, Primary checkout or its worktree when Step 0.3 made one. The checkout is the toplevel of the session's repository or the checkout "primary <path>" names. Each "also edit <path>" is an additional writable checkout, and "also edit <path> on <branch>" continues that branch there.
 
 ## Rules by step
 
 **Host.** Every repository has the same host class and hostname. A mismatch ends the run `blocked`. Off github.com, every `gh` command except `gh api` that names a repository passes `-R <host>/<owner>/<repo>`.
 
-**Commands.** Run git as `git -C "<path>" <command>`. Run `gh` with `-R`, or inside the checkout: change to it in the same shell call, in a form that runs nothing when the change fails, which in PowerShell is `Set-Location -LiteralPath "<path>" -ErrorAction Stop; <command>` and never `;` alone. `gh api` takes no `-R`: for an additional repository, write its owner and name in the endpoint, in double quotes (for example `"repos/owner/app-infra/pulls/<n>"`). Spell each API read out on one line with its endpoint and `--hostname <host>`.
+**Commands.** Run git as `git -C "<path>" <command>`. Run `gh` with `-R`, or inside the checkout. Change to it in the same shell call, in a form that runs nothing when the change fails, which in PowerShell is `Set-Location -LiteralPath "<path>" -ErrorAction Stop; <command>` and never `;` alone. `gh api` takes no `-R`. For an additional repository, write its owner and name in the endpoint, in double quotes, for example `"repos/owner/app-infra/pulls/<n>"`. Spell each API read out on one line with its endpoint and `--hostname <host>`.
 
-**Step 0.1.** Read the instruction files and the ask-first rules of every repository and union them. Item 2 reads each additional repository's `.reimagine.json` too, with its linked-worktree fallback, for its `instructions` alone: their ask-first rules join the union, and the other entries bind the work in that repository alone. A file there that does not parse, or a bad `instructions`, ends the run `blocked`, and item 4 appends its exclude line there too. The permission statement lists each repository's push and pull request.
+**Step 0.1.** Read the instruction files and the ask-first rules of every repository and union them. Item 2 reads each additional repository's `.reimagine.json` too, with its linked-worktree fallback, for its `instructions` alone. Their ask-first rules join the union, and the other entries bind the work in that repository alone. A file there that does not parse, or a bad `instructions`, ends the run `blocked`. Item 4 appends its exclude line there too. The permission statement lists each repository's push and pull request.
 
-**Steps 0.2 to 0.4.** Run each per repository, with its own base branch, base commit, start commit and planning snapshot. "base <branch>" and the `base` key set the primary's base alone; an additional repository takes its remote's default branch.
+**Steps 0.2 to 0.4.** Run each per repository, with its own base branch, base commit, start commit and planning snapshot. "base <branch>" and the `base` key set the primary's base alone. An additional repository takes its remote's default branch.
 
-**Step 0.3.** The worktree exception applies to the primary only. An additional repository's flagged paths are recorded as the primary's are, and Step 2 gives none of them to a slice (`steps/1-plan.md`, Step 2).
+**Step 0.3.** The worktree exception applies to the primary only. An additional repository's flagged paths are recorded as the primary's are. Step 2 gives none of them to a slice (`steps/1-plan.md`, Step 2).
 
 **Step 0.5.** The record lives only in the primary's original checkout. `inputs.md` and `run.md` get a section per repository.
 
 **Steps 1 to 3.** Fetch each ticket from its owning repository. No slice spans repositories. Each repository has its own branch (new or continued), baseline and checks.
 
-**Step 5.** Review only the repositories with a diff: mark new files with `git -C "<path>" add -N` and test with `git -C "<path>" diff <merge-base> --stat`. Write `<record>/diff.patch` for the primary and `<record>/diff-<slug>.patch` for each additional repository, each by `git -C "<path>" diff --output=<its absolute path> <merge-base>`. The final reviewer reviews each patch, once per pass, with the final reviewer's effort (`risk.md`).
+**Step 5.** Review only the repositories with a diff. Mark new files with `git -C "<path>" add -N` and test with `git -C "<path>" diff <merge-base> --stat`. Write `<record>/diff.patch` for the primary and `<record>/diff-<slug>.patch` for each additional repository, each by `git -C "<path>" diff --output=<its absolute path> <merge-base>`. The final reviewer reviews each patch, once per pass, with the final reviewer's effort (`risk.md`).
 
-**Step 6 on `other`.** At the end of Step 6, write one body per repository with a diff: the primary's to `pr-body.md` and each other to `pr-body-<slug>.md`, each with the run suffix from run 2 on, as `record.md`, Files, says. On an Azure DevOps remote, also write one `comment-<n>.md` for each repository, numbered in turn, and the report names the repository each one goes with. Each body's "Related pull requests" says the links between the pull requests are added by hand.
+**Step 6 on `other`.** At the end of Step 6, write one body per repository with a diff. The primary's goes to `pr-body.md`, each other to `pr-body-<slug>.md`. Each has the run suffix from run 2 on, as `record.md`, Files, says. On an Azure DevOps remote, also write one `comment-<n>.md` for each repository, numbered in turn, and the report names the repository each one goes with. Each body's "Related pull requests" says the links between the pull requests are added by hand.
 
 **Step 7.** Publish one pull request per repository with a diff, each on its own branch and base:
 
@@ -54,10 +54,10 @@ Ask it once, for every repository that has no explicit branch. First compute the
 - The branch HEAD is on, when its tip equals the remote's tip and it is not the default branch.
 - Every remote branch whose shared stem with another repository's seed name qualifies.
 
-The shared stem of two names is their longest common prefix, kept whole when it is the whole of either name, else cut back to its last separator (`/`, `-`, `_` or `.`). It qualifies when it is not empty, is not cut at a `/`, and is not a prefix of this repository's default branch name.
+The shared stem of two names is their longest common prefix. Keep it whole when it is the whole of either name, else cut back to its last separator (`/`, `-`, `_` or `.`). It qualifies when it is not empty, is not cut at a `/`, and is not a prefix of this repository's default branch name.
 
 Print one line per repository: `<path>: suggested <branch>[, <branch>]` or `<path>: no suggestion`. Then ask: reply `yes` to take the single suggestion where a repository has exactly one, then give one `<path>@<branch>` or `<path>@new` line for each other repository.
 
-A `<path>@new` line gives that repository a new branch with the run's own branch name (SKILL.md, Record), which Step 3.7.2 checks exists neither locally nor on the remote. Validate each other branch with `git check-ref-format --branch` and the exact remote ref `refs/heads/<branch>`. A named branch that is missing from the remote, or a reply that does not cover every repository, ends the run `stopped`.
+A `<path>@new` line gives that repository a new branch with the run's own branch name (SKILL.md, Record). Step 3.7.2 checks it exists neither locally nor on the remote. Validate each other branch with `git check-ref-format --branch` and the exact remote ref `refs/heads/<branch>`. A named branch that is missing from the remote, or a reply that does not cover every repository, ends the run `stopped`.
 
 Return to the step that sent you here.

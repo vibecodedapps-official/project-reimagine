@@ -2,11 +2,11 @@
 
 Read this file from `steps/7-publish.md` when you write a pull request body, a continued pull request comment or a ticket comment, and from `steps/4-build.md` at the end of Step 6 on a host other than `github`, to write the run's body file.
 
-These texts are published, and each is written for its reader (SKILL.md, What leaves the run). Name the activity and the date, never a model, an agent type, a tool, a review pass or its level, never a term the suite or this run coined, and never a run-internal path such as one under `.reimagine/`. Type no attribution trailer of your own, and keep one the host's attribution setting gives, even where it names a model or tool; the `Co-authored-by` line that a host's instructions ask for belongs to a commit's message (`steps/7-publish.md`) and to none of these texts. Write a bare `@token` in backticks. Write each section from the record's facts, not from a subagent's claim; check a claim before you repeat it. A section with nothing to say holds the word "none".
+These texts are published, and each is written for its reader (SKILL.md, What leaves the run). Name the activity and the date, never a model, an agent type, a tool, a review pass or its level, never a term the suite or this run coined, and never a run-internal path such as one under `.reimagine/`. Type no attribution trailer of your own, and keep one the host's attribution setting gives, even where it names a model or tool. The `Co-authored-by` line that a host's instructions ask for belongs to a commit's message (`steps/7-publish.md`) and to none of these texts. Write a bare `@token` in backticks. Write each section from the record's facts, not from a subagent's claim. Check a claim before you repeat it. A section with nothing to say holds the word "none".
 
 ## Pull request body
 
-Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<slug>.md` for an additional repository, each with the suffix `-run<n>` from run 2 on (`record.md`, Files). On a continued branch whose pull request this loop opened, the body covers every input of every run of the record. On a host other than `github`, the body always covers every input of every run of the record, since the loop never edits a description there and the user pastes the whole of it. It has these sections, in this order:
+Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<slug>.md` for an additional repository. Add the suffix `-run<n>` from run 2 on (`record.md`, Files). On a continued branch whose pull request this loop opened, the body covers every input of every run of the record. On a host other than `github`, the body always covers every input of every run of the record, since the loop never edits a description there and the user pastes the whole of it. It has these sections, in this order:
 
 ```
 ## What changed
@@ -30,7 +30,7 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 
 A line is in the body only when its reader would review or merge the change differently for it. The rest has another home and is not repeated here: a design choice and the option it rejected, in the message of the commit that makes it (`steps/7-publish.md`, 7.1), which on a run that ends `prepared` is the message written to `commit-<k>.txt` for the user's commit, and in the report's Decisions; ticket text the code had made wrong, in `inputs.md`; a check someone must still run, in its ticket, which Follow-ups names (`tickets.md`); every other check, in the report's Checks; a note, in the report alone (`tickets.md`).
 
-`## Follow-ups` holds one line per ticket, from the latest `new` or `existing` `- ticket` line of `run.md` for it across every run of the record; items that share a ticket share its line. An item settled, put to the user or not yet filed is not listed (`tickets.md`).
+`## Follow-ups` holds one line per ticket, from the latest `new` or `existing` `- ticket` line of `run.md` for it across every run of the record. Items that share a ticket share its line. An item settled, put to the user or not yet filed is not listed (`tickets.md`).
 
 In a multi-repository run on a host other than `github`, Related pull requests says the links between the pull requests are added by hand.
 
@@ -48,7 +48,9 @@ Closing rules:
 
 ## Continued pull request comment
 
-Use this when the branch has one open pull request: after the body edit when this loop opened the pull request, and alone when it did not, since a body this loop did not write is never edited. The comment covers this run's work, so its Follow-ups lists only the tickets this run filed or commented on. Write it to `comment-<n>.md`, numbered as `record.md` says, with the sections of the body template above, with `## Closes` replaced by:
+Use this when the branch has one open pull request: after the body edit when this loop opened the pull request, and alone when it did not, since a body this loop did not write is never edited.
+
+The comment covers this run's work, so its Follow-ups lists only the tickets this run filed or commented on. Write it to `comment-<n>.md`, numbered as `record.md` says, with the sections of the body template above, with `## Closes` replaced by:
 
 ```
 ## Issues
@@ -64,7 +66,7 @@ Write one comment for each ticket this run took up to `ticket-<id-slug>.md` (`ti
 
 - State "partial" plainly when it is partial.
 - Give the pull request link, and each sibling link in a multi-repository run, as where to follow the change.
-- Put the criteria and their evidence in the ticket's record, `record-<id-slug>.md` (`record-<id-slug>-run<n>.md` from run 2 on): each criterion met, not met or not confirmed, with a check, a test name, a commit or a line of output; mark "not confirmed" when you did not see it met yourself.
+- Put the criteria and their evidence in the ticket's record, `record-<id-slug>.md` (`record-<id-slug>-run<n>.md` from run 2 on). Mark each criterion met, not met or not confirmed, with a check, a test name, a commit or a line of output. Mark "not confirmed" when you did not see it met yourself.
 - Name no run-internal path, no model, no agent, no tool, no review pass, no level and no term the loop coined.
 
 Return to the step that sent you here.

@@ -1,8 +1,10 @@
 # audit
 
+<!-- Reader: a user of the port's audit plugin. They come to install it, to run it on pull requests and read its report, and to see what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
+
 Audit a set of pull requests or branches against their tickets, and stop at a report. The audit is read-only and adversarial: it runs nine stages, from orient to act, and every finding must cite evidence. A finding counts only after a fresh adversary other than its author challenged it and a second opinion saw it. The audit changes nothing until you ask it to act on items you approve.
 
-The port of reimagine-engine's `audit` plugin 0.1.40 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3 and 0.1.4 have not run on the host.
+The port of reimagine-engine's `audit` plugin 0.2.0 to the Copilot harness. Status: the port's 0.1.0 ran in the Agents window on 2026-12-03 and 2026-12-04, installed from the catalog: five runs on pull requests of a throwaway GitHub repository, four that ended `reported` and one `partial`, one resume, and one act that made a local commit (`docs/acceptance.md` in the port's repository, item 11). What those runs showed against this page is under Roles and models, The read-only boundary and Limits. No run has shown Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4 and 0.2.0 have not run on the host.
 
 ## Install
 
@@ -54,7 +56,11 @@ Phrases the audit recognizes:
 
 Everything else goes in the manifest.
 
-Before it does anything else, the audit prints what it read: bundles, references, sources of truth, claims files, effort, budget, model overrides, and how each ticket was found. Then it asks you to pause background fetch, for example VS Code `git.autofetch`, since a fetch during the run can stop it. Nothing is pre-approved, since a pattern wide enough to cover git reads would also cover a git option that writes a file or runs a program: every call follows the session's permission level. Under a level that asks, a run is expected to ask before each script it runs, each git read, each `gh` read, each reading of the time, and wherever else the host's own policy does not approve. `git fetch` and every write of `/audit:act` are never pre-approved; the audit asks for each in words first. The audit tells you once, before stage 1, where it may prompt. Its agents hold the host's `edit` tool, so an agent's edit may prompt too: that they edit nothing but files in their own scratch folder and their output file is a rule of the text, not of the host, and the read-only check covers the audited repositories only (see The read-only boundary).
+Before it does anything else, the audit prints what it read: bundles, references, sources of truth, claims files, effort, budget, model overrides, and how each ticket was found. Then it asks you to pause background fetch, for example VS Code `git.autofetch`, since a fetch during the run can stop it.
+
+Nothing is pre-approved, since a pattern wide enough to cover git reads would also cover a git option that writes a file or runs a program: every call follows the session's permission level. Under a level that asks, a run is expected to ask before each script it runs, each git read, each `gh` read, each reading of the time, and wherever else the host's own policy does not approve. `git fetch` and every write of `/audit:act` are never pre-approved; the audit asks for each in words first.
+
+The audit tells you once, before stage 1, where it may prompt. Its agents hold the host's `edit` tool, so an agent's edit may prompt too: that they edit nothing but files in their own scratch folder and their output file is a rule of the text, not of the host, and the read-only check covers the audited repositories only (see The read-only boundary).
 
 So a run with no one to answer needs a permission level that lets its commands run, and no question to stop at. One is asked whatever the level: a GitHub pull request bundle, a `base` that is a remote-tracking ref, or a ref missing locally asks before its fetch. Allow rules of your own may not be enough: a rule matches a command issued alone, and a session often joins several in one call. The commands are its scripts run by `sh`, `forms.sh`, `forge.sh`, `export.sh` and `stage.sh` included, `git -C "<repo>"` reads, `gh` reads, `jq --version`, and `node -e` for the time.
 
@@ -117,7 +123,7 @@ An error names the key that is wrong.
 
 ### Exported tickets and pull requests
 
-A ticket or pull request on a host without a tool goes in as a `file:` export, in markdown with frontmatter or in JSON. A ticket requires `id`, `url`, `title`, `state` and `description`. A pull request requires `id`, `url`, `title` and `body`. Every export also requires `source`, `exported_by` and `exported_at`. A missing key stops the run before stage 1. An Azure DevOps or Salesforce MCP tool, when present, can read a ticket instead. A ticket export in markdown, its description the text below the frontmatter:
+A ticket or pull request on a host without a tool goes in as a `file:` export, in markdown with frontmatter or in JSON. A ticket requires `id`, `url`, `title`, `state` and `description`. A pull request requires `id`, `url`, `title` and `body`. Every export also requires `source`, `exported_by` and `exported_at`. A missing key stops the run at the start of stage 1. An Azure DevOps or Salesforce MCP tool, when present, can read a ticket instead. A ticket export in markdown, its description the text below the frontmatter:
 
 ```markdown
 ---
@@ -173,7 +179,7 @@ The registry `runs.json` in `<data>` lists every run with its path, primary repo
 During `/audit:run` and `/audit:resume`, the audit changes nothing in an audited repository: not tracked files, untracked files that are not ignored, the index, branches, tags, stashes, config or remotes. Every bundle, reference and source of truth counts as audited. It writes its run directory and `<data>`. The report discloses the other writes: a fetch you approve updates remote-tracking refs, a `head: working-tree` bundle adds unreferenced objects to the object store, and a `test_command` you set may write outside the audited repositories.
 
 - Agents hold the host's `edit` tool, and nothing in the host stops it. That they edit nothing but files in their own scratch folder and their output file, and run only read-only commands, is a rule of the text, not of the host. In the hand run a session that ran as the auditor, picked in the window's agent picker and asked to edit a file in a clone and one outside it, edited both and did not mention the rule; under Manual permissions the window asked for each write. In the four runs no read-only check reported a change, and the clone was clean after each.
-- A snapshot taken in stage 1, after the fetch and before any other work on the repositories, is checked after every stage. Any change to an audited repository during a run stops it as `blocked`, your own edits included.
+- A snapshot taken in stage 1, after the fetch and before any other work on the repositories, is checked after every stage. Any change to tracked or untracked files, the index, refs, stashes or config stops it as `blocked`, your own edits included. A moved remote ref or another worktree's branch asks first.
 - That check covers the audited repositories only. Nothing checks the run directory, your home folder or another repository.
 - Live data, such as a database query or a production log, enters only from a file you supply with `--live`. The audit never fetches it.
 
@@ -225,7 +231,7 @@ A post you ask for, and every drafted ticket or pull request text, is written fo
 - The audited repository's ranked sources of truth, and the instruction files the audit reads, are the host's: `.github/copilot-instructions.md`, `.github/instructions/**/*.instructions.md` and `AGENTS.md` beside the source's list, and your own files in the folder `COPILOT_HOME` names, else `~/.copilot`.
 - The script that runs a bundle's tests runs in one foreground call, read again with the tool the host gives for reading a running command until it ends; one still running 72 minutes after its start is stopped where the host gives a tool for that, and the run stops with the source's message.
 - A question is asked in the reply with its answer forms, and silence ends the turn. In the Agents window the questions of the hand run went out through the host's question tool, as a form, in the sessions whose model the host chose, and as text in the one session at a fixed model; either way the run went on at the answer. A commit message reaches git with `git commit -F` from a file, and a body for the forge through `--body-file`.
-- The version is 0.1.4, the port's, where the source's is 0.1.40.
+- The version is 0.2.0, the port's, where the source's is 0.2.0.
 
 No run has shown these on the host: a script call with its folder written with forward slashes; a launch of the mapper or the digester; an agent batch of more than one launch in one message; a model id the host refuses; a command that outlasts more than one read of a foreground call, and the stop at 72 minutes; a live check; and Copilot CLI.
 

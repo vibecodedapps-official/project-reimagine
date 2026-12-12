@@ -1,13 +1,13 @@
 # Second-opinion request template
 
 Stage 6 (`<skill>/stages/6-second-opinion.md`) builds
-`<run dir>/second-opinion/request.md` from this template, and, when the mandatory set is
-split into batches, `second-opinion/request-<k>.md` for each batch `<k>` from 2. A fresh
+`<run dir>/second-opinion/request.md` from this template. When the mandatory set is
+split into batches, it builds `second-opinion/request-<k>.md` for each batch `<k>` from 2. A fresh
 `audit:adversary` in second-opinion mode reads one request per batch.
 
 ## Inputs and sentinels
 
-The request's inputs are these run-directory files, each listed only when it exists:
+The request's inputs are these run-directory files. List each one only when it exists:
 
 - `audit-brief.md`
 - `common.md`
@@ -19,11 +19,11 @@ The request's inputs are these run-directory files, each listed only when it exi
 - every `pass2/<scope>.md` and `pass2/<scope>-topup.md`, for the verdicts and the
   coverage gaps
 - `live/findings.md`, each `live/carried/<id>.md` it names, and its result copies
-  (`live/results-<k>/<line>.txt`, `live.md`, "Derivation"): the findings a live result
-  answers, the text of each carried finding, and each result kept as a file
+  (`live/results-<k>/<line>.txt`, `live.md`, "Derivation"). They hold the findings a live
+  result answers, the text of each carried finding, and each result kept as a file.
 
 Each input reaches the agent as a copy at `second-opinion/inputs/<run-relative path>`.
-The copy's first line is the sentinel and its remaining bytes are the input's, unchanged:
+The copy's first line is the sentinel. Its remaining bytes are the input's, unchanged:
 
 ```
 audit-sentinel: <run-relative path> <token>
@@ -32,17 +32,15 @@ audit-sentinel: <run-relative path> <token>
 `<token>` is 16 hexadecimal characters, new for each copy, from `stage.sh sentinel`. The stage keeps every path and token for its
 `sentinels` map. The originals are never changed.
 
-Audited sources are never inputs and never copied: the request names each one by the
+Audited sources are never inputs and never copied. The request names each one by the
 absolute read path and sha in `audit-brief.md`, and the agent reads it there.
 
-The request has one form. It names every input copy by its absolute path and carries no
-inline content but the quoted conventions, so it has no size cap and no diff is ever
-left out of it.
+The request has one form. It names every input copy by its absolute path. It carries no
+inline content but the quoted conventions. So it has no size cap, and no diff is ever left out of it.
 
 ## Request
 
-Fill each `<...>` and keep the asks in this order. A request for batch `<k>` from 2 keeps
-`## Inputs`, `## Acknowledge your inputs first`, asks 1 and 2 only, and `## Answer
+Fill each `<...>` and keep the asks in this order. A request for batch `<k>` from 2 keeps `## Inputs`, `## Acknowledge your inputs first`, asks 1 and 2 only, and `## Answer
 format`.
 
 ```
@@ -116,9 +114,14 @@ Also consider the coverage gaps the pass-two files list.
   "status: complete".
 ```
 
-The `<id slot>` at the end of asks 1 and 2 is one line. With one batch it reads `for
-every such finding`. With more than one it reads `for these ids: IDS-BATCH-<k>` with the
-batch number filled in, and the stage replaces `IDS-BATCH-<k>` with the batch's
-ids through `stage.sh fill-ids`; no id is ever typed into a request. In ask 4, `<first free number>` is 1, or the
+The `<id slot>` at the end of asks 1 and 2 is one line.
+
+With one batch it reads `for
+every such finding`.
+
+With more than one it reads `for these ids: IDS-BATCH-<k>`, with the batch number filled in. The stage replaces `IDS-BATCH-<k>` with the batch's
+ids through `stage.sh fill-ids`. No id is ever typed into a request.
+
+In ask 4, `<first free number>` is 1, or the
 number after the highest `X<n>` under `live/carried/`, since a carried id is reserved for
 its finding.
