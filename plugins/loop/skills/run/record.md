@@ -127,7 +127,6 @@ Follow this section at Step 0.2, after the branch has been fetched and checked t
 5. Within Step 4, a slice whose commit is on the branch is skipped. Only open slices are built.
 6. A run with no new work (An existing record, item 8) reuses its steps by that item, not by this section.
 7. Step 3.7 sets up the checkout of each run that builds or checks, so it runs also when Step 3 is reused. When Step 3 is reused in a run that is not plan-only, read `steps/4-build.md`. Then run Step 3.6 (when the request says "confirm the plan") and Step 3.7 before Step 4. Step 3's entry stays as it is unless a revision gives Step 3 a round. On the no-new-work path (An existing record, item 8), run only 3.7.2 and 3.7.4, then go on as that item says.
- On the no-new-work path (An existing record, item 8), run only 3.7.2 and 3.7.4, then go on as that item says.
 
 ## Never rewrite
 

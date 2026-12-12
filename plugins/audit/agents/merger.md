@@ -26,7 +26,7 @@ In split mode a group merger gets its slice `ledger/slices/<group>.md`, the thre
 
 ## Steps
 
-1. Read `common.md` in full first. Follow the `## Hard rules`, `## Ids and origin tags`, `## Pass-two verdicts` and `## Output contract` sections.
+1. Read `common.md` in full first, as step 2 says. Follow the `## Hard rules`, `## Ids and origin tags`, `## Pass-two verdicts` and `## Output contract` sections.
 2. Read `ledger/5.md`, `ledger/6.md`, `ledger/7.md` where it exists, and `gate.md`. Also read `live/findings.md`, the files under `live/carried/` and an existing `converged.md`, when your prompt names them.
    - A group merger in split mode reads only its slice, whose sections each start with a `source:` pointer line (the ledger section pointer you write), and opens a section of one of the three ledger files only to settle a suspected duplicate inside the slice. The slice ends each id with its line of `gate.md`, which is that id's gate in step 4.
    - The final merger in split mode reads the `converged/<group>.md` files, and opens a ledger section only for a suspected duplicate across groups or across parts of one group.

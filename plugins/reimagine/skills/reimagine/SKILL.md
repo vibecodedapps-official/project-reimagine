@@ -71,7 +71,7 @@ A record made on another machine is not seen. The lines say `no record on this m
 
 Print `lines`, then the `notes` together as one line. Then ask one question with the host's question tool:
 
-- First the recommended option, marked as recommended, with the `reason`. When `recommended` is `null`, the first option is to start nothing, with the `reason`. On row 9 it also gives `audit.verdict`, `audit.report`, and the lines under `next:` in that report as written.
+- First the recommended option, marked as recommended, with the `reason`. When `recommended` is `null`, the first option is to start nothing, with the `reason`. On row 9 it also gives the audit's `verdict`, the report's path, and the lines under `next:` in that report as written.
 - Then each `next` option, in order. The list of options the tool shows keeps that order, the option that starts nothing included.
 - The tool's own free answer is the user's.
 
