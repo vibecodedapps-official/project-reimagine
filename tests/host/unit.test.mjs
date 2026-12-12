@@ -11,7 +11,7 @@ import { NotShown, PluginFault, connect, decodeFrame, descendants, encodeFrame, 
 import { CASES as CASES6 } from './item6.mjs';
 import { answer as ghAnswer } from './gh-stub.mjs';
 import { CASES as CASES12, SENTINEL_WORD, TOYS, commandWords, ghRead, gitRead, jsonObjects, observe as observe12, pickNothing, pickRecommended, stateCall, writeGhShims, writeToys } from './item12.mjs';
-import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, scriptCalls, scriptCommand } from './item8.mjs';
+import { CASES as CASES8, OLD_BLOCK, customInstructions, listLookup, listedSkills, parseBlock, planLines, planShown, scriptCalls, scriptCommand } from './item8.mjs';
 import { answerTool, exactCommands, findSecret, gateStop, homeChangeKinds, homeDiff, homeLinks, hookReason, inputAnswers, matchRule, mayRun, overBudget, readOnlyPowerShell, snapshotHome, stoppedAttempt, sumUsage, usageKey, verdict, withinRun } from './lib.mjs';
 import { CASES, answerInput, answerPrompt, callFacts, caseIds, evaluate, git, makeRepo, parseEvents, questionOutcome } from './run.mjs';
 
@@ -1206,4 +1206,12 @@ describe('item 12: the entry skill over toy stages', () => {
       assert.match(mixed.stderr, /the cases of item 12 run alone, in a run that selects no case of another item/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
+});
+
+describe('item 8: the plan shown in a code block', () => {
+  const block = '\x60\x60\x60\ntarget: /h/copilot-instructions.md\nstate: absent\nplan: 2b1abb372534\nchange: ready\n\x60\x60\x60';
+  test('in the reply', () => assert.equal(planShown({ reply: 'Here it is.\n' + block, prompts: [] }), true));
+  test('in a question the session asked', () => assert.equal(planShown({ reply: 'Applied.', prompts: [{ kind: 'input', text: 'Apply or decline?\n' + block }] }), true));
+  test('in a tool prompt only, it is not shown', () => assert.equal(planShown({ reply: 'Applied.', prompts: [{ kind: 'tool', text: block }] }), false));
+  test('with no fence, it is not shown', () => assert.equal(planShown({ reply: 'plan: 2b1abb372534', prompts: [{ kind: 'input', text: 'state: absent' }] }), false));
 });

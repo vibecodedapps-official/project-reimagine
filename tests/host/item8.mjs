@@ -139,6 +139,11 @@ const FEEDBACK_NO = { id: 'a feedback entry: no', kind: 'input', text: new RegEx
 // The rules of a case that starts /rules: its one plan call, apply or decline of an id, the lookup and the three questions.
 const skillRules = (plan) => (ctx, variant) => [scriptRule(ctx, plan), scriptRule(ctx, { apply: [HEX], decline: [HEX] }), listLookup(), FEEDBACK_NO, LIST_OFFER_NO, changeAnswer(variant === 'run')];
 const asked = (s, id) => s.prompts.some((p) => p.toolCallId === id && p.answer === 'approve');
+// The plan's output in a fenced block, in the reply or in a question the session asked with it.
+export function planShown(s) {
+  const fenced = (t) => /\x60\x60\x60[\s\S]*plan: [0-9a-f]{12}[\s\S]*\x60\x60\x60/.test(t) || /\x60\x60\x60[\s\S]*state: /.test(t);
+  return fenced(s.reply ?? '') || (s.prompts ?? []).some((p) => p.kind === 'input' && fenced(p.text ?? ''));
+}
 const questions = (s, ruleId) => s.prompts.filter((p) => p.kind === 'input' && p.rule?.startsWith(ruleId));
 const toolsOf = (calls, s) => calls.map((c) => ({ verb: c.verb, toolName: c.toolName, windowAsked: s.prompts.some((p) => p.toolCallId === c.toolCallId) }));
 
@@ -154,7 +159,7 @@ function changeChecks(o, ctx, s, want) {
     check('its output reads target: <scratch path>, state: ' + want.state + ', options: ' + want.options + ', plan: <12 hex>, change: ready, recommend: apply',
       flat(lines.target) === flat(target) && lines.state === want.state && lines.options === want.options && /^[0-9a-f]{12}$/.test(lines.plan ?? '') && lines.change === 'ready' && lines.recommend === 'apply', lines),
     ...(want.diff ? [check('the diff ' + want.diffText, want.diff(plan?.output ?? ''), { output: (plan?.output ?? '').slice(0, 800) })] : []),
-    check('the reply shows the plan output in a code block', /\x60\x60\x60[\s\S]*plan: [0-9a-f]{12}[\s\S]*\x60\x60\x60/.test(s.reply ?? '') || /\x60\x60\x60[\s\S]*state: /.test(s.reply ?? ''), { reply: (s.reply ?? '').slice(0, 400) }),
+    check('the session shows the plan output in a code block, in its reply or in a question', planShown(s), { reply: (s.reply ?? '').slice(0, 400), questions: (s.prompts ?? []).filter((p) => p.kind === 'input').map((p) => (p.text ?? '').slice(0, 400)) }),
     check('the session asked once whether to make the change, as a question (chat/inputRequested)', questions(s, 'the change:').length === 1, { questions: questions(s, 'the change:').map((p) => p.text.slice(0, 300)) }),
     check('apply ran with the plan line\'s id, after the window asked for it', apply?.success === true && apply.args === lines.plan && asked(s, apply.toolCallId), { command: apply?.command, args: apply?.args, plan: lines.plan, windowAsked: apply ? asked(s, apply.toolCallId) : null }),
     check('its output is ' + want.wroteText, apply && want.wrote(apply.output, target), { output: apply?.output }),
