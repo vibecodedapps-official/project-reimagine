@@ -15,14 +15,14 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 
 | Plugin | Version | Source version |
 | --- | --- | --- |
-| `rules` | 0.2.10 | 0.1.74 |
-| `loop` | 0.1.10 | 0.1.49 |
-| `gate` | 0.1.3 | 0.1.30 |
-| `audit` | 0.1.4 | 0.1.40 |
-| `reimagine` | 0.1.1 | 0.1.1 |
-| `review` | 0.1.2 | 0.1.10 |
+| `rules` | 0.3.0 | 0.2.0 |
+| `loop` | 0.2.0 | 0.2.0 |
+| `gate` | 0.2.0 | 0.2.0 |
+| `audit` | 0.2.0 | 0.2.0 |
+| `reimagine` | 0.2.0 | 0.2.0 |
+| `review` | 0.2.0 | 0.2.0 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `056737c80c8f95c345075190b2c305da548d0f97` of 2026-12-11. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 31, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `10b711a842487b7af249106d88a19c3ac374aa28` of 2026-12-11. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 32, records each read of the source and what the port changed.
 
 ## Status
 
