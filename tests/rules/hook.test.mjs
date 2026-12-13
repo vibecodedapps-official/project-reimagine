@@ -233,7 +233,7 @@ test('the copied files are the source files, byte for byte', () => {
   const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex');
   assert.equal(sha(join(PLUGIN, 'scripts/outbound.mjs')), 'c64b86072d3b960266f7b5ee7cd139b0f0def6ec1a5b0fe1ef295f60050eac57');
   assert.equal(sha(join(PLUGIN, 'scripts/chain.mjs')), 'c7f257444dfe11dd76ab3829677449ce59365c5c5f804ab632c76e6d9dcc5751');
-  assert.equal(sha(join(PLUGIN, 'rules/core.md')), '2724c367b7c46c6545b8b8ca57db38d48c8835b51d9f1da5aba42f45f31cfb4f');
+  assert.equal(sha(join(PLUGIN, 'rules/core.md')), '5c4c422cfffa6d10c8c714a2708694e1df4a3c9513bd2660ab05d3c51b5ed352');
   assert.equal(sha(join(PLUGIN, 'rules/style.md')), '63cf41c3f3dbf870b0bfe26c213d73aa81147a0523bd37854d5efb6638bbf8e1');
   assert.equal(sha(here('chain.test.mjs')), 'a57a9ca4c5edf66979e5d4c4a628bf9814cb1e4751add8868dc178266928eb08');
 });

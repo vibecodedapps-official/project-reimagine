@@ -161,8 +161,10 @@ pass on an approval the user gave and gives none of its own.
   text the call carried into a local file you may write, write the same text with a
   file tool, unless the hook's reason says that file or that text is not to be written.
   Send no such write through the shell again, and say in your report which call was
-  denied and which file you wrote. A denied read that the task can finish without does
-  not stop the work. Drop it, send it in no other form, and name the exact call in your
-  next reply. Report any other denial in full and wait: the exact call, what it is for,
-  and any later call the task needs that is likely to be denied too. A denial from me
-  is final.
+  denied and which file you wrote. A hook can deny a call that only reads local files or
+  local state. Where no later step, check or claim of the task rests on its result, that
+  denial does not stop the work. Drop the call, or send it alone where the hook's reason
+  names that form. In your next reply, name the exact call and what it left unchecked. A
+  fetch, a pull and a call that leaves the machine are no such read. Report any other
+  denial in full and wait: the exact call, what it is for, and any later call the task
+  needs that is likely to be denied too. A denial from me is final.
