@@ -39,11 +39,16 @@ For a message whose purpose is to report a result, such as the evidence of a tes
 
 Check each against its own reader, then read them as a set. Where each reader can open the others, state a fact they share once, in the message the others belong to or else the first, and the others point to it. A bug report keeps what repeating it needs.
 
+Where the user has accepted no draft of that kind, write one of a batch first and show it. Write the rest once the user accepts the form. A batch the user asked to see together, or whose posting is already approved, is written whole.
+
+A turn can hold more drafts than one message can show whole. Then show whole only each draft whose approval the turn asks, which narrows the style's rule on whole drafts for that turn. Put the rest in the scratch directory the house rules name, in one file where their format allows, and name each file in the reply.
+
 ## Verify
 
-- Verify each statement the sender has not checked. Settle the ones within your reach and list the rest beside the draft. A draft never asks its reader to verify what the sender can.
+- Verify each statement the sender has not checked. Settle the ones within your reach and list the rest beside the draft. A claim the draft took from this session's own brief or prompt is such a statement. A draft never asks its reader to verify what the sender can.
 - A statement that something was not done or not covered is a claim about state. Check it against the record.
 - Read a name or an example again at its source, as you would a location.
+- Read side by side each pair of sentences that tell the reader about the same thing. Where two disagree, settle which is true and fix the other.
 - In a copy shown for pasting, link an id at first mention where its base is verified.
 - A statement about another draft, a post or a check is true at the moment of sending. Read it again when either side changes. A summary whose verdict rests on checks still running waits for them.
 - What another person will do is written as asked, never as agreed, unless they agreed.
