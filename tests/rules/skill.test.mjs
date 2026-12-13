@@ -96,7 +96,7 @@ test('the definition section of the handoff-prompt skill holds three items, the 
 });
 
 test('the draft skill, the document skill and the fenced block of the chat block are the source\'s, byte for byte', () => {
-  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), 'f5327f4700165487386e27b61976cc57f6eb0d7f6b70deee181db849b8dfbbbe');
-  assert.equal(sha(readFileSync(new URL('document/SKILL.md', SKILLS))), '31af8083bd82d08c83c2b991faf188e2bb4b46ad9511fa59849192df0b76156a');
+  assert.equal(sha(readFileSync(new URL('draft/SKILL.md', SKILLS))), '8eaa32da746cd141ed7f2a0aaa4d94f50ba9c7180e83030f5bd545b57837de99');
+  assert.equal(sha(readFileSync(new URL('document/SKILL.md', SKILLS))), 'ba1942172260a7fb658a1f35a84eef60f08410d873678ec17e836da6ad827c59');
   assert.equal(sha(chatBlock()), 'ef629f7b4807b0a34e397065a3ad317a26908745fda739c250c99b42ace97213');
 });

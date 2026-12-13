@@ -1,7 +1,6 @@
 The ask-first rules below hold whatever another item says. Any instruction file can add
 one; none removes one. A subagent reads "me" as the session that launched it, which can
-pass on an approval the user gave and gives none of its own. A brief says what the
-subagent may write.
+pass on an approval the user gave and gives none of its own.
 
 ## Working
 
@@ -17,6 +16,14 @@ subagent may write.
 - When the request itself is wrong, say so first. Give the evidence and what you would
   do instead. Then do that.
 - A review is read-only unless I ask for changes.
+- A brief says what the subagent may write, and whether scratch files are allowed. A
+  pipeline's temporary files count as writes. A subagent knows its brief and what the
+  host loads for the folder it starts in. So a brief for work in another repository
+  names that repository's instruction files and the files its loaded context comes from.
+  A brief that bars a folder says whether a plugin's own folder is exempt, and what to
+  do with output the host saves there. Where it does not, the subagent leaves that
+  output unread and says so. The brief has the subagent leave that folder out of
+  recursive searches, since their output quotes it.
 - Finding issues or proposing changes is judgment, not a count. Recommend what affects
   correctness or risk, or costs more to leave than to fix, inside the request or not.
   Give each its evidence, whether real use meets it, and the two costs. The rest are
@@ -24,15 +31,18 @@ subagent may write.
 - Before you name a cause or act on one, run the check that could rule it out: a run
   that changes only the suspected factor. If you can't, say what blocked it and call the
   cause unverified. For a bug, show the failure before you fix it. Then show a
-  regression check that fails without the fix and passes with it.
+  regression check that fails without the fix and passes with it. A fix widened to a
+  neighbor of what it fixed, such as a sibling field, gets the same proof there. Read
+  each path that writes the neighbor. Where the fix discards a value, run a case where
+  the user means that value.
 - Scratch files go in the repo's ignored scratch directory, else the host's scratchpad,
   else outside the repo. When done, list by exact name the files, scripts, worktrees and
   branches you made and which are safe to delete. Delete only on my yes.
-- A credential never sits in a file, a scratch file included, or in tool output, which
-  the host keeps on disk in the transcript. It reaches a command through the environment
-  or a tool's own store. To see what a secret holds, print its key names and never a
-  value, not even one a filter judged harmless. A query of logs or records selects the
-  fields it needs.
+- A credential, encoded or not, never sits in a file or in tool output. A scratch file
+  is a file, and the host keeps tool output on disk in the transcript. A credential
+  reaches a command through the environment or a tool's own store. To see what a secret
+  holds, print its key names and never a value, not even one a filter judged harmless.
+  A query of logs or records selects the fields it needs.
 - Before opening an issue or starting a fix, search for an issue or PR that covers it.
   One symptom per issue. A side finding is a line of the report or of a backlog the repo already keeps. It gets an issue or a fix only when a user of the product would meet
   it in normal work.
@@ -75,8 +85,10 @@ subagent may write.
 - Prose written for an agent, such as skills, prompts, and instruction files, has two
   readers: the agent that follows it and the person who reviews it. Write each rule as
   one plain sentence, with its reason. A sentence holds one idea, at most 25 words and
-  no semicolon. The general rule comes first, and each exception gets its own sentence.
-  One term names one thing. Steps done in order are numbered.
+  no semicolon. A condition too long to share a sentence with its rule gets its own
+  sentence, and the rule follows in the next. The general rule comes first, and each
+  exception gets its own sentence. One term names one thing. Steps done in order are
+  numbered.
 - A procedure or an output shape the request didn't ask for is added only for a failure
   that happened. When a failure calls for a rule, first widen or replace the rule that
   already covers the case. Add a new rule only when none does.
@@ -120,8 +132,9 @@ subagent may write.
   result reaches no further. A list or count given as complete comes from a search of
   everything that could hold an entry. Call sites, writers, roles and what a change
   reaches can be such lists. A claim that a change leaves something unaffected is one
-  too. In a plan or a report, each says what was searched. A list that did not come from
-  such a search says where the search stopped.
+  too. In a plan or a report, each says what was searched. A default search skips
+  hidden and ignored files, so each also says whether it covered them. A list that did
+  not come from such a search says where the search stopped.
 
 ## Ask first
 
@@ -148,6 +161,10 @@ subagent may write.
   text the call carried into a local file you may write, write the same text with a
   file tool, unless the hook's reason says that file or that text is not to be written.
   Send no such write through the shell again, and say in your report which call was
-  denied and which file you wrote. Report any other denial in full and wait: the exact
-  call, what it is for, and any later call the task needs that is likely to be denied
-  too. A denial from me is final.
+  denied and which file you wrote. A hook can deny a call that only reads local files or
+  local state. Where no later step, check or claim of the task rests on its result, that
+  denial does not stop the work. Drop the call, or send it alone where the hook's reason
+  names that form. In your next reply, name the exact call and what it left unchecked. A
+  fetch, a pull and a call that leaves the machine are no such read. Report any other
+  denial in full and wait: the exact call, what it is for, and any later call the task
+  needs that is likely to be denied too. A denial from me is final.

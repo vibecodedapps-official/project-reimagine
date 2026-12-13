@@ -12,7 +12,7 @@ Write one prompt that carries this session's work to a later session, for the us
 These three items, in the user's voice, define the prompt. Work from them as worded here.
 
 - A handoff prompt carries work to a later session: enough context and background that the session understands what the work is and why, my settled decisions and open questions as I left them, and nothing more specific than I was. It suggests nothing, asks nothing of anyone else, and leaves the thinking to that session.
-- Prose written for an agent, such as skills, prompts, and instruction files, has two readers: the agent that follows it and the person who reviews it. Write each rule as one plain sentence, with its reason. A sentence holds one idea, at most 25 words and no semicolon. The general rule comes first, and each exception gets its own sentence. One term names one thing. Steps done in order are numbered.
+- Prose written for an agent, such as skills, prompts, and instruction files, has two readers: the agent that follows it and the person who reviews it. Write each rule as one plain sentence, with its reason. A sentence holds one idea, at most 25 words and no semicolon. A condition too long to share a sentence with its rule gets its own sentence, and the rule follows in the next. The general rule comes first, and each exception gets its own sentence. One term names one thing. Steps done in order are numbered.
 - A procedure or an output shape the request didn't ask for is added only for a failure that happened. When a failure calls for a rule, first widen or replace the rule that already covers the case. Add a new rule only when none does.
 
 ## What travels
