@@ -22,7 +22,7 @@ A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine
 | `reimagine` | 0.2.0 | 0.2.0 |
 | `review` | 0.2.0 | 0.2.0 |
 
-Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `33945263ebbbc7ab4cabfffbde51e789f454953f` of 2026-12-13. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 34, records each read of the source and what the port changed.
+Each plugin is the port of that version of the source's plugin, as reimagine-engine has it at commit `6c8a03985d7909f8c86f8eb5fa0ca88abc36f5c9` of 2026-12-13. Each plugin's README says what differs from the source for a user, and `docs/decisions.md`, decisions 7 to 12, 16, 17 and 19 to 34, records each read of the source and what the port changed.
 
 ## Status
 
