@@ -22,6 +22,7 @@ The five plugins of the first release are each tagged at its first version of th
 14. To the source's plain-sentence rewrite, each of its plugins at 0.2.0 (decision 32). It leaves `rules` at 0.3.0 and the other five at 0.2.0, tagged `rules--v0.3.0` and, for each of the five, `<plugin>--v0.2.0`. The runner ran items 6, 8 and 12 at this re-sync, each verdict not shown (decision 32). `docs/acceptance.md` holds no record of those runs, so the READMEs count them as not run. The rewrite is partial: decision 33 gives the counts.
 15. To the source's `rules` 0.2.1 (decision 33). It leaves `rules` at 0.3.1 and `loop` at 0.2.1, tagged `rules--v0.3.1` and `loop--v0.2.1`, which no session has run. A version names what its tag holds, so a build pins the tag.
 16. To the source's `rules` 0.2.2 and `loop` 0.2.1 (decision 34). It leaves `rules` at 0.3.2 and `loop` at 0.2.2, tagged `rules--v0.3.2` and `loop--v0.2.2`, which no session has run.
+17. To the source's `loop` 0.2.2 and `rules` 0.2.3 (decision 35). It leaves `rules` at 0.3.3 and `loop` at 0.2.3, tagged `rules--v0.3.3` and `loop--v0.2.3`, which no session has run.
 
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
