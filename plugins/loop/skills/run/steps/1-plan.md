@@ -19,6 +19,7 @@ Give the reviewer:
 - The absolute paths of the instruction files and the conventions quoted, as SKILL.md, Roles and models, says. The reviewer can then hold the change to them.
 - The meaning of blocking, as SKILL.md defines it under Blocking. A change is blocking when it would ship wrong behavior, break an acceptance criterion, or violate a repository rule.
 - For every contract change in the plan (an API, schema, file format or spec that other code reads), the ask to name the code that reads it and confirm the shapes match.
+- For each name a slice changes, under Callers (Step 2) or not, the ask to find a place of use the plan lacks. For each place left as it is, the ask to say whether it still holds.
 - For every data change in the plan, the ask to confirm that each read-only companion of it, such as a listing kept as its rollback record, reads the same rows the write touches.
 - For a plan review, for each bug the plan fixes, the ask to name the path from the cause the plan gives to the failure, and to mark the fix blocking where the plan shows none or calls the cause assumed or unverified, unless the plan holds the user's decision at the plan confirmation to build on the stated cause (1.5).
 - For a plan review, for each input's stated effect, the ask to name any effect of the planned change that the statement leaves out and any stated effect the plan would not produce. A diff review does not get this ask.
@@ -63,6 +64,7 @@ Write `plan.md`. For each input: scope, acceptance criteria, buildable status an
   - Inputs it serves, by their normalized ids (`record.md`, steps.json, item 1) or by `text-<k>.md` for a description.
   - Change and the criteria it serves.
   - Tests, each with the change it must fail without, and checks.
+  - Callers. Where the slice changes a function, a type or another name that other code uses, list each place of use and what was searched. For each, say which slice changes it, or why it stands as it is and which test covers it. A name with no place of use says so.
   - Implementer (at `models.implementer` where the key names one).
 
 The plan's checks are those of Step 6.1 (`steps/4-build.md`). With a `checks` key, use its commands alone and name a CI job that no configured check covers as deferred to CI, not added as a check.

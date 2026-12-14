@@ -43,7 +43,7 @@ test('R25: the block version is the version in the manifest of the plugin root',
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
   assert.equal(plan(null, { texts, options: ['core'] }).digest, '5c4c422cfffa6d10');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, 'f339bf4fa052cdb2');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '899f0a2e2ffa6bf5');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
@@ -1222,7 +1222,7 @@ test('R33: a unit followed by anything but a blank line, the end, a heading, or 
   assert.equal(units(`${R}\n${begin('core', 'none', 'cb477dddc15de845')}\nC1\nC2\n${END}\n`).list[0].odd, false);
   // The shipped texts still match in full, alone and with the reply style.
   const all = render(['core', 'style'], SHIPPED);
-  assert.equal(plan(`mine\n\n${all}`, { texts: SHIPPED, options: ['core', 'style'] }).overlap.n, 75);
+  assert.equal(plan(`mine\n\n${all}`, { texts: SHIPPED, options: ['core', 'style'] }).overlap.n, 76);
   assert.equal(plan(`mine\n\n${SHIPPED['core.md']}`, { texts: SHIPPED }).overlap.n, 39);
 });
 

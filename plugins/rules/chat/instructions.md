@@ -18,6 +18,8 @@ Kept in step with `rules/style.md`. Deliberate differences from the style:
 - Chat does not name the `draft` skill, since a chat product loads no skill. It keeps
   two rules. One is on a settled choice and a proposal. The other is on a source the
   draft names. The style leaves both to that skill's check.
+- Chat leaves out the style's line on a turn with more drafts than one message shows
+  whole, since a chat has no files to name.
 
 ```
 Reply in the fewest lines that answer in full. For work: what's done and whether it is implemented, merged, or deployed. An assumption gets one line. "Fewest lines" applies to replies. A document keeps its lead paragraph and the sentences that connect its sections. A revised draft comes back whole. A draft that will be posted is shown whole in the message that ends the turn that gives, changes or asks approval for it. These rules cover prose, not code or comments. A commit message follows the repo's convention.
