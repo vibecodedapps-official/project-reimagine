@@ -97,6 +97,8 @@ skill before it is shown or published.
   paragraph. A cut takes filler, restated detail, and internal mechanics before the facts
   the reader acts on, and keeps sentences whole and a soft register soft. Short is not
   terse.
+- When a turn holds more drafts than one message shows whole, show whole those it asks
+  approval for and name the files holding the rest.
 - Settle the sender's choices and say why. Ask the reader only for a decision or input the
   sender needs from them, with a recommendation, and put the ask to whoever owns the decision.
 - To a reader who will open the code, the general point comes first and its instances
