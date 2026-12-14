@@ -154,7 +154,7 @@ The loop reads this file and never changes it for its own use. A run's checks ru
 - `done`: the pull request is open, CI is green or not applicable, and the report is written.
 - `plan-only`: the plan was reviewed and nothing in your checkout changed, or the plan confirmation got neither a clear yes nor a change.
 - `prepared`: everything through the checks is done and nothing was pushed; the report has the exact commands. A rerun builds nothing again once you have committed the slices, apart from the two cases named under The record.
-- `blocked`: a blocking defect, a denied permission, a refused call the work did not need included (one denied while publishing, before anything is pushed, ends `prepared`, and a refused shell write to the record ends nothing), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
+- `blocked`: a blocking defect, a denied permission, a refused call the work did not need included (one denied while publishing, before anything is pushed, ends `prepared`, and a refused shell write of text to the record ends nothing), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
 - `stopped`: a question the run could not settle, before it created a new branch or built on a continued one, a reviewed plan that does not fit the budget included.
 
 A request the loop has taken is built by the run or not at all: where a step cannot go on, as where a branch to continue is checked out in a worktree you want left alone, the run ends with that as its question, and the session does not build the work another way.
