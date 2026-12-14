@@ -36,7 +36,7 @@ Write one brief per slice, passed as the implementer's whole prompt. It holds:
 
 After a `drop` answer to the credential question (Step 0.1a), the brief carries the redacted values only, never the dropped text, and each patch git wrote (`pre-<n>.patch`, `diff.patch`, `diff-<slug>.patch`) is scanned as soon as it is written and each match replaced by its marker with the file tool, before any agent is given its path and before the next step reads it. A live diff compared with a snapshot is redacted the same way first (Implementer snapshots, item 3; `record.md`, Redaction).
 
-A launch that fixes findings or a failure (4.3, 5.1, 5.4 and the repair of `steps/7-publish.md`, 7.3) is a brief too. It holds items 2 to 8 as they stand and, in place of item 1, the findings or the failure output, the slice's files and its current diff.
+A launch that fixes findings or a failure (4.3, 5.1, 5.4 and the repair of `steps/7-publish.md`, 7.3) is a brief too. It holds items 2 to 8 as they stand and, in place of item 1, the findings or the failure output, the slice's files, its Callers list and its current diff.
 
 ## Budget estimate
 
