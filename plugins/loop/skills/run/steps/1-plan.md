@@ -20,6 +20,7 @@ Give the reviewer:
 - The meaning of blocking, as SKILL.md defines it under Blocking. A change is blocking when it would ship wrong behavior, break an acceptance criterion, or violate a repository rule.
 - For every contract change in the plan (an API, schema, file format or spec that other code reads), the ask to name the code that reads it and confirm the shapes match.
 - For each name a slice changes, under Callers (Step 2) or not, the ask to find a place of use the plan lacks. For each place left as it is, the ask to say whether it still holds.
+- For a plan review, the ask to confirm that each name, file and line an open slice of the plan cites is there as cited.
 - For every data change in the plan, the ask to confirm that each read-only companion of it, such as a listing kept as its rollback record, reads the same rows the write touches.
 - For a plan review, for each bug the plan fixes, the ask to name the path from the cause the plan gives to the failure, and to mark the fix blocking where the plan shows none or calls the cause assumed or unverified, unless the plan holds the user's decision at the plan confirmation to build on the stated cause (1.5).
 - For a plan review, for each input's stated effect, the ask to name any effect of the planned change that the statement leaves out and any stated effect the plan would not produce. A diff review does not get this ask.
@@ -49,6 +50,8 @@ When any candidate is flagged, ask under the Questions mechanic (SKILL.md): "The
 Never adopt multi-repository scope from prose alone. The gate stays in force for the whole run. A further writable checkout found in 1.3 or in Step 2 ends the run `blocked` with the rerun text. The rerun text is the same request plus one "also edit <path>" per missing checkout, written `also edit <path-to-checkout>` when no input names the path.
 
 1.3 Verify each claim in the code. For a bug, reproduce it, or run a check that confirms or rejects the explanation, and show the failure before you plan a fix. Write what you ran and saw in `inputs.md`. Where the bug is not reproduced, no check confirms the explanation and the path from the stated cause to the failure is not found in the code, the cause is not traced. Write that in `inputs.md`, and plan no fix that assumes it (1.5).
+
+Where a read goes to a reader (SKILL.md, Roles and models), give it the question and the paths. Read yourself each place its answer names that the plan rests on. The inputs of 1.1 and the code a claim names stay your own read, since a summary can lose what the plan needs.
 
 1.4 When the ticket text has drifted from the code, record in `inputs.md` what changed and why, and plan against the corrected text. `pr-body.md` says what of it the pull request body carries. Where the request states as settled a point that an input's own text holds open, as where a ticket, or its parent's sentence about it, says it waits on a decision, write both texts in `inputs.md`. The plan follows the request and names the point. Log the decision with `run` as who decided (`record.md`), since a statement in the request is no answer to a question. With "confirm the plan" the point is a numbered question at 3.6, whose answer is logged as a later line that supersedes that one. Without it the point is carried as an open item that is a decision for the user (`tickets.md`), as 1.5 carries a choice.
 
