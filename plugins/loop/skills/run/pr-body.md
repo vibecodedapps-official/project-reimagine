@@ -22,7 +22,7 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 <one line per ticket: what it holds, in one line, and its ticket reference; "none">
 
 ## Related pull requests
-<"none" in a single-repository run; "pending" first in a multi-repository run, then the sibling links>
+<"none opened with this change" in a single-repository run; "pending" first in a multi-repository run, then the sibling links>
 
 ## Closes
 <one line per ticket>

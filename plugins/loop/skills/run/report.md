@@ -9,7 +9,7 @@ Where the report goes:
 - Before Step 0.5 the report is printed only. The tree may be dirty and `.reimagine/` may not be excluded yet, so you write nothing. The report names the preflight item that failed and the fix.
 - From Step 0.5 on, write the report to `report.md` in the record, rewriting the file at every terminal state, and print the same text.
 
-Where a caller shows only the last message of a run, the header alone must let a reader find the record: the record path, the terminal state and the pull request link are in the header, not only in the sections.
+Where a host shows only the last message of a run, the header alone must let a reader find the record: the record path, the terminal state and the pull request link are in the header, not only in the sections.
 
 ## Template
 
@@ -20,6 +20,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 - Branch: <branch name | none created (a run would use <name>)>
 - Record: <absolute path of the record directory>
 - Terminal state: <done | plan-only | prepared | blocked | stopped>
+- Caller: <the file, or the skill, whose later steps follow this report | none>
 - Host: <github | other (<hostname>)>
 - Run budget: <minutes> (<request | .reimagine.json | default | session instruction | plan confirmation>)
 - Base commit: <sha | none>
@@ -56,6 +57,7 @@ Where a caller shows only the last message of a run, the header alone must let a
 ## Header
 
 - Branch: when no branch was created (preflight failed, `plan-only`, or `stopped` before a branch), write `none created (a run would use <name>)` with the predicted or given name.
+- Caller: the `caller` of this run's entry in `steps.json`, else `none`. Before Step 0.5 it is the skill or file that started the run as one step and has steps of its own after it. A skill that started the run as its last act is no caller. Where the line names one, it says that the caller's later steps follow this report.
 - Run budget: the minutes in force and their source, in the order of precedence: request ("budget <n> minutes"), `.reimagine.json` `timeouts.run`, session instruction, else the default (240); `plan confirmation` where an answer there set it (`steps/4-build.md`, 3.6).
 - Worktree: the path of the detached worktree with its `git -C "<primary>" worktree remove <path>` line, `<primary>` being the primary's absolute path, or `none`. The handoff names the worktree as the repository, so the worktree stays until the audit has run.
 - Repositories: the primary first, then each "also edit" path in request order, each with its base and its pull request.
@@ -80,7 +82,7 @@ State the mode: attended when the run asked a question and a reply came; unatten
 
 ### What changed
 
-Per input: the completion status (`complete`, `partial`, `blocked` or `not started`); a ticket whose comments could not be read, named so; the changes made; each acceptance criterion with its evidence; each test the run added that no run showed failing with the change it guards undone, as not shown, with the reason; the drift corrections.
+Per input: the completion status (`complete`, `partial`, `blocked` or `not started`); a ticket whose comments could not be read, named so; the changes made; each acceptance criterion with its evidence; each test the run added that no run showed failing with the change it guards undone, or showed failing only on another check, as not shown, with the reason; the drift corrections.
 
 ### Decisions
 

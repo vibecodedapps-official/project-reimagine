@@ -2,9 +2,9 @@
 
 <!-- Reader: a user of the port's loop plugin. They come to install it, to run it on their tickets, to see what it approves and records, and to see what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
 
-The port of reimagine-engine's `loop` plugin 0.2.2 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
+The port of reimagine-engine's `loop` plugin 0.2.3 to the Copilot harness. Plan, build, review and publish a bundle of tickets as one reviewed pull request per repository. The loop reads your tickets, writes a plan and has it reviewed, has agents build each slice, reviews the whole change with one more agent, runs the checks, and opens the pull request. It keeps a record keyed by branch, so running it again on the same tickets or the same branch continues where it stopped instead of starting over.
 
-This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.2.0, 0.2.1, 0.2.2 and 0.2.3 have not run on the host in a run `docs/acceptance.md` holds. The skill's text is the source's rewrite in plain sentences, which is partial: sentences over 25 words and semicolons remain (`docs/decisions.md`, decision 33).
+This port's 0.1.0 ran on the host on 2026-12-03, in the Agents window under Manual permissions, installed from the catalog. Item 10 of `docs/acceptance.md` in the port's repository holds what the runs showed and where they differed. Not run: Azure DevOps, Salesforce, an additional repository, an automatic compaction, a launch at `max`, a launch that names a model, and Copilot CLI. The port's 0.1.1, 0.1.2, 0.1.3, 0.1.4, 0.1.5, 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.2.0, 0.2.1, 0.2.2, 0.2.3 and 0.2.4 have not run on the host in a run `docs/acceptance.md` holds. The skill's text is the source's rewrite in plain sentences, which is partial: sentences over 25 words and semicolons remain (`docs/decisions.md`, decision 33).
 
 ## Requirements
 
@@ -156,6 +156,8 @@ The loop reads this file and never changes it for its own use. A run's checks ru
 - `prepared`: everything through the checks is done and nothing was pushed; the report has the exact commands. A rerun builds nothing again once you have committed the slices, apart from the two cases named under The record.
 - `blocked`: a blocking defect, a denied permission, a refused call the work did not need included (one denied while publishing, before anything is pushed, ends `prepared`, and a refused shell write of text to the record ends nothing), a budget exceeded, a failed launch or a preflight failure. Nothing more is published; pushed work stays.
 - `stopped`: a question the run could not settle, before it created a new branch or built on a continued one, a reviewed plan that does not fit the budget included.
+
+When a skill or an instruction file of yours starts the loop as one step and has steps of its own after it, the report names that caller, and the session goes on to those steps after the report.
 
 A request the loop has taken is built by the run or not at all: where a step cannot go on, as where a branch to continue is checked out in a worktree you want left alone, the run ends with that as its question, and the session does not build the work another way.
 
