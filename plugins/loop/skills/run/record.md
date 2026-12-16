@@ -47,7 +47,7 @@ The counters keep `pre-<n>`, `comment-<n>`, `commit-<k>` and `text-<k>` apart. T
 
 `run.md` holds, per run:
 
-- The start time, the base commit, the start commit, the merge-base, the planning snapshot, and each HEAD that preflight switched away from.
+- The start time, the base commit, the start commit, the merge-base, the planning snapshot, and each HEAD that preflight or Step 3.7.2 switched away from.
 - On an existing record: the run that was interrupted, if any, and the step it stopped in. Each step reused, and the step resumed at, with the reason.
 - The ask-first rules found, with their files, and the `instructions` entries of `.reimagine.json`, quoted.
 - Each question asked and each call denied, with its answer and the times before and after.
@@ -81,7 +81,8 @@ The counters keep `pre-<n>`, `comment-<n>`, `commit-<k>` and `text-<k>` apart. T
   "steps": {
     "0": { "status": "complete", "run": 2, "started": "...", "ended": "...", "inputs": { "base": "<sha>", "head": "<sha>" }, "outputs": ["inputs.md", "run.md"] },
     "1": { "status": "complete", "run": 1, "started": "...", "ended": "...", "inputs": { "github:owner/app#68": "2026-10-14T17:55:02Z" }, "outputs": ["inputs.md"] },
-    "4": { "status": "running", "run": 2, "started": "...", "ended": null, "inputs": { "plan.md": "<hash>" }, "outputs": [], "slices": { "export-api": { "status": "complete", "run": 1, "tickets": ["github:owner/app#68"], "commit": "<sha>" }, "export-docs": { "status": "running", "run": 2, "tickets": ["ado:org/project#4567"] } } }
+    "4": { "status": "running", "run": 2, "started": "...", "ended": null, "inputs": { "plan.md": "<hash>" }, "outputs": [], "slices": { "export-api": { "status": "complete", "run": 1, "tickets": ["github:owner/app#68"], "commit": "<sha>" }, "export-tests": { "status": "complete", "run": 2, "tickets": ["ado:org/project#4567"], "files": { "tests/export.test.js": "<hash>", "tests/legacy-export.test.js": "deleted" } }, "export-docs": { "status": "running", "run": 2, "tickets": ["ado:org/project#4567"] } } },
+    "5": { "status": "complete", "run": 1, "started": "...", "ended": "...", "inputs": { "plan.md": "<hash>", "head": "<sha>" }, "outputs": ["run.md"] }
   }
 }
 ```
