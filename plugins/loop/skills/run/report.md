@@ -118,7 +118,7 @@ For `blocked`, `stopped` and `prepared`:
 
 - What is blocked, or the question with both positions.
 - The steps not done.
-- Where the work is: the local branch, the pull request link, and each repository's HEAD before preflight switched it.
+- Where the work is: the local branch, the pull request link, and each repository's HEAD before preflight or Step 3.7.2 switched it.
 - What would unblock it, with the rerun text for a repository gate ("also edit <path>").
 - A budget that expired, with its value and the step it expired in; or the budget the plan does not fit, with the time used, the estimate and the rerun text (`steps/4-build.md`, Budget estimate).
 - What was already pushed.
@@ -138,7 +138,7 @@ A run that Step 0.3 ended on the edits an interrupted run left, the run whose `r
 
 ### Log
 
-The implementer per slice and the model its launch named, or that it named none; the rounds used in Steps 3 and 4, and the Step 5 passes; the CI repair cycles; the elapsed time against the run budget, without the question waits; each shell write to the record that was refused and made with the file tool. Copy times from the time recorded in `run.md` (SKILL.md, The time); compute nothing from memory.
+The implementer per slice and the model its launch named, or that it named none; the rounds used in Steps 3 and 4, and the Step 5 passes; the CI repair cycles; the elapsed time against the run budget, without the question waits; each shell write to the record that was refused and made with the file tool. On `done` or `plan-only`, the Log also names each HEAD that preflight or Step 3.7.2 switched away from. Copy times from the time recorded in `run.md` (SKILL.md, The time); compute nothing from memory.
 
 ## Rules
 

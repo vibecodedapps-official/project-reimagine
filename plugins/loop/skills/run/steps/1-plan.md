@@ -21,6 +21,7 @@ Give the reviewer:
 - For every contract change in the plan (an API, schema, file format or spec that other code reads), the ask to name the code that reads it and confirm the shapes match.
 - For each name a slice changes, under Callers (Step 2) or not, the ask to find a place of use the plan lacks. For each place left as it is, the ask to say whether it still holds.
 - For a plan review, the ask to confirm that each name, file and line an open slice of the plan cites is there as cited.
+- For a plan review, the ask to confirm from the code each statement of how a test behaves without the change it guards.
 - For every data change in the plan, the ask to confirm that each read-only companion of it, such as a listing kept as its rollback record, reads the same rows the write touches.
 - For a plan review, for each bug the plan fixes, the ask to name the path from the cause the plan gives to the failure, and to mark the fix blocking where the plan shows none or calls the cause assumed or unverified, unless the plan holds the user's decision at the plan confirmation to build on the stated cause (1.5).
 - For a plan review, for each input's stated effect, the ask to name any effect of the planned change that the statement leaves out and any stated effect the plan would not produce. A diff review does not get this ask.
