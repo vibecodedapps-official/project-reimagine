@@ -90,7 +90,7 @@ No slice owns a path that Step 0.3 found flagged in the checkout the slice edits
 
 ## Step 3: plan review
 
-3.1 Send the plan to the plan reviewer with the reviewer request above. On an existing record, send the whole plan and name this run's section as the part to review. The review log goes after that section. Before each round's call, write its request to the record as `review-request-<n>.md` (`record.md`, Files), and log its name in `run.md`. On an existing record, first read the request the last such run logged for its first round, and keep the focus it gave.
+3.1 Send the plan to the plan reviewer with the reviewer request above. On an existing record, send the whole plan and name this run's section as the part to review. The review log goes after that section. Before each round's call, write its request to the record as `review-request-<n>.md` (`record.md`, Files), and log its name in `run.md`. On an existing record, find the last run whose section of `run.md` logs a request. Read the first request it logged, and keep the focus it gave.
 
 3.2 Verify each objection against the code, the blocking and the non-blocking ones. The reviewer can be wrong. Where the reply names no read of a source the request named, read that source against the plan yourself.
 
