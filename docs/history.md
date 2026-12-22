@@ -26,6 +26,7 @@ The five plugins of the first release are each tagged at its first version of th
 18. To the source's `loop` 0.2.3 (decision 36). It leaves `loop` at 0.2.4, tagged `loop--v0.2.4`. One session ran that `loop` through a full build with a caller (decision 37), in no run `docs/acceptance.md` holds.
 19. To the source's `loop` 0.2.4 (decision 37). It leaves `loop` at 0.2.5, tagged `loop--v0.2.5`, which no session has run.
 20. To the source's `rules` 0.3.0 (decision 38). It leaves `rules` at 0.4.0, tagged `rules--v0.4.0`, which no session has run.
+21. To the source's `rules` 0.3.1 (decision 39). It leaves `rules` at 0.4.1, tagged `rules--v0.4.1`, which no session has run.
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
 ## Runs on the host
