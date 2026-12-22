@@ -25,6 +25,7 @@ The five plugins of the first release are each tagged at its first version of th
 17. To the source's `loop` 0.2.2 and `rules` 0.2.3 (decision 35). It leaves `rules` at 0.3.3 and `loop` at 0.2.3, tagged `rules--v0.3.3` and `loop--v0.2.3`. No session has run that `rules`. One session ran that `loop` through a full build (decision 36), in no run `docs/acceptance.md` holds.
 18. To the source's `loop` 0.2.3 (decision 36). It leaves `loop` at 0.2.4, tagged `loop--v0.2.4`. One session ran that `loop` through a full build with a caller (decision 37), in no run `docs/acceptance.md` holds.
 19. To the source's `loop` 0.2.4 (decision 37). It leaves `loop` at 0.2.5, tagged `loop--v0.2.5`, which no session has run.
+20. To the source's `rules` 0.3.0 (decision 38). It leaves `rules` at 0.4.0, tagged `rules--v0.4.0`, which no session has run.
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
 ## Runs on the host
@@ -37,6 +38,6 @@ What follows was run by hand on the versions of the first tags. All five plugins
 - `loop`, installed from the catalog with `gate`: it ran 15 sessions on a throwaway GitHub repository, plan-only, prepared and published, with two pull requests opened, CI watched, tickets commented and a branch continued. `gate` took a manifest and a pull request of those runs to `pass` (`docs/acceptance.md`, item 10).
 - `audit`, installed from the catalog: it ran five audits on pull requests of a throwaway GitHub repository, four of which ended `reported`, resumed one and acted on one item of it with a local commit.
 
-No session has run the skills `document`, `draft`, `handoff-prompt` and `refactor` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them.
+No session has run the skills `document`, `draft` and `handoff-prompt` of `rules`, or a follow-up or the posting step of `review`, and no session of Copilot CLI has run any of them.
 
 The runner ran acceptance item 12 of `reimagine` three times on 2026-12-06, over toy stages. At 0.1.0 no case passed in the first run and two of four in the second, and at 0.1.1 all four passed (`docs/acceptance.md`, item 12). No session has run it over the real stages.
