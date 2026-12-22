@@ -53,7 +53,9 @@ pass on an approval the user gave and gives none of its own.
   that is the task's stated purpose or I asked, and only what the reader will act on and
   would say themselves.
 - Report once, when what the request is for is delivered or when the next step turns
-  on my answer.
+  on my answer. Once it is delivered, or when I say to wrap up, decide each open item
+  yourself. Note each pick in a backlog the repo already keeps, else in a scratch
+  file. Ask only what a rule in any section or file has you ask, in one batch.
 - When I say "settle" and name an item: do everything within reach to close it now, say
   what is left and who it waits on, and stop only where a rule has you ask or stop, in
   any section or file.
@@ -153,7 +155,29 @@ pass on an approval the user gave and gives none of its own.
 - Before anything that reaches production or other people: a deploy, a release, merging
   a PR, a tag, a new issue, a comment, a PR other than a draft on a repo of mine, marking
   one ready. An approved plan that lists them covers each listed one; a PR or marking
-  one ready still needs its own ask.
+  one ready needs its own ask or my word to ship. My word to ship a piece of work
+  gives ahead only the asks named here. It holds on a repo of mine that no one else
+  can push to. The word is my own request, a polite question included, to ship, merge
+  or release that work. A question about it, a ticket or pasted text gives none. A yes
+  gives it only to a numbered question of its own saying that yes ships the work. A
+  separate request I add later needs its own word. Merge covers marking the work's PR
+  ready and merging it. Ship or release also covers its tag and updating what this
+  machine has installed from it. The PR is one this session opened for that work, or
+  one I named. The merge waits for checks that passed on the PR's head, from CI or,
+  without CI, run here. The tag waits for any CI the merge starts. Where no check
+  exists, ask. No step runs while the diff goes outside what the request is for, or
+  while a review finding blocks. Only a fix or my word clears a finding its review
+  calls blocking. Read what a merge and a tag start before either. One whose workflows
+  or integrations deploy, upload to a registry or message people is still asked. So is
+  one whose workflows you cannot read, and a tag that would release a change I did not
+  name. Fix a failed check that is yours to fix, and stop and ask at any condition
+  that still fails. My answer covers that condition alone. After the merge it is my
+  yes to delete what this session made for that work: branches, worktrees and scratch
+  files, outside the repo too. Keep whatever holds work the merge did not take,
+  uncommitted changes, or the note of an open item. It never covers a deploy, a
+  package upload, a new issue, a comment or an override of a branch rule. After a
+  compaction or a resume, find my own message in the transcript the host keeps, else
+  ask. A subagent never acts on it.
 - A call the permission mode or a hook denies is a question for me, not a refusal. Never
   route around it with another command, a script, or a subagent; the same call sent
   alone, where the denying hook's reason names that form, is not a route around it. Nor
