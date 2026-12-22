@@ -10,13 +10,14 @@ Write the body to the run's body file in the record: `pr-body.md`, or `pr-body-<
 
 ```
 ## What changed
-<per input: the ticket, file or description, "complete" or "partial", and what the change does, with a behavior that differs from the ticket's text or that a reader could take for a bug said there>
+<per input: the ticket, file or description, "complete" or "partial", and what the change does, with a behavior that differs from the ticket's text or that a reader could take for a bug said there, a defect the run fixed that no input names among them>
 
 ## Before merging
 <a check not run because only the merge or a deploy after it runs it, with what to watch; a check that fails without this change too, with the evidence (on a continued branch, a baseline failure is written as failing at the branch's start commit)>
 <for a new pull request on a continued branch: this branch carries <n> commits from before this change; they were reviewed with it, and they are listed here>
 <commits on the branch that are not the loop's, as `steps/7-publish.md`, 7.2, says>
 <each question `run.md` records as due before the merge and no later line of it records as answered (`tickets.md`, Open items): the question in one line and who answers it>
+<each test outside the run's repositories that `run.md` records as due before the merge and no later line of it records as settled (`tickets.md`): its repository and what fails there>
 
 ## Follow-ups
 <one line per ticket: what it holds, in one line, and its ticket reference; "none">
