@@ -82,7 +82,7 @@ State the mode: attended when the run asked a question and a reply came; unatten
 
 ### What changed
 
-Per input: the completion status (`complete`, `partial`, `blocked` or `not started`); a ticket whose comments could not be read, named so; the changes made; each acceptance criterion with its evidence; each test the run added that no run showed failing with the change it guards undone, or showed failing only on another check, as not shown, with the reason; the drift corrections.
+Per input: the completion status (`complete`, `partial`, `blocked` or `not started`); a ticket whose comments could not be read, named so; the changes made, a defect fixed that no input names among them; each acceptance criterion with its evidence; each test the run added that no run showed failing with the change it guards undone, or showed failing only on another check, as not shown, with the reason; the drift corrections.
 
 ### Decisions
 
@@ -97,6 +97,7 @@ Each rejected finding with its source (a plan review round, the Step 5 pass or a
 - Run: the command, its source (`.reimagine.json`, a manifest, a CI job) and the result.
 - Not run: the exact command, the directory and the reason. A not-run check always has its command.
 - Deferred to CI: the check with its job name.
+- Not searched: a test repository an instruction source names that has no checkout on disk (`steps/4-build.md`, 5.3).
 - None found: where the run's discovery gave no local check and no `checks` key names one, say that the run built with no local check, per repository where there are several, and that `checks` in `.reimagine.json` names the commands.
 - Blind to the run's edits: a `checks` command that reads commits and not the working tree, where it ran on edits the run had not committed. Its Run line says, beside the result, that the command could not fail on them.
 - Failing at baseline: the evidence (test names, not counts) and whether it still fails. A baseline match carries that evidence.
@@ -120,7 +121,7 @@ For `blocked`, `stopped` and `prepared`:
 - The steps not done.
 - Where the work is: the local branch, the pull request link, and each repository's HEAD before preflight or Step 3.7.2 switched it.
 - What would unblock it, with the rerun text for a repository gate ("also edit <path>").
-- A budget that expired, with its value and the step it expired in; or the budget the plan does not fit, with the time used, the estimate and the rerun text (`steps/4-build.md`, Budget estimate).
+- A budget that expired, with its value and the step it expired in, and for the check budget its rerun text (`steps/4-build.md`, 6.1); or the budget the plan does not fit, with the time used, the estimate and the rerun text (`steps/4-build.md`, Budget estimate).
 - What was already pushed.
 
 For `prepared`, also give the branch, the commit state, each draft ticket with the command or tool that files it (the Open items section), the instruction to add each filed ticket to the body's Follow-ups before publishing, and the exact commands in order:

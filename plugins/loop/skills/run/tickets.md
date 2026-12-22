@@ -23,15 +23,16 @@ A question whose text gives the merge, or a time before it, as when its answer i
 
 Before the run's first pull request body or comment is written (for an item a CI repair pass adds, before 7.3's body update), record each open item in `run.md` as one of three, with its evidence:
 
-- Settled by the run: the same stretch of work can settle it. It stays inside the plan's files and acceptance criteria, needs no input the run lacks, fits the budget, and needs no edit in Step 7. Record the evidence: a check, a test, a read or a commit. An item already resolved elsewhere (an open or merged pull request that resolves it, or a ticket that already holds everything the item would add) is settled by naming where, and is not listed in Follow-ups.
+- Settled by the run: the same stretch of work can settle it. It stays inside the plan's files and acceptance criteria, needs no input the run lacks, fits the budget, and needs no edit in Step 7. A defect that `steps/1-plan.md`, Step 2, gives to a slice is inside them. Record the evidence: a check, a test, a read or a commit. An item already resolved elsewhere (an open or merged pull request that resolves it, or a ticket that already holds everything the item would add) is settled by naming where, and is not listed in Follow-ups.
 - A decision for the user: an item whose answer is the user's call. Put it in full in the report's `### Decisions for you` section: the assumption every option shares, each option, the recommendation first, and what would overturn it. It does not block publishing: the pull request publishes with its pointers, and the answer comes in a later run's request on the branch.
 - Filed to a ticket: everything else someone still owes, such as:
   - work outside the plan
   - an input the run cannot get (a date, an environment, a fixture, an owner)
   - a question someone other than the user owns that is not due before the merge
-  - a bug found outside the change
+  - a bug found outside the change, or one in it that `steps/1-plan.md`, Step 2, gives to no slice
   - a check someone must still run
   - a later step the change owes
+  - a test outside the run's repositories that still relies on behavior the change removed (`steps/4-build.md`, 5.3). Its `run.md` line says it is due before the merge. A later run that searches that checkout and no longer finds it logs it as settled.
 
 Search the tracker first, closed tickets included. An open ticket that covers the same symptom but lacks what the item adds gets a comment and a record; a closed one is not commented on, and the new ticket's body links it; else a new ticket, one symptom each.
 
