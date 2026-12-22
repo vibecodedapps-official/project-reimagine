@@ -41,7 +41,7 @@ Check each against its own reader, then read them as a set. Where each reader ca
 
 Where the user has accepted no draft of that kind, write one of a batch first and show it. Write the rest once the user accepts the form. A batch the user asked to see together, or whose posting is already approved, is written whole.
 
-A turn can hold more drafts than one message can show whole. Then show whole only each draft whose approval the turn asks, which narrows the style's rule on whole drafts for that turn. Put the rest in the scratch directory the house rules name, in one file where their format allows, and name each file in the reply.
+A turn can hold more drafts than one message can show whole. Then show whole only each draft whose approval the turn asks. Put the rest in the scratch directory the house rules name, in one file where their format allows, and name each file in the reply.
 
 ## Verify
 
