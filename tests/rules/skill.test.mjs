@@ -32,9 +32,9 @@ const section = (text, heading) => {
 
 const definitionItems = () => section(skill('handoff-prompt'), 'The definition').filter((l) => l.startsWith('- '));
 
-test('the skills folder holds the five skills, each a folder with SKILL.md alone', () => {
-  assert.deepEqual(readdirSync(SKILLS).sort(), ['document', 'draft', 'handoff-prompt', 'refactor', 'rules']);
-  for (const name of ['document', 'draft', 'handoff-prompt', 'refactor', 'rules']) {
+test('the skills folder holds the four skills, each a folder with SKILL.md alone', () => {
+  assert.deepEqual(readdirSync(SKILLS).sort(), ['document', 'draft', 'handoff-prompt', 'rules']);
+  for (const name of ['document', 'draft', 'handoff-prompt', 'rules']) {
     assert.deepEqual(readdirSync(new URL(`${name}/`, SKILLS)), ['SKILL.md'], name);
   }
 });
@@ -42,7 +42,6 @@ test('the skills folder holds the five skills, each a folder with SKILL.md alone
 test('each skill\'s frontmatter holds the keys the host reads, no others, and a description with no angle bracket', () => {
   const expected = {
     rules: ['name: rules', 'description', 'argument-hint: "[--remove | --decline | --adopt | --options core,style]"', 'disable-model-invocation: true'],
-    refactor: ['name: refactor', 'description', 'disable-model-invocation: true'],
     'handoff-prompt': ['name: handoff-prompt', 'description'],
     draft: ['name: draft', 'description'],
     document: ['name: document', 'description'],
@@ -64,7 +63,7 @@ test('each skill\'s frontmatter holds the keys the host reads, no others, and a 
 
 test('no file of the plugin\'s skills names a plugin variable, which this host fills in for no session', () => {
   const files = filesUnder(SKILLS);
-  assert.equal(files.length, 5);
+  assert.equal(files.length, 4);
   for (const name of files) {
     const text = read(new URL(name, SKILLS));
     for (const needle of ['CLAUDE_PLUGIN', 'COPILOT_PLUGIN', 'PLUGIN_ROOT', 'PLUGIN_DATA', '${']) {
@@ -76,8 +75,6 @@ test('no file of the plugin\'s skills names a plugin variable, which this host f
 test('the skills name the files they run or read, and each exists', () => {
   assert.ok(skill('rules').includes('node "<scripts>/rules.mjs" plan'));
   assert.ok(existsSync(new URL('scripts/rules.mjs', PLUGIN)));
-  assert.ok(skill('refactor').includes('`rules/core.md`'));
-  assert.ok(existsSync(new URL('rules/core.md', PLUGIN)));
   assert.ok(skill('rules').includes('`chat/instructions.md`'));
   assert.ok(existsSync(new URL('chat/instructions.md', PLUGIN)));
 });

@@ -23,7 +23,7 @@ const plan = (text, more = {}) => planTarget({ text, version: '9.9.9', texts: TE
 // The current block for core on LF, as this file's fake texts render it.
 const CORE_LF = `${begin('core', 'blank', 'cb477dddc15de845', '9.9.9')}\nC1\nC2\n${END}\n`;
 // The digest of the shipped body for options core, as the script printed it.
-const SHIPPED_CORE_DIGEST = '5c4c422cfffa6d10';
+const SHIPPED_CORE_DIGEST = '87a181d9bf4dde5c';
 
 // The shipped version, read from the manifest here so a release moves no literal in this file.
 const SHIPPED_VERSION = JSON.parse(readFileSync(new URL('../../plugins/rules/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
@@ -42,8 +42,8 @@ test('R25: the block version is the version in the manifest of the plugin root',
 
 test('R18: the shipped body has a fixed digest for options core and for options core,style', () => {
   const texts = loadTexts();
-  assert.equal(plan(null, { texts, options: ['core'] }).digest, '5c4c422cfffa6d10');
-  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, '899f0a2e2ffa6bf5');
+  assert.equal(plan(null, { texts, options: ['core'] }).digest, '87a181d9bf4dde5c');
+  assert.equal(plan(null, { texts, options: ['core', 'style'] }).digest, 'b27b0210d74028a6');
 });
 
 test('R18: the style part is in the block only when the style option is', () => {
@@ -1275,11 +1275,11 @@ test('R34: a current block reports the copies and the gate beside it, even when 
   const keep = (out) => out.filter((l) => /^(state|note|change|recommend)/.test(l));
   assert.deepEqual(keep(s.run('plan', ['--adopt'])), ['state: current',
     'note: 1 of 39 rules are also present outside the block, duplicating it',
-    'note: adopt leaves this file alone because line 180 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'note: adopt leaves this file alone because line 204 holds Markdown it does not handle; trim the copy by hand, then run /rules',
     'change: none']);
   assert.deepEqual(keep(s.run('plan')), ['state: current',
     'note: 1 of 39 rules are also present outside the block, duplicating it',
-    'note: adopt leaves this file alone because line 180 holds Markdown it does not handle; trim the copy by hand, then run /rules',
+    'note: adopt leaves this file alone because line 204 holds Markdown it does not handle; trim the copy by hand, then run /rules',
     'change: none']);
 }));
 

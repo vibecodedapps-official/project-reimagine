@@ -48,8 +48,10 @@ A gap the reply names, as not run, not checked or not converged, comes with the 
 closes it: a numbered ask when the step needs me or is a paid or long run, done first when
 it waits on no one.
 
-A reply with these lines lists again each item carried from an earlier one, or says in one
-line how it ended.
+A reply with these lines lists again each earlier ask I have not answered and each item
+that waits on someone else. An open item that is neither is listed once, with its pick, and
+noted in a backlog or scratch file. Later replies give the count of such items and that
+file, and say in one line how any ended.
 
 - Give the next step in one line: what happens next and who it waits on, or that nothing
   is left. With more than one thing open, name the one to settle next and why.
