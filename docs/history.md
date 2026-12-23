@@ -28,6 +28,7 @@ The five plugins of the first release are each tagged at its first version of th
 20. To the source's `rules` 0.3.0 (decision 38). It leaves `rules` at 0.4.0, tagged `rules--v0.4.0`, which no session has run.
 21. To the source's `rules` 0.3.1 (decision 39). It leaves `rules` at 0.4.1, tagged `rules--v0.4.1`, which no session has run.
 22. To the source's `loop` 0.3.1 (decision 40), without its run sizes and consult. It leaves `loop` at 0.2.6, tagged `loop--v0.2.6`, which no session has run.
+23. To the source's `rules` 0.3.2, `loop` 0.3.2 and `audit` 0.2.2 (decision 41), without the effort setting of its `audit` 0.2.1. It leaves `rules` at 0.4.2, `loop` at 0.2.7 and `audit` at 0.2.1, tagged `rules--v0.4.2`, `loop--v0.2.7` and `audit--v0.2.1`, which no session has run.
 A sixth plugin, `reimagine` 0.1.1, the port of the source's typed command over the loop, the gate and the audit (decision 20), is in the catalog at the source's `reimagine` 0.1.1, to which decision 21 re-synced it, tagged `reimagine--v0.1.1`.
 
 ## Runs on the host
