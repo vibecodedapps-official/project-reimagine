@@ -139,8 +139,8 @@ function listed(words, list) {
   }
   return true;
 }
-// A path that names another host, which Windows then contacts, in the spellings known: two slashes or backslashes in a row
-// anywhere in the command, the \??\ prefix, /proc/ and the word UNC.
+// A path that names another host, which Windows then contacts, in the spellings known: two slashes or backslashes in a row,
+// the \??\ prefix, /proc/ and the word UNC. It is looked for in the command as typed and in each word as the shell joins it.
 const FAR = /[\\/]{2}|\\\?\?\\|\/proc\/|\bunc\b/i;
 // ugrep on Windows also reads a word that starts with / as options, a long one too, as in /-name or /n-name. A path with a second
 // slash before any dash, as in /c/Users, is no option: ugrep refuses it.
@@ -154,11 +154,11 @@ const PS_GLOB = /(?:^|[\s,:=])[*?[]/;
 export function reads(command, ps, env) {
   if (/[\x00-\x08\x0a-\x1f\x7f]/.test(command) || FAR.test(command)) return false;
   // PowerShell splits words otherwise than split() does, so no git call of its tool is freed, and a search there holds none of these characters.
-  if (ps) return PS_SEARCH.test(command) && /^[\t\x20-\x7e]*$/.test(command) && !/[;&|<>$\x60(){}%]/.test(command) && !PS_GLOB.test(command.replace(/'[^']*'|"[^"]*"/g, 'Q'));
+  if (ps) return PS_SEARCH.test(command) && /^[\t\x20-\x7e]*$/.test(command) && !/[;&|<>$\x60(){}%]/.test(command) && !PS_GLOB.test(command.replace(/'[^']*'|"[^"]*"/g, 'Q')) && !FAR.test(command.replace(/['"]/g, ''));
   const git = plain(command, false), name = SEARCH.exec(command)?.[1];
   if (git === null && name === undefined) return false;
   const call = split(git ? trimmed(command) : command, false, BASH);
-  if (call === null || call.glob) return false;
+  if (call === null || call.glob || [call.led ?? '', ...call.words].some((w) => FAR.test(w))) return false;
   if (git) return READS.has(git.sub) && tame(command, git) && !moved(env) && BARE.test(command) && !git.args.some((a) => barred(a) || GLOB.test(a));
   const args = call.words.slice(1);
   if (call.led !== null || !tame(command, { args, at: [] })) return false;
