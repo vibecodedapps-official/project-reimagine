@@ -2,7 +2,7 @@
 
 <!-- Reader: a user of the port's rules plugin. They come to install it, to use its skills, and to see what differs from the source and what no run has shown. No paragraph, list item or table row runs over 120 words. -->
 
-The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.3.1. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a handoff prompt, a check on drafts written for other people and one for documents other people read.
+The port of reimagine-engine's `rules` plugin to the Copilot harness, from the source's `rules` 0.3.2. House rules for Copilot sessions, which say when a session asks first, how it tests and when work is done: one block in your Copilot instruction file, kept current by a script, with the reply style as an option; an outbound check on commits, pushes and forge posts; a notice at session start when the block is out of date; and three skills, a handoff prompt, a check on drafts written for other people and one for documents other people read.
 
 Status: the block, the notice at session start and the skill `/rules` ran in the Agents window on 2026-12-02, from an install of 0.2.0 from the catalog (`docs/acceptance.md`, item 8). The outbound check ran there the same day (item 6), as the plugin's 0.2.0 installed from its folder, the call of an MCP tool included. Items 6 and 8 were run by the runner of `tests/host/` on 2026-12-05, in sessions it created over the protocol on the window's own agent host, at 0.2.2 installed from its folder (`docs/acceptance.md`). No session has run `document`, `draft` or `handoff-prompt`, and none of this has run in Copilot CLI. No version of the plugin after 0.2.2 has run on the host.
 
@@ -119,6 +119,10 @@ The `rules` skill offers, as its last step, to write the list from the strings y
 - `check: diff` also reads the added lines of the commits a push sends, and the names of the files they add, a renamed file's new name among them. A merge is read as git's combined diff, so a line counts as added where every parent lacks it, and a file only the merge adds is named. It is off by default.
 
 A denial names the string, where it was found and the list file, and for a command the words that made it a post; a text that trips it and posts nothing can be written with a file tool, which the hook does not read.
+
+Not read at all are two kinds of call that only read. One is a plain `git` call through the Bash tool, such as `git log`, `git grep` or `git show`. The other is a plain search with `rg`, `grep`, `egrep`, `fgrep` or `findstr`, or under PowerShell with `Select-String` or `findstr`.
+
+Such a call is read as before where it holds a second command, a pipe, a backtick, `%`, a brace or a line break. The same holds for a `$` outside single quotes, a word that starts with `*`, `?` or `[`, two slashes in a row, and a `post:` phrase. It is also read where `rg` or `grep` gets an option outside a list of common ones, or `git` gets one that names a program or an output file.
 
 Where this section says the hook gives a warning, this plugin's hook asks instead: the host shows a hook's question and documents no way to show a warning. The bullets under On this host say what the window did.
 
