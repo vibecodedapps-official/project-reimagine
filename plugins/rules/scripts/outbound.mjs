@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { EDGE, finder, parseList, plain, pushing, sends, word } from './chain.mjs';
+import { EDGE, finder, moved, parseList, plain, pushing, reads, sends, tame as tameCall, word } from './chain.mjs';
 import { configDir } from './rules.mjs';
 
 export { parseList };
@@ -176,7 +176,7 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
   const why = postWord(command, list), posts = why !== null, call = pushing(command, tool === 'PowerShell');
   const pushes = sends(call);
   const flatCommand = flat(command), own = list.post.some((p) => flatCommand.includes(flat(p)));
-  if (!posts && !pushes) return [];
+  if ((!posts && !pushes) || (!own && reads(command, tool === 'PowerShell', env))) return []; // a call that only reads is no commit, push or post
   // Whether a place in the command is outside a quoted string and on its first line, read with the tool's escape
   // character: after a line break or inside a string, a path, cd and -C may be a message's words.
   const esc = tool === 'Bash' ? '\\' : '`';
@@ -211,8 +211,7 @@ export function check(input, list, path, { home, platform, tmp = tmpdir(), env =
     return a !== null && t !== null && `${a}/`.startsWith(`${t}/`);
   }).map((s) => s.phrase);
   const whole = (d) => (platform === 'win32' ? /^[a-z]:[\\/]/i.test(d) || (tool === 'Bash' && /^\/[a-z]\//i.test(d)) : d.startsWith('/')) && !/[$*?[\]]|(?:^|[\\/])\.\.(?:[\\/]|$)/.test(d);
-  const one = plain(command, tool === 'PowerShell'), safe = !own && !Object.keys(env).some((k) => /^GIT_(?:DIR|WORK_TREE|COMMON_DIR|OBJECT_DIRECTORY|CONFIG_COUNT|CONFIG_PARAMETERS)$/i.test(k) && env[k]);
-  const tame = one !== null && /^[\t\n\r\x20-\x7e]*$/.test(command) && !/[\x60%{}]/.test(command) && ![...one.args, ...one.at].some((a) => a.includes('"'));
+  const one = plain(command, tool === 'PowerShell'), safe = !own && !moved(env), tame = tameCall(command, one);
   const free = !safe ? [] : one === null ? ((pushes || has(command, 'commit')) && !FORGE.some((w) => has(command, w)) ? lines(cwd) : [])
     : (one.sub === 'commit' || (one.sub === 'push' && !one.args.some((a) => /^--(?:rece|e)/.test(a)))) && one.at.every(whole) ? lines(one.at.length ? local(one.at.at(-1)) : cwd) : [];
   // near: the search a freed call would get, so a denial of any other command with a commit or a push that the folder's line would free can say which form the line holds for.

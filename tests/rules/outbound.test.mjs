@@ -512,14 +512,15 @@ test('R405: a command that holds git and push as words has its commits read, a q
   none(w.shell('docker push image:tag', 'Bash', dir));
 });
 
-test('R405: git stash push is no push, and any other command that holds git and push as words has its commits read', () => {
+test('R405: git stash push is no push, and another command that holds git and push as words has its commits read', () => {
   const w = world();
   w.list('zqxlisted');
   const dir = repo(w);
   w.git(dir, 'commit', '-q', '--allow-empty', '-m', 'zqxlisted');
   none(w.shell('git stash push -m wip', 'Bash', dir));
   denied(w.shell('git status; echo push', 'Bash', dir), 'zqxlisted', 'commit ', w);
-  denied(w.shell('git log --grep push', 'Bash', dir), 'zqxlisted', 'commit ', w);
+  none(w.shell('git log --grep push', 'Bash', dir)); // a call that only reads is no push
+  denied(w.shell('git config push.default simple', 'Bash', dir), 'zqxlisted', 'commit ', w);
   denied(w.shell('git branch --delete old && git push', 'Bash', dir), 'zqxlisted', 'commit ', w);
   denied(w.shell('git commit -m "clean" && git push', 'Bash', dir), 'zqxlisted', 'commit ', w);
 });
@@ -625,15 +626,15 @@ test('R405: with check: diff, a command that holds git and push and is no plain 
   for (const command of ['git add -A && git commit -m "add notes" && git push origin main', 'git commit -m x; git push', 'git -C . commit -m x\ngit push', 'git -c user.name=x commit -m x && git push', 'git -c user.name="A B" commit -m x && git push', 'git cherry-pick abc && git push', 'git am 0001.patch && git push',
     'git merge topic && git push', 'git rebase main && git push', 'git revert HEAD && git push', 'git pull && git push',
     "# don't push yet\ngit commit -m 'notes' && git push", 'git add -A && git commit -m x && out="$(git push 2>&1)"', "bash -c 'git commit -m x && git push'", 'git commit -m "fix --help output" && git push', "git commit -am wip # it's temporary\ngit push", "git commit -m $'don\\'t' && git push", 'git cherry-pick --no-commit abc && git push', 'git merge --no-commit topic && git push',
-    // A command that makes no commit is no plain call either, nor is a search or a forge call whose text holds both words.
+    // A command that makes no commit is no plain call either, nor is a piped search or a forge call whose text holds both words.
     'git push && git commit -m x', 'git log --grep commit && git push', 'git merge-base main HEAD && git push', 'git stash && git push', 'git pull --ff-only && git push', 'git rebase --abort && git push', 'git merge --quit && git push', 'git commit --dry-run && git push',
     'git commit --help && git push', 'git commit -a --dry-run && git push', 'git merge feat --help && git push', 'git rebase --edit-todo && git push',
-    'git --no-pager log --oneline --grep revert && git push', 'git -c commit.gpgsign=false log && git push', 'git push 2>&1 | tail -3', 'bash -c "git commit -m x; git push"', 'git add . && git commit -m "fix push retry"', 'rg "git push" docs',
+    'git --no-pager log --oneline --grep revert && git push', 'git -c commit.gpgsign=false log && git push', 'git push 2>&1 | tail -3', 'bash -c "git commit -m x; git push"', 'git add . && git commit -m "fix push retry"', 'rg "git push" docs | head',
     'gh pr create --title t --body "run git push after the merge"']) assert.deepEqual(w.shell(command, 'Bash', dir), { decision: 'deny', reason }, command);
   for (const command of ['git commit -m x; git push', 'git push; $LASTEXITCODE']) assert.deepEqual(w.shell(command, 'PowerShell', dir), { decision: 'deny', reason }, command);
   // A plain call is read: a push alone, after one cd or with -C, ending in 2>&1, and a commit or a log that only holds the word.
   for (const command of ['git push', 'cd . && git push', 'git -C . push', 'git push 2>&1', 'git commit -m "push later"', 'git commit -m "fix push retry"', 'git commit -m "see git push docs"', 'git commit -m "teach the git hook to read a push"',
-    'git commit -m "fix(rules): deny git commit && git push in one command"', 'git commit -m "docs: run git merge; then git push"', 'git log --grep push']) none(w.shell(command, 'Bash', dir));
+    'git commit -m "fix(rules): deny git commit && git push in one command"', 'git commit -m "docs: run git merge; then git push"', 'git log --grep push', 'rg "git push" docs']) none(w.shell(command, 'Bash', dir));
   none(w.shell('git push origin main 2>&1', 'PowerShell', dir));
   // Options that repeat are read in linear time.
   const started = Date.now();
@@ -1279,3 +1280,135 @@ test('R405: an allow in line frees its phrase for one plain commit or push made 
   denied(w.shell(`git -C "${shared}" push`, 'PowerShell', mine), 'zqxlisted', 'commit ', w);
 });
 
+
+test('R405: a plain git call that only reads is freed, and a plain search call', () => {
+  const w = world();
+  w.list('zqxlisted');
+  for (const sub of ['status', 'log', 'show', 'diff', 'grep', 'blame', 'ls-files', 'rev-parse', 'rev-list', 'cat-file']) none(w.shell(`git ${sub} -- commit zqxlisted`));
+  for (const command of ['git log --grep commit zqxlisted', 'git log --oneline --grep "gh pr" -- zqxlisted', 'cd zqxlisted && git grep commit 2>&1', 'git -C zqxlisted --no-pager show HEAD:commit',
+    'rg "gh pr" zqxlisted', 'rg "git commit" zqxlisted', 'rg -n --glob=*.md "git push" zqxlisted', 'grep -rn "gh pr" zqxlisted', 'egrep "gh|x" zqxlisted', 'egrep "gh pr" zqxlisted', 'fgrep "git commit" zqxlisted',
+    'findstr /c:"git commit" zqxlisted']) {
+    none(w.shell(command));
+  }
+  for (const command of ['Select-String -Pattern "gh pr" -Path zqxlisted', 'select-string "git commit" zqxlisted', 'findstr /c:"git commit" zqxlisted']) none(w.shell(command, 'PowerShell'));
+});
+
+test('R405: a call near a freed one is still read', () => {
+  const w = world();
+  w.list('zqxlisted', 'post: tools/send.mjs');
+  const read = (command, tool) => denied(w.shell(command, tool), 'zqxlisted', 'the command', w);
+  for (const base of ['git log --grep commit zqxlisted', 'rg "gh pr" zqxlisted']) {
+    for (const tail of ['; git push', ' && gh pr create', ' | sh', ' $(date)', ' `date`', '\ngit status', ' > out.txt', ' & date']) read(base + tail);
+    read(`xargs ${base}`);
+  }
+  for (const command of ['git -c core.pager=less log --grep commit zqxlisted', 'git log -c core.pager=less --grep commit zqxlisted', 'git grep -Ovim commit zqxlisted', 'git grep -nOvim commit zqxlisted',
+    'git grep --open-files-in=vim commit zqxlisted', 'git log --outp=zqxlisted --grep commit', 'git diff --ext-diff commit zqxlisted', 'git blame --textconv commit zqxlisted', 'git cat-file --filters commit:zqxlisted',
+    'git log --show-signature --grep commit zqxlisted', 'git log --help commit zqxlisted', 'git log --outp?t=x --grep commit zqxlisted', '"git" log --grep commit zqxlisted', '/usr/bin/git log --grep commit zqxlisted',
+    'rg --pre ./run "gh pr" zqxlisted', 'rg --pre=./run "gh pr" zqxlisted', 'rg --p"re" ./run "gh pr" zqxlisted', 'rg --pre-glob "*.pdf" "gh pr" zqxlisted', 'rg --hostname-bin ./run "gh pr" zqxlisted',
+    'rg -nz "gh pr" zqxlisted', 'rg --search-zip "gh pr" zqxlisted', '"rg" "gh pr" zqxlisted', '/usr/bin/rg "gh pr" zqxlisted', 'r\\g "gh pr" zqxlisted', 'env rg "gh pr" zqxlisted', 'rg "tools/send.mjs" zqxlisted',
+    'git log --grep tools/send.mjs zqxlisted', '"git" log --grep "commit && git log" zqxlisted', 'git tag zqxlisted', 'git commit -m zqxlisted', 'git merge -m zqxlisted main']) read(command);
+  // PowerShell splits words otherwise, so no git call of its tool is freed.
+  read('git log --grep commit zqxlisted', 'PowerShell');
+  for (const base of ['Select-String "gh pr" zqxlisted', 'findstr /c:"gh pr" zqxlisted']) for (const tail of ['; git push', ' | iex', '\ngit status', ' $(date)']) read(base + tail, 'PowerShell');
+  read('echo Select-String "gh pr" zqxlisted', 'PowerShell');
+  denied(w.shell('git push origin zqxlisted'), 'zqxlisted', 'the words of the push', w);
+  w.env.GIT_DIR = join(w.root, 'elsewhere');
+  read('git log --grep commit zqxlisted');
+});
+
+test('R405: with check: diff, a search that quotes git and push is freed of the form denial', () => {
+  const w = world();
+  w.list('zqxlisted', 'check: diff');
+  none(w.shell('rg "git push" .'));
+  none(w.shell('git log --grep "git push"'));
+  none(w.shell('Select-String "git push" x.txt', 'PowerShell'));
+  assert.equal(w.shell('rg "git push" . | sh').decision, 'deny');
+});
+
+test('R405: a call that was built to start a program, write a file or reach a host stays read', () => {
+  const w = world();
+  w.list('zqxlisted');
+  for (const [tool, command] of [
+    ["Bash","git grep \"--open-files-\\\nin-pager=./run\" commit zqxlisted"],
+    ["Bash","git log \"--out\\\nput=zqxlisted\" --grep commit"],
+    ["Bash","git diff \"--ext-\\\ndiff\" commit zqxlisted"],
+    ["Bash","git grep \"-\\\nO./run\" commit zqxlisted"],
+    ["Bash","git grep \"\\\n-O./run\" commit zqxlisted"],
+    ["Bash","git grep \"\\\n--open-files-in-pager=./run\" commit zqxlisted"],
+    ["Bash","grep --filter='*:./run' \"gh pr\" zqxlisted"],
+    ["Bash","grep --filter='*:git commit -m zqxlisted' x f.txt"],
+    ["Bash","grep --save-config=zqxlisted \"gh pr\" f"],
+    ["Bash","rg \"gh pr\" //host.invalid/zqxlisted/x"],
+    ["Bash","git -C //host.invalid/zqxlisted log --grep commit"],
+    ["Bash","rg \"gh pr\" zqxlisted *"],
+    ["Bash","git grep commit *  zqxlisted"],
+    ["PowerShell","Select-String \"gh pr\" \\\\host.invalid\\s\\zqxlisted"],
+    ["PowerShell","findstr /c:\"gh pr\" \\\\host.invalid\\s\\zqxlisted"],
+    ["Bash","findstr 'gh pr' '\\??\\UNC\\host.invalid\\s\\zqxlisted'"],
+    ["Bash","grep 'gh pr' /proc/sys/DosDevices/UNC/host.invalid/s/zqxlisted"],
+    ["Bash","grep 'gh pr' /proc/sys/Device/Mup/host.invalid/s/zqxlisted"],
+    ["Bash","findstr '-d:.;\\\\host.invalid\\s' 'gh pr' zqxlisted"],
+    ["Bash","git grep -5f//host.invalid/zqxlisted commit"],
+    ["Bash","rg 'gh pr' '/'/host.invalid/zqxlisted/x"],
+    ["Bash","grep 'gh pr' /pro''c/sys/Device/Mup/host.invalid/s/zqxlisted"],
+    ["Bash","findstr 'gh pr' '\\'\"\\\\\"host.invalid'\\s\\zqxlisted'"],
+    ["PowerShell","Select-String 'gh pr' '\\''\\host.invalid\\s\\zqxlisted'"],
+    ["PowerShell","findstr 'gh pr' /\"/host.invalid/s/zqxlisted\""],
+    ["PowerShell","Select-String \"gh pr\" \\??\\UNC\\host.invalid\\s\\zqxlisted"],
+    ["PowerShell","Select-String \"gh pr \u00e9\" zqxlisted"],
+    ["Bash","git log --grep \"commit \u00e9\" zqxlisted"],
+    ["Bash","git grep \"\r--open-files-in-pager=git commit -m zqxlisted-cr\" commit f.txt"],
+    ["Bash","git log '\r--output=zqxlisted' --grep commit"],
+    ["PowerShell","git grep -e commit -e ]'--open-files-in-pager=git commit -m zqxlisted-ps' -- f.txt"],
+    ["PowerShell","git grep -e commit -e ]--open-files-in-pager=./zqxlisted -- f.txt"],
+    ["PowerShell","git grep -e commit -e .'x'--open-files-in-pager=./zqxlisted -- f.txt"],
+    ["PowerShell","git log --grep commit ]--output=zqxlisted"],
+    ["Bash","git grep commit * zqxlisted"],
+    ["Bash","git log --grep commit [-]-output=zqxlisted*"],
+    ["Bash","rg \"gh pr\" [-]-pre=./zqxlisted*"],
+  ]) assert.equal(w.shell(command, tool).decision, 'deny', `${tool} ${JSON.stringify(command)}`);
+});
+
+test('R405: each guard of a freed call keeps its own call read', () => {
+  const w = world();
+  w.list('zqxlisted');
+  const read = (command, tool) => assert.equal(w.shell(command, tool).decision, 'deny', JSON.stringify(command));
+  for (const command of [
+    // A control character other than a tab, which a shell may drop or end a word at.
+    'grep -rn "gh pr\rzqxlisted" .', 'grep -rn "gh pr\nzqxlisted" .', 'rg "gh pr\x7fzqxlisted" docs', 'git log --grep "commit\x0czqxlisted"', 'git log --grep commit zqxlisted\n',
+    // A quote inside an argument, a backtick, % or a brace.
+    `git log --grep '"commit" zqxlisted'`, `grep -rn '"gh pr" zqxlisted' .`, "git log --grep commit '--format=%G? zqxlisted'", "grep -rn 'gh pr{2}' zqxlisted", "rg 'gh pr `zqxlisted' docs",
+    // An unquoted brace, a quoted expansion and a comment.
+    'grep "gh pr" {-,}-pager=zqxlisted', 'grep "gh pr $X" zqxlisted', 'grep "gh pr" zqxlisted # x',
+    // A word that begins with an unquoted pattern character, also after an empty quoted text.
+    'rg "gh pr" zqxlisted *', 'rg "gh pr" ?zqxlisted', "git log --grep commit ''[-]-output=zqxlisted*", 'cd *zqxlisted && git log --grep commit',
+    // Another host, after the words or the option that holds the path.
+    "rg 'gh pr' '\\\\host.invalid\\zqxlisted'", "git log --grep commit -- '\\\\host.invalid\\zqxlisted'", "git log --grep commit -- '/\\host.invalid/zqxlisted'", 'git -C //host.invalid/zqxlisted log --grep commit',
+    'cd //host.invalid/zqxlisted && git log --grep commit', 'git grep -f//host.invalid/zqxlisted commit', 'git blame --contents=//host.invalid/zqxlisted commit', 'findstr /g://host.invalid/zqxlisted "gh pr"',
+    // An option off the list, also for the programs that answer to grep, and a value that starts with a dash.
+    'grep --pager=zqxlisted "gh pr" f', 'grep --view=zqxlisted "gh pr" f', 'grep --config=zqxlisted "gh pr" f', 'grep -Q "gh pr" zqxlisted', 'grep -f zqxlisted "gh pr"', 'grep "gh pr" zqxlisted --filter=x',
+    'egrep --filter=x "gh pr" zqxlisted', 'fgrep --filter=x "gh pr" zqxlisted', 'rg --engine=auto "gh pr" zqxlisted', 'rg -r x "gh pr" zqxlisted', 'grep -e --pager=x "gh pr" zqxlisted', 'grep -rne --pager=x "gh pr" zqxlisted',
+    'grep --regexp --pager=x "gh pr" zqxlisted', 'rg -g -- "gh pr" zqxlisted', 'grep - "gh pr" zqxlisted', 'grep --count=1 "gh pr" zqxlisted', 'grep "gh pr" zqxlisted 2>&1',
+    // A word that ugrep on Windows reads as options.
+    'grep "/-filter=*:head" "gh pr" zqxlisted', 'grep "/n-filter=*:head" "gh pr" zqxlisted', 'egrep /-pager "gh pr" zqxlisted', 'grep "gh pr" zqxlisted /e -- "/-filter=*:head"',
+    // git's options that start a program or name a setting.
+    'git log --exec=x --grep commit zqxlisted', 'git log --exec-path=x --grep commit zqxlisted', 'git log --config-env=a.b=C --grep commit zqxlisted', 'git grep --ext-grep commit zqxlisted',
+    'git log --remerge-diff --grep commit zqxlisted', 'git show --diff-merges=r commit zqxlisted',
+  ]) read(command);
+  read('Select-String "gh pr" zqxlisted *', 'PowerShell');
+  read('findstr /g:\\\\host.invalid\\zqxlisted "gh pr"', 'PowerShell');
+  read('rg "gh pr" zqxlisted', 'PowerShell');
+  read('Select-String "gh pr" -Path:\\\\host.invalid\\zqxlisted', 'PowerShell');
+});
+
+test('R405: the calls that ordinary work sends are freed', () => {
+  const w = world();
+  w.list('zqxlisted');
+  for (const command of ['rg "git commit zqxlisted" docs', 'grep -rn "git commit zqxlisted" .', "grep -rniE 'gh pr|zqxlisted' src", "rg -n -g '*.md' 'gh pr' zqxlisted", 'git log --oneline -5 -- commit zqxlisted',
+    'git log --grep commit zqxlisted', 'git grep -n commit zqxlisted', 'git show --stat HEAD -- commit zqxlisted', 'git diff --stat -- commit zqxlisted', "grep -c 'gh pr$' zqxlisted",
+    'grep -rn --include=*.md -A 3 "gh pr" zqxlisted', 'rg --type js --max-count=2 -C2 "gh pr" zqxlisted', 'grep -rn -- "--filter gh pr" zqxlisted', 'grep -rn "gh pr" /c/Users/x/zqx-lab zqxlisted',
+    "rg 'gh pr' 'C:\\zqxlisted\\docs'"]) {
+    none(w.shell(command));
+    assert.equal(w.shell(`${command} ; date`).decision, 'deny', command); // the check reads it once it is more than one call
+  }
+});

@@ -247,7 +247,7 @@ For example: "Bundle app has no base; add a base branch to it in the manifest."
       Any other refused or failed update follows that section's cases.
 
    n. **Completion record.** Write `stages.json` through `stages.json.tmp`, written with the file tool, and
-      `sh "<scripts>/forms.sh" move "<run dir>/stages.json.tmp" "<run dir>/stages.json"`, with `plugin_version` `0.2.0`, empty `approvals`, and a stage 1 entry with status `running` whose inputs are the
+      `sh "<scripts>/forms.sh" move "<run dir>/stages.json.tmp" "<run dir>/stages.json"`, with `plugin_version` `0.2.1`, empty `approvals`, and a stage 1 entry with status `running` whose inputs are the
       `git -C "<run dir>" hash-object --no-filters "<file>"` hashes of `manifest.json`, each claims file, the questions file and each `file:` export, and `plugin_version`.
       Record the stage's start time for the budget.
 

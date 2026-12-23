@@ -68,6 +68,8 @@ On a forge whose tickets have no such field, as GitHub, a criteria change is a `
 the whole description. Elsewhere, draft `set_description` only for a change to the
 description itself.
 
+One case overrides the rules above, on every forge. It is a change that only adds text to a ticket's description or criteria, where that field holds formatted text. Draft `add_comment`, whose `text` gives the added sentence and says the field is left as it is. Where the read does not show whether the field holds formatting, take it as formatted. A pull request description is no such field, so an addition to it stays a `set_pr_description`.
+
 ## Mentions
 
 `mentions` is optional on each operation with `text`. It is an array of

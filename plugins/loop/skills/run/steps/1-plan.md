@@ -70,6 +70,7 @@ Write `plan.md`. For each input: scope, acceptance criteria, buildable status an
   - Change and the criteria it serves.
   - Tests, each with the change it must fail without, and checks.
   - Callers. Where the slice changes a function, a type or another name that other code uses, list each place of use and what was searched. For each, say which slice changes it, or why it stands as it is and which test covers it. A name with no place of use says so.
+  - Cited names. For each name the slice cites as existing in the code or in a library, give the search that found its definition. For a library's name, search the library's files or its documentation. A name that an earlier slice or a build step makes is cited with that slice or step. A name with no such hit is not cited as existing.
   - Implementer (at `models.implementer` where the key names one).
 
 The plan's checks are those of Step 6.1 (`steps/4-build.md`). With a `checks` key, use its commands alone and name a CI job that no configured check covers as deferred to CI, not added as a check.
