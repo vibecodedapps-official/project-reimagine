@@ -2,6 +2,8 @@
 
 <!-- Reader: a user of the port who installs, updates or uses its plugins. They come to choose and install a plugin, learn what it does and what has run, and find the document that holds the rest. Cap: at most 2,400 words, and no paragraph, list item or table row over 120. -->
 
+**This repository is frozen.** It receives no further changes. Its plugins still install from here, at their last versions.
+
 A port of [reimagine-engine](https://github.com/vibecodedapps-official/reimagine-engine), a suite of eight Claude Code plugins, to the Copilot harness, which runs agent sessions in the Agents window of Visual Studio Code, in GitHub Copilot CLI and in the GitHub Copilot app.
 
 - `rules`: one block of house rules in your Copilot instruction file, which says when a session asks first, how it tests and when work is done, with the reply style as an option; an outbound check on commits, pushes and forge posts; and the skills `document`, `draft` and `handoff-prompt`.
