@@ -28,13 +28,13 @@
       "name": "loop",
       "source": "./plugins/loop",
       "description": "The port of reimagine-engine's loop plugin to the Copilot harness: plan, build, review and publish a bundle of tickets as one reviewed pull request per repository, resuming on the same branch when run again.",
-      "version": "0.2.6"
+      "version": "0.2.7"
     },
     {
       "name": "audit",
       "source": "./plugins/audit",
       "description": "The port of reimagine-engine's audit plugin to the Copilot harness: a read-only, adversarial audit of finished pull requests that stops at a report, with an act step that commits approved items.",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "name": "reimagine",
